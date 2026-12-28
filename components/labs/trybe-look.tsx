@@ -77,7 +77,7 @@ export function SegmentGauge({ parts, big, caption, size = 240, label }: { parts
       </svg>
       <div className="absolute left-0 right-0 flex flex-col items-center" style={{ bottom: 2 }}>
         <span className="leading-none" style={{ ...ui.num, ...ui.text, fontSize: size * 0.19, fontWeight: 750 }}>{big}</span>
-        {caption && <span className="text-[12.5px] mt-1.5" style={ui.mid}>{caption}</span>}
+        {caption && <span className="text-[13px] mt-1.5" style={ui.mid}>{caption}</span>}
       </div>
     </div>
   )
@@ -118,7 +118,7 @@ export function RetentionChart({ points, height = 130 }: { points: Array<{ at: n
 export function StatusPill({ pill }: { pill: SamplePill }) {
   const c = PILL_COLORS[pill.tone]
   return (
-    <span className="shrink-0 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12.5px] font-semibold whitespace-nowrap" style={{ background: c.bg, color: c.fg }}>
+    <span className="shrink-0 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[13px] font-semibold whitespace-nowrap" style={{ background: c.bg, color: c.fg }}>
       <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full" style={{ background: c.fg }} />
       {pill.label}
     </span>

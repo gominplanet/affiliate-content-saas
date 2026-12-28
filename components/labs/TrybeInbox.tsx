@@ -21,7 +21,7 @@ import { brandGroupChat, isGroupName } from '@/lib/trybe-brand-chat'
 import { PLUS_OFFERED } from '@/lib/trybe-upsell'
 import { PlusLockButton } from '@/components/trybe/PlusNudge'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Loader2, RefreshCw, Send, AlertTriangle, MessageCircle, Sparkles, Undo2, Search, X, Megaphone } from 'lucide-react'
+import { Loader2, RefreshCw, Send, AlertTriangle, MessageCircle, Undo2, Search, X, Megaphone, PenLine } from 'lucide-react'
 import { requestTrybeApi } from '@/lib/extension-frame'
 import { meFromChats } from '@/lib/trybe-me'
 import TrybeBrandCard from '@/components/labs/TrybeBrandCard'
@@ -588,7 +588,7 @@ export default function TrybeInbox({ scoutVersion, allowed, openRequest, onOpene
               style={{ borderColor: 'var(--border)', background: c.id === openId ? 'rgb(var(--brand-rgb) / 0.08)' : 'transparent' }}>
               <span className="flex items-center gap-2">
                 <span className="font-semibold text-[13px] truncate">{c.name}</span>
-                {c.unread > 0 && <span className="ml-auto text-[10px] font-bold rounded-full px-1.5 py-0.5 text-white" style={{ background: PURPLE }}>{c.unread}</span>}
+                {c.unread > 0 && <span className="ml-auto text-[10px] font-semibold rounded-full px-1.5 py-0.5 text-white" style={{ background: PURPLE }}>{c.unread}</span>}
               </span>
               {c.stuckOnTrybe && <span className="block text-[11px] mt-0.5" style={soft}>Read here. TRYBE still marks it unread.</span>}
               {c.last && <span className="block text-[12px] truncate mt-0.5" style={soft}>{c.last}</span>}
@@ -653,22 +653,22 @@ export default function TrybeInbox({ scoutVersion, allowed, openRequest, onOpene
                 <legend className="px-1 text-[12px] font-semibold" style={{ color: 'var(--text-soft)' }}>Before MVP suggests a reply, tick what is true</legend>
                 <div className="flex flex-wrap gap-x-4 gap-y-1.5">
                   {REPLY_STEPS.map(s => (
-                    <label key={s.id} className="inline-flex items-center gap-1.5 text-[12.5px] cursor-pointer">
+                    <label key={s.id} className="inline-flex items-center gap-1.5 text-[13px] cursor-pointer">
                       <input type="checkbox" className="accent-[#7C3AED]" checked={steps[s.id]} onChange={() => tick(s.id)} /> {s.label}
                     </label>
                   ))}
                 </div>
-                <p className="text-[11.5px] mt-1" style={{ color: 'var(--text-soft)' }}>The reply only says you did what is ticked here. Anything not ticked, it offers to do next. Remembered for this chat.</p>
+                <p className="text-[12px] mt-1" style={{ color: 'var(--text-soft)' }}>The reply only says you did what is ticked here. Anything not ticked, it offers to do next. Remembered for this chat.</p>
               </fieldset>
               {nudgeOpen && brandOpen && (
                 <div className="mt-2 min-w-0 rounded-lg border p-2.5" style={{ borderColor: 'var(--border)' }}>
                   <p className="text-[12px] font-semibold">Ask about ads: pick the one that is true for this brand</p>
-                  <p className="text-[11.5px] mb-1.5" style={{ color: 'var(--text-soft)' }}>For when your videos never ran as ads, or ran and stopped. It asks where to focus and whether your content can get ad spend, and keeps your name in front of the brand. It goes in the reply box for you to edit. Nothing is sent until you press Send reply.</p>
+                  <p className="text-[12px] mb-1.5" style={{ color: 'var(--text-soft)' }}>For when your videos never ran as ads, or ran and stopped. It asks where to focus and whether your content can get ad spend, and keeps your name in front of the brand. It goes in the reply box for you to edit. Nothing is sent until you press Send reply.</p>
                   <ul className="space-y-1">{AD_NUDGES.map(n => (
                     <li key={n.id}>
-                      <button onClick={() => pickNudge(n.id)} className="w-full text-left rounded-md px-2 py-1.5 text-[12.5px] hover:bg-black/5 dark:hover:bg-white/5" style={nudged === n.id ? { outline: `1px solid ${PURPLE}` } : undefined}>
+                      <button onClick={() => pickNudge(n.id)} className="w-full text-left rounded-md px-2 py-1.5 text-[13px] hover:bg-black/5 dark:hover:bg-white/5" style={nudged === n.id ? { outline: `1px solid ${PURPLE}` } : undefined}>
                         <span className="font-semibold" style={{ color: PURPLE }}>{n.label}</span>
-                        <span className="block text-[11.5px] truncate" style={{ color: 'var(--text-soft)' }}>{n.text('').replace(/^Hi there[^!]*!\s*/, '')}</span>
+                        <span className="block text-[12px] truncate" style={{ color: 'var(--text-soft)' }}>{n.text('').replace(/^Hi there[^!]*!\s*/, '')}</span>
                       </button>
                     </li>
                   ))}</ul>
@@ -683,12 +683,12 @@ export default function TrybeInbox({ scoutVersion, allowed, openRequest, onOpene
                 {free && !canSuggest && PLUS_OFFERED && brandOpen && <PlusLockButton k="replies" />}
                 {free && !canSuggest && !PLUS_OFFERED && brandOpen && (
                   <a href="/billing?plan=pro" className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-semibold" style={{ border: `1px solid ${PURPLE}`, color: PURPLE }}
-                    title="Pro writes a reply to the brand's latest message in your voice. You edit it, then send."><Sparkles size={13} /> Suggested replies are on Pro</a>
+                    title="Pro writes a reply to the brand's latest message in your voice. You edit it, then send."><PenLine size={13} /> Suggested replies are on Pro</a>
                 )}
                 {(!free || canSuggest) && brandOpen && <button onClick={() => void suggestReply()} disabled={suggesting || sending || !msgs?.length || lastIsYours}
                   className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-semibold disabled:opacity-50" style={{ border: `1px solid ${PURPLE}`, color: PURPLE }}
                   title={lastIsYours ? 'The last message is yours. MVP suggests a reply once the brand answers.' : !msgs?.length ? 'Open a conversation with messages first.' : 'MVP writes a reply to the brand\u2019s latest message in your voice. You edit it, then send.'}>
-                  {suggesting ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} {beforeSuggest !== null && !nudged ? 'Suggest another' : 'Suggest a reply'}
+                  {suggesting ? <Loader2 size={13} className="animate-spin" /> : <PenLine size={13} />} {beforeSuggest !== null && !nudged ? 'Suggest another' : 'Suggest a reply'}
                 </button>}
                 {/* Ask about ads: for every member, fixed words, no AI. Not in a creators' room. */}
                 {brandOpen && <button onClick={() => setNudgeOpen(o => !o)} disabled={sending || suggesting} aria-expanded={nudgeOpen}

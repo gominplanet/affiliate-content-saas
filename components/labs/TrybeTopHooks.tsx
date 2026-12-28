@@ -46,11 +46,11 @@ export default function TrybeTopHooks() {
           {error && <p style={{ color: '#B45309' }}>{error}</p>}
           {data && !data.hooks.length && <p style={soft}>Not read yet. MVP keeps them each time the MVP team reads TRYBE&rsquo;s Top 100; they show here after the next read.</p>}
           {data && data.hooks.length > 0 && (<>
-            <p className="text-[11px] font-bold uppercase tracking-wider" style={soft}>Top 100 openings{data.at ? `, read ${new Date(data.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}` : ''}: learn the style, never copy the words</p>
+            <p className="text-[11px] font-semibold" style={soft}>Top 100 openings{data.at ? `, read ${new Date(data.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}` : ''}: learn the style, never copy the words</p>
             <ol className="mt-1.5 space-y-1">
               {data.hooks.slice(0, 12).map((h, i) => (
                 <li key={i} className="flex items-start gap-2">
-                  <span className="text-[11px] font-bold tabular-nums w-7 shrink-0" style={soft}>{h.rank ? `#${h.rank}` : ''}</span>
+                  <span className="text-[11px] font-semibold tabular-nums w-7 shrink-0" style={soft}>{h.rank ? `#${h.rank}` : ''}</span>
                   <span className="flex-1 min-w-0">&ldquo;{h.hook}&rdquo;{h.brandName && <span style={soft}> · {h.brandName}</span>}</span>
                   <button onClick={() => { void navigator.clipboard?.writeText(h.hook).then(() => toast.success('Copied: make it yours before you film it')).catch(() => toast.error('Could not copy')) }} aria-label="Copy" style={soft}><Copy size={12} /></button>
                 </li>

@@ -142,43 +142,43 @@ export default function TrybeIntroVideo({ core, onWriteCore, onState }: {
     <div className="rounded-xl border px-4 py-2.5 flex flex-wrap items-center gap-2 text-[13px]" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
       <Video size={15} style={{ color: ROSE }} />
       <span className="flex-1 min-w-0" style={soft}><b style={{ color: 'var(--text)' }}>Intro video off.</b> Requests go with your message only, as before.</span>
-      <button onClick={() => void toggle(false)} className="text-[12.5px] font-semibold underline" style={{ color: ROSE }}>Use an intro video</button>
+      <button onClick={() => void toggle(false)} className="text-[13px] font-semibold underline" style={{ color: ROSE }}>Use an intro video</button>
       {error && <span className="w-full text-[12px]" style={{ color: '#D70015' }}>{error}</span>}
     </div>
   )
   return (
-    <section className="rounded-2xl border p-4 sm:p-5" style={{ borderColor: `${ROSE}40`, background: `linear-gradient(120deg, ${ROSE}0d 0%, transparent 55%), var(--surface)` }}>
+    <section className="rounded-2xl border p-4 sm:p-5" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
       <div className="flex items-start gap-3">
-        <span className="w-10 h-10 shrink-0 rounded-xl inline-flex items-center justify-center text-white" style={{ background: `linear-gradient(135deg, ${ROSE}, ${ROSE}cc)` }}><Video size={19} /></span>
+        <span className="w-10 h-10 shrink-0 rounded-xl inline-flex items-center justify-center text-white" style={{ background: ROSE }}><Video size={19} /></span>
         <div className="min-w-0 flex-1">
-          <p className="text-[16px] font-bold leading-tight">Your intro video for brands <span className="ml-1 text-[11px] font-semibold uppercase tracking-wide rounded-full px-2 py-0.5 align-middle" style={{ background: 'var(--surface-2)', color: 'var(--text-3)' }}>Optional</span></p>
+          <p className="text-[16px] font-semibold leading-tight">Your intro video for brands <span className="ml-1 text-[11px] font-semibold rounded-full px-2 py-0.5 align-middle" style={{ background: 'var(--surface-2)', color: 'var(--text-3)' }}>Optional</span></p>
           <p className="text-[13px] mt-0.5 max-w-3xl" style={soft}>
             Every request MVP sends to a TRYBE brand is your core message. Add a short intro video and it goes with every one, so the brand sees who is asking. Prefer not to? Requests go with your message only, as before.
           </p>
         </div>
-        <button onClick={() => void toggle(true)} className="shrink-0 text-[12.5px] font-semibold underline" style={soft}>No thanks, message only</button>
+        <button onClick={() => void toggle(true)} className="shrink-0 text-[13px] font-semibold underline" style={soft}>No thanks, message only</button>
       </div>
 
-      {!migrated && <p className="mt-3 text-[12.5px] inline-flex items-center gap-1.5" style={{ color: '#B45309' }}><AlertTriangle size={13} /> The intro video needs migration 450 in Supabase first.</p>}
-      {error && <p className="mt-3 text-[12.5px] inline-flex items-start gap-1.5" style={{ color: '#D70015' }}><AlertTriangle size={13} className="mt-0.5 shrink-0" />{error}</p>}
+      {!migrated && <p className="mt-3 text-[13px] inline-flex items-center gap-1.5" style={{ color: '#B45309' }}><AlertTriangle size={13} /> The intro video needs migration 450 in Supabase first.</p>}
+      {error && <p className="mt-3 text-[13px] inline-flex items-start gap-1.5" style={{ color: '#D70015' }}><AlertTriangle size={13} className="mt-0.5 shrink-0" />{error}</p>}
 
       <div className="mt-4 grid gap-3 lg:grid-cols-2">
         {/* 1. What a good intro is, and the words it goes with. */}
         <div className={box} style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
-          <p className="text-[13.5px] font-semibold">1. What a good intro video is</p>
+          <p className="text-[13px] font-semibold">1. What a good intro video is</p>
           <ul className="mt-2 space-y-1.5 text-[13px]">
             {INTRO_GUIDE.map((t) => <li key={t} className="flex gap-2"><span className="mt-[7px] w-1.5 h-1.5 shrink-0 rounded-full" style={{ background: ROSE }} />{t}</li>)}
           </ul>
           {/* THE CORE MESSAGE IS THE REQUEST: the video only goes with it. */}
           {core.trim() ? (
-            <div className="mt-3 rounded-lg px-2.5 py-2 text-[12.5px]" style={{ background: 'rgba(22,163,74,0.10)', color: '#15803D' }}>
+            <div className="mt-3 rounded-lg px-2.5 py-2 text-[13px]" style={{ background: 'rgba(22,163,74,0.10)', color: '#15803D' }}>
               <p className="inline-flex items-center gap-1.5 font-semibold"><Check size={12} /> Your core message is written.</p>
               <p className="mt-0.5">It is the words of every request; the intro video goes with it.{' '}
                 <button onClick={onWriteCore} className="inline-flex items-center gap-1 font-semibold underline"><Pencil size={11} /> Edit it</button>
               </p>
             </div>
           ) : (
-            <div className="mt-3 rounded-lg px-2.5 py-2 text-[12.5px] space-y-1.5" style={{ background: 'rgba(180,83,9,0.08)', color: '#B45309' }}>
+            <div className="mt-3 rounded-lg px-2.5 py-2 text-[13px] space-y-1.5" style={{ background: 'rgba(180,83,9,0.08)', color: '#B45309' }}>
               <p><b>Write your core message first.</b> It is the words of every request MVP sends to a brand; the intro video only goes with it.</p>
               <button onClick={onWriteCore} className="rounded-lg px-2.5 py-1 text-[12px] font-semibold text-white" style={{ background: ROSE }}>Write my core message</button>
             </div>
@@ -187,11 +187,11 @@ export default function TrybeIntroVideo({ core, onWriteCore, onState }: {
 
         {/* 2. Upload it */}
         <div className={box} style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
-          <p className="text-[13.5px] font-semibold">2. Upload it once <span className="font-normal" style={soft}>(optional)</span></p>
+          <p className="text-[13px] font-semibold">2. Upload it once <span className="font-normal" style={soft}>(optional)</span></p>
           {video ? (
             <div className="mt-2 flex gap-3">
               <video src={video.url} controls playsInline preload="metadata" className="rounded-lg bg-black shrink-0" style={{ width: 120, height: 213, objectFit: 'cover' }} />
-              <div className="min-w-0 text-[12.5px] space-y-1.5" style={soft}>
+              <div className="min-w-0 text-[13px] space-y-1.5" style={soft}>
                 <p className="font-semibold truncate" style={{ color: 'var(--text)' }}>{video.name}</p>
                 <p>{video.bytes ? `${Math.round(video.bytes / 1048576)} MB, ` : ''}saved {video.uploadedAt ? new Date(video.uploadedAt).toLocaleDateString() : ''}</p>
                 <div className="flex flex-wrap gap-2 pt-1">
@@ -205,7 +205,7 @@ export default function TrybeIntroVideo({ core, onWriteCore, onState }: {
               className="mt-2 w-full rounded-xl border-2 border-dashed px-4 py-8 flex flex-col items-center gap-1.5 text-[13px] font-semibold disabled:opacity-50"
               style={{ borderColor: `${ROSE}66`, color: ROSE }}>
               {uploading !== null ? <><Loader2 size={18} className="animate-spin" /> Uploading {uploading}%</> : <><UploadCloud size={20} /> Choose your intro video</>}
-              <span className="text-[11.5px] font-normal" style={soft}>Vertical, about {INTRO_SECONDS} seconds</span>
+              <span className="text-[12px] font-normal" style={soft}>Vertical, about {INTRO_SECONDS} seconds</span>
             </button>
           )}
           {uploading !== null && video && <p className="mt-2 text-[12px] inline-flex items-center gap-1" style={soft}><Loader2 size={12} className="animate-spin" /> Uploading the new one: {uploading}%</p>}

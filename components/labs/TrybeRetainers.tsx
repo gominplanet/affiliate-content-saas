@@ -87,14 +87,14 @@ export default function TrybeRetainers({ canRead, scoutOpens }: { canRead: boole
       <div className="flex flex-wrap items-center gap-2 mb-1">
         <span className="w-8 h-8 shrink-0 rounded-lg inline-flex items-center justify-center" style={{ background: 'rgba(22,163,74,0.12)', color: GREEN }}><Handshake size={16} /></span>
         <div className="min-w-[12rem] flex-1">
-          <p className="text-[14.5px] font-bold leading-tight">Retainers</p>
+          <p className="text-[14px] font-semibold leading-tight">Retainers</p>
           <p className="text-[12px]" style={soft}>After a month of steady videos for a brand that pays you, ask for a retainer: a set amount for a set number of videos. MVP drafts the ask; you send it. Every retainer you have, with what it comprises, is kept in <a href="/trybe?tab=retainers" className="font-semibold underline" style={{ color: PURPLE }}>Retainers</a>.</p>
         </div>
       </div>
 
-      {readError && <p className="text-[12.5px] mt-2 inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={13} className="mt-0.5 shrink-0" />{readError}</p>}
-      {dealError && <p className="text-[12.5px] mt-2" style={{ color: AMBER }}>{dealError}</p>}
-      {!b30 && !readError && <p className="text-[12.5px] mt-2 inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> Reading your last 30 days on TRYBE...</p>}
+      {readError && <p className="text-[13px] mt-2 inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={13} className="mt-0.5 shrink-0" />{readError}</p>}
+      {dealError && <p className="text-[13px] mt-2" style={{ color: AMBER }}>{dealError}</p>}
+      {!b30 && !readError && <p className="text-[13px] mt-2 inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> Reading your last 30 days on TRYBE...</p>}
 
       {/* Deals you track. */}
       {(deals || []).map((d) => {
@@ -103,16 +103,16 @@ export default function TrybeRetainers({ canRead, scoutOpens }: { canRead: boole
           <div key={d.brandId} className="mt-2 rounded-lg px-3 py-2" style={{ background: 'rgba(22,163,74,0.07)' }}>
             <p className="text-[13px] font-semibold flex flex-wrap items-center gap-2">
               {d.name}: ${d.amount.toLocaleString('en-US')} for {d.videos} videos ({d.kind === 'smart' ? 'smart retainer' : 'retainer'})
-              <button onClick={() => void remove(d.brandId)} className="ml-auto text-[11.5px] font-normal inline-flex items-center gap-0.5 underline" style={soft}><X size={11} /> Stop tracking</button>
+              <button onClick={() => void remove(d.brandId)} className="ml-auto text-[12px] font-normal inline-flex items-center gap-0.5 underline" style={soft}><X size={11} /> Stop tracking</button>
             </p>
-            <p className="text-[12.5px]" style={{ color: t.done ? AMBER : 'var(--text-2)' }}>{sentSince[d.brandId] === undefined ? 'Counting your videos since it started... ' : ''}{t.says}</p>
+            <p className="text-[13px]" style={{ color: t.done ? AMBER : 'var(--text-2)' }}>{sentSince[d.brandId] === undefined ? 'Counting your videos since it started... ' : ''}{t.says}</p>
           </div>
         )
       })}
 
       {/* Ready to ask. */}
       {b30 && ready.length === 0 && !(deals || []).length && (
-        <p className="text-[12.5px] mt-2" style={soft}>
+        <p className="text-[13px] mt-2" style={soft}>
           No brand is ready yet: MVP looks for 25+ videos in 30 days, 10+ approved, and a payout.{close.length ? ` Closest: ${close.map((b) => `${b.name} (${retainerReady(b).why.replace(/^Not yet: /, '')})`).join('; ')}.` : ''}
         </p>
       )}
@@ -137,11 +137,11 @@ function Draft({ b, onTrack }: { b: Brand30; onTrack: (r: Retainer) => void }) {
   const [videos, setVideos] = useState(30)
   const [copied, setCopied] = useState(false)
   const text = retainerAsk({ brand: b.name, sent30: b.submitted ?? 0, approved30: b.approved ?? 0, amount, videos, kind })
-  const field = 'w-20 rounded-md border px-2 py-1 text-[12.5px] bg-transparent tabular-nums'
+  const field = 'w-20 rounded-md border px-2 py-1 text-[13px] bg-transparent tabular-nums'
   const soft = { color: 'var(--text-soft)' }
   return (
     <div className="mt-2 space-y-2">
-      <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
+      <div className="flex flex-wrap items-center gap-2 text-[13px]">
         <div className="flex rounded-lg border overflow-hidden" style={{ borderColor: 'var(--border)' }} role="group" aria-label="Kind of retainer">
           {(['smart', 'standard'] as const).map((k) => (
             <button key={k} onClick={() => setKind(k)} aria-pressed={kind === k} className="px-2.5 py-1 font-semibold" style={kind === k ? { background: PURPLE, color: '#fff' } : undefined}
@@ -151,8 +151,8 @@ function Draft({ b, onTrack }: { b: Brand30; onTrack: (r: Retainer) => void }) {
         <label className="inline-flex items-center gap-1">$<input type="number" min={100} step={100} value={amount} onChange={(e) => setAmount(Math.max(0, Number(e.target.value) || 0))} className={field} style={{ borderColor: 'var(--border)' }} aria-label="Amount" /></label>
         <label className="inline-flex items-center gap-1">for <input type="number" min={5} step={5} value={videos} onChange={(e) => setVideos(Math.max(1, Number(e.target.value) || 1))} className={field} style={{ borderColor: 'var(--border)' }} aria-label="Videos" /> videos in 30 days</label>
       </div>
-      <p className="text-[11.5px]" style={soft}>Started from what {b.name} paid you in the last 30 days{b.earnings != null ? ` ($${Math.round(b.earnings).toLocaleString('en-US')})` : ''} plus a fifth. Change it to what feels right.</p>
-      <p className="text-[12.5px] rounded-lg px-3 py-2 whitespace-pre-wrap" style={{ background: 'var(--surface-2, rgba(0,0,0,0.04))' }}>{text}</p>
+      <p className="text-[12px]" style={soft}>Started from what {b.name} paid you in the last 30 days{b.earnings != null ? ` ($${Math.round(b.earnings).toLocaleString('en-US')})` : ''} plus a fifth. Change it to what feels right.</p>
+      <p className="text-[13px] rounded-lg px-3 py-2 whitespace-pre-wrap" style={{ background: 'var(--surface-2, rgba(0,0,0,0.04))' }}>{text}</p>
       <div className="flex flex-wrap gap-2">
         <button onClick={() => { void navigator.clipboard?.writeText(text).then(() => { rememberMvpText(text); setCopied(true); toast.success('Copied. Send it in their TRYBE chat.') }).catch(() => toast.error('Could not copy')) }}
           className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-[12px] font-semibold" style={{ border: `1px solid ${PURPLE}`, color: PURPLE }}>
@@ -161,7 +161,7 @@ function Draft({ b, onTrack }: { b: Brand30; onTrack: (r: Retainer) => void }) {
         <button onClick={() => onTrack({ brandId: b.id, name: b.name, amount, videos, kind, startedAt: new Date().toISOString() })}
           className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-[12px] font-semibold" style={{ background: GREEN, color: '#fff' }}>They said yes: track it</button>
       </div>
-      <p className="text-[11.5px]" style={soft}>MVP never sends this for you. It is the one message where the money is yours to raise.</p>
+      <p className="text-[12px]" style={soft}>MVP never sends this for you. It is the one message where the money is yours to raise.</p>
     </div>
   )
 }

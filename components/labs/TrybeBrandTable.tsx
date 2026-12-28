@@ -131,7 +131,7 @@ export function sortNote(c: Col, known: number, total: number): string | null {
 }
 
 const muted: CSSProperties = { color: 'var(--text-3)' }
-const Unknown = ({ children = 'Not read' }: { children?: string }) => <span className="text-[11.5px]" style={muted}>{children}</span>
+const Unknown = ({ children = 'Not read' }: { children?: string }) => <span className="text-[12px]" style={muted}>{children}</span>
 
 export default function TrybeBrandTable({ brands, picked, onPick, taken, preview, whereOf, standingOf, onInvites, actions }: {
   /** Each row's own next step (Seb, 2026-12-08: "add the row buttons to find brands too"). Absent in the preview. */
@@ -197,7 +197,7 @@ export default function TrybeBrandTable({ brands, picked, onPick, taken, preview
     window.setTimeout(() => URL.revokeObjectURL(a.href), 2000)
   }
 
-  const sub = 'text-[11.5px] leading-snug mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5'
+  const sub = 'text-[12px] leading-snug mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5'
   return (
     <div className="flex flex-col gap-2">
     <div className="flex items-start gap-3">
@@ -224,7 +224,7 @@ export default function TrybeBrandTable({ brands, picked, onPick, taken, preview
               const pin: CSSProperties = g.id === 'brand' ? { position: 'sticky', left: preview ? 0 : 40, zIndex: 2, background: 'var(--surface)', boxShadow: '1px 0 0 var(--border)' } : {}
               return (
                 <th key={g.id} className="px-2.5 py-2.5 font-semibold" style={pin} aria-sort={on ? (sort!.desc ? 'descending' : 'ascending') : 'none'}>
-                  <span className="block text-[11px] uppercase" style={{ letterSpacing: '0.06em', color: on ? 'var(--text)' : 'var(--text-3)' }}>{g.label}</span>
+                  <span className="block text-[11px]" style={{ color: on ? 'var(--text)' : 'var(--text-3)' }}>{g.label}</span>
                   {/* Each fact sorts on its own. */}
                   <span className="mt-1 flex flex-wrap gap-x-1.5 gap-y-0.5">
                     {g.facts.map((f) => {
@@ -294,7 +294,7 @@ export default function TrybeBrandTable({ brands, picked, onPick, taken, preview
                   <div className="flex items-start gap-2.5 min-w-0">
                     <BrandMark name={b.name} website={b.website} size={30} />
                     <div className="min-w-0 flex-1">
-                      <BrandName id={b.brand_id} name={b.name} className="text-[13.5px] font-semibold block truncate" style={{ color: 'var(--text)', ...hl('brand') }} />
+                      <BrandName id={b.brand_id} name={b.name} className="text-[13px] font-semibold block truncate" style={{ color: 'var(--text)', ...hl('brand') }} />
                       {st.length > 0 && <span className="mt-0.5 flex flex-wrap gap-1" data-own-click><StandingBadges st={st} onInvites={onInvites} small /></span>}
                       {sweet && <span className="block mt-0.5"><SweetChip words={sweetWords(b)} /></span>}
                       {(() => { const tc = testCallOf(b); return tc ? <span className="block mt-0.5"><TestChip call={tc} /></span> : null })()}
@@ -315,8 +315,8 @@ export default function TrybeBrandTable({ brands, picked, onPick, taken, preview
                           return (
                             <>
                               <span className="w-10 h-1.5 rounded-full overflow-hidden inline-block" style={{ background: 'var(--surface-2)' }}><span className="block h-full rounded-full" style={{ width: `${Math.max(6, Math.min(100, b.pick))}%`, background: color }} /></span>
-                              <span className="text-[11.5px] font-bold" style={{ color: 'var(--text)', ...hl('pick') }}>{Math.round(b.pick)}</span>
-                              <span className="text-[10.5px] font-semibold" style={{ color: v === 'unknown' ? 'var(--text-3)' : color }} title={v === 'unknown' ? (b.is_new ? NEW_BRAND_WHY : 'MVP has read fewer than two signals for this brand, so it does not judge it yet.') : `${VERDICT_FROM.strong}+ strong pick, ${VERDICT_FROM.good}+ good fit, ${VERDICT_FROM.look}+ worth a look, under ${VERDICT_FROM.look} skip it.`}>{verdictLine(v, b.standing === 'untouched', notFit, !!b.is_new)}</span>
+                              <span className="text-[12px] font-semibold" style={{ color: 'var(--text)', ...hl('pick') }}>{Math.round(b.pick)}</span>
+                              <span className="text-[11px] font-semibold" style={{ color: v === 'unknown' ? 'var(--text-3)' : color }} title={v === 'unknown' ? (b.is_new ? NEW_BRAND_WHY : 'MVP has read fewer than two signals for this brand, so it does not judge it yet.') : `${VERDICT_FROM.strong}+ strong pick, ${VERDICT_FROM.good}+ good fit, ${VERDICT_FROM.look}+ worth a look, under ${VERDICT_FROM.look} skip it.`}>{verdictLine(v, b.standing === 'untouched', notFit, !!b.is_new)}</span>
                             </>
                           )
                         })() : <Unknown>MVP pick not read</Unknown>}
@@ -329,13 +329,13 @@ export default function TrybeBrandTable({ brands, picked, onPick, taken, preview
                 <td className="px-2.5 py-2.5 align-top">
                   <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
                     <span title={b.pay_text || undefined} style={hl('pay')}>
-                      {b.pay_est?.dollars != null ? <><span className="font-bold" style={{ color: 'var(--text)' }}>${Math.round(b.pay_est.dollars)}</span> <span className="text-[11px]" style={muted}>a video</span></>
-                        : b.pay_est?.basis === 'variable' && b.pay_est.percent ? <><span className="font-bold" style={{ color: 'var(--text)' }}>{b.pay_est.percent}%</span> <span className="text-[11px]" style={muted}>of sales</span></>
+                      {b.pay_est?.dollars != null ? <><span className="font-semibold" style={{ color: 'var(--text)' }}>${Math.round(b.pay_est.dollars)}</span> <span className="text-[11px]" style={muted}>a video</span></>
+                        : b.pay_est?.basis === 'variable' && b.pay_est.percent ? <><span className="font-semibold" style={{ color: 'var(--text)' }}>{b.pay_est.percent}%</span> <span className="text-[11px]" style={muted}>of sales</span></>
                           : b.pay_est?.short || b.pay_text ? <span className="text-[12px]" style={{ color: 'var(--text-2)' }}>{String(b.pay_est?.short || b.pay_text).slice(0, 26)}</span> : <Unknown>Pay not shown</Unknown>}
                     </span>
                     {/* A CAP ON WHAT ONE VIDEO EARNS, in red (Seb, 2026-11-18). */}
                     {b.pay_est?.maxPer != null && <MaxPerChip max={b.pay_est.maxPer} />}
-                    {b.retainer && <span title={retainerSource(b.retainer)} className={`inline-flex items-center rounded-full px-1.5 py-px text-[10.5px] ${b.retainer.source === 'terms' ? 'font-extrabold' : 'font-bold'} whitespace-nowrap`}
+                    {b.retainer && <span title={retainerSource(b.retainer)} className={`inline-flex items-center rounded-full px-1.5 py-px text-[11px] ${b.retainer.source === 'terms' ? 'font-semibold' : 'font-semibold'} whitespace-nowrap`}
                       style={{ ...(b.retainer.source === 'terms' ? { background: '#F59E0B', color: '#1F1300' } : { border: '1.5px solid #F59E0B', color: 'var(--text)' }), ...(sort?.col === 'retainer' ? { boxShadow: '0 0 0 2px var(--accent)' } : {}) }}>{retainerCell(b.retainer)}</span>}
                   </div>
                   <div className={sub} style={muted}>
@@ -349,7 +349,7 @@ export default function TrybeBrandTable({ brands, picked, onPick, taken, preview
                 {/* ADS AND REACH: Meta ads, Top 100, TikTok Shop */}
                 <td className="px-2.5 py-2.5 align-top">
                   <div title={proofTitle(b.evidence?.ads)} style={hl('meta')}>
-                    {meta != null ? <><span className="font-bold" style={{ color: meta > 0 ? 'var(--text)' : 'var(--text-3)' }}>{meta}</span> <span className="text-[11px]" style={muted}>Meta ads</span></>
+                    {meta != null ? <><span className="font-semibold" style={{ color: meta > 0 ? 'var(--text)' : 'var(--text-3)' }}>{meta}</span> <span className="text-[11px]" style={muted}>Meta ads</span></>
                       : typeof b.meta_ads === 'number' && b.meta_fresh ? <Unknown>Meta ads unclear</Unknown> : <Unknown>Meta ads not counted</Unknown>}
                   </div>
                   {/* AD MOMENTUM (Seb, 2026-12-01: "Where is ad momentum?"): the cards had it, the
@@ -393,5 +393,5 @@ function retainerCell(r: { amount: number | null; videos: number | null; source?
 }
 
 function Dot({ c, children, small = false }: { c: 'strong' | 'fair' | 'weak'; children: string; small?: boolean }) {
-  return <span className={`inline-flex items-center ${small ? 'gap-1 text-[11.5px]' : 'gap-1.5 text-[12.5px]'} font-semibold`} style={{ color: 'var(--text)' }}><span aria-hidden="true" className={`${small ? 'w-1.5 h-1.5' : 'w-2 h-2'} rounded-full`} style={{ background: GRADE[c].color }} />{children}</span>
+  return <span className={`inline-flex items-center ${small ? 'gap-1 text-[12px]' : 'gap-1.5 text-[13px]'} font-semibold`} style={{ color: 'var(--text)' }}><span aria-hidden="true" className={`${small ? 'w-1.5 h-1.5' : 'w-2 h-2'} rounded-full`} style={{ background: GRADE[c].color }} />{children}</span>
 }

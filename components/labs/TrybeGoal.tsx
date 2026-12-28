@@ -45,15 +45,15 @@ export default function TrybeGoal({ canRead, bare = false }: { canRead: boolean;
     <div className={bare ? '' : 'rounded-2xl border p-4'} style={bare ? undefined : { borderColor: 'var(--border)', background: 'var(--surface)' }}>
       <div className="flex flex-wrap items-center gap-2 mb-1">
         <Target size={bare ? 14 : 16} style={{ color: PURPLE }} />
-        <p className={bare ? 'text-[13.5px] font-semibold flex-1' : 'text-[15px] font-semibold flex-1'}>{bare ? 'All your TRYBE videos, last 30 days' : 'Your monthly video goal'}</p>
+        <p className={bare ? 'text-[13px] font-semibold flex-1' : 'text-[15px] font-semibold flex-1'}>{bare ? 'All your TRYBE videos, last 30 days' : 'Your monthly video goal'}</p>
         <label className="text-[12px] inline-flex items-center gap-1.5" style={soft}>
           Goal
-          <select value={goal} onChange={(e) => choose(Number(e.target.value))} className="rounded-lg border px-2 py-1 text-[12.5px] bg-transparent" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>
+          <select value={goal} onChange={(e) => choose(Number(e.target.value))} className="rounded-lg border px-2 py-1 text-[13px] bg-transparent" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>
             {GOAL_CHOICES.map((n) => <option key={n} value={n}>{n} a month</option>)}
           </select>
         </label>
       </div>
-      {!bare && <p className="text-[12.5px] mb-2 max-w-[75ch]" style={soft}>A goal for the month, not a daily habit: many brands approve on a couple of days a week, so film in batches and keep the rest of your week for your other income.</p>}
+      {!bare && <p className="text-[13px] mb-2 max-w-[75ch]" style={soft}>A goal for the month, not a daily habit: many brands approve on a couple of days a week, so film in batches and keep the rest of your week for your other income.</p>}
       {!canRead ? <p className="text-[13px]" style={soft}>Allow SCOUT on TRYBE and MVP counts the videos you sent in the last 30 days.</p>
         : error ? <p className="text-[13px]" style={{ color: AMBER }}>{error}</p>
           : !read ? <p className="text-[13px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> Counting your videos on TRYBE...</p>

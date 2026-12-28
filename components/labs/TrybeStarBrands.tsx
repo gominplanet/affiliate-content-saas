@@ -26,7 +26,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { Loader2, Megaphone, Sparkles, RotateCcw, Users, Globe, ExternalLink } from 'lucide-react'
+import { Loader2, Megaphone, RotateCcw, Users, Globe, ExternalLink, PenLine } from 'lucide-react'
 import TrybeLink from '@/components/labs/TrybeLink'
 import { BrandName } from '@/components/labs/trybe-dossier-context'
 import { payBasisOf, payBasisCard, payBasisTitle } from '@/components/labs/trybe-ui'
@@ -210,7 +210,7 @@ export default function TrybeStarBrands({ canCount, cards, scoutVersion, hasCore
 
   return (
     <section className="space-y-4">
-      <div data-tour="star-filters" className="rounded-2xl border p-4 sm:p-5 space-y-3" style={{ borderColor: `${COLOR}40`, background: `linear-gradient(120deg, ${COLOR}10 0%, transparent 65%), var(--surface)` }}>
+      <div data-tour="star-filters" className="rounded-2xl border p-4 sm:p-5 space-y-3" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
         <p className="text-[14px] leading-relaxed max-w-[70ch]" style={{ color: 'var(--text-2)' }}>
           The next big opportunity on TRYBE: brands creators rate highly, ranked by how many Meta ads they run for each creator who has worked with them. A big ad budget shared by few creators means more of it can go to you. Each brand also shows how its website ranks among the world&rsquo;s websites, and whether people search Google for it.
         </p>
@@ -243,7 +243,7 @@ export default function TrybeStarBrands({ canCount, cards, scoutVersion, hasCore
           {/* BRANDS YOU ALREADY WORK WITH (Seb, 2026-12-05): left out, said, and shown on asking. */}
           {working > 0 && (
             <p className="flex flex-wrap items-center gap-x-2">
-              <span className="rounded-full px-2 py-0.5 text-[11.5px] font-bold" style={{ color: STANDING_WORDS.working.color, background: STANDING_WORDS.working.bg }}>{STANDING_WORDS.working.label}</span>
+              <span className="rounded-full px-2 py-0.5 text-[12px] font-semibold" style={{ color: STANDING_WORDS.working.color, background: STANDING_WORDS.working.bg }}>{STANDING_WORDS.working.label}</span>
               <span>{showWorking ? `${working.toLocaleString()} brand${working === 1 ? '' : 's'} you already work with on TRYBE ${working === 1 ? 'is' : 'are'} in the list, marked.` : `${working.toLocaleString()} brand${working === 1 ? '' : 's'} you already work with on TRYBE ${working === 1 ? 'is' : 'are'} left out.`}</span>
               <button type="button" onClick={() => setShowWorking((v) => !v)} className="underline font-semibold" style={{ color: COLOR }}>{showWorking ? 'Leave them out' : 'Show them'}</button>
             </p>
@@ -294,7 +294,7 @@ export default function TrybeStarBrands({ canCount, cards, scoutVersion, hasCore
         <>
           <div data-tour="star-write" className="flex flex-wrap items-center gap-2">
             <button onClick={() => void write(pickedIds)} disabled={writing || !pickedIds.length || !hasCore} className={btn} style={{ background: COLOR, color: '#fff' }}>
-              {writing ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} Write {pickedIds.length || ''} request{pickedIds.length === 1 ? '' : 's'}
+              {writing ? <Loader2 size={13} className="animate-spin" /> : <PenLine size={13} />} Write {pickedIds.length || ''} request{pickedIds.length === 1 ? '' : 's'}
             </button>
             <span className="text-[12px]" style={soft}>{hasCore ? (actions ? 'Press Add to Ready to send on a brand, then Send now right here. Or tick several and write them at once: those go to Ready to send and leave this list.' : 'Tick the brands you want: MVP writes each one a request from your core message, into Ready to send, and it leaves this list.') : 'Write your core message in Find brands first: every request starts from it.'} The star keeps a brand on your Starred list: Find brands, Filters, Starred.</span>
           </div>
@@ -318,17 +318,17 @@ export default function TrybeStarBrands({ canCount, cards, scoutVersion, hasCore
               const trustSaid = notOwn && b.meta_trust ? metaTrustWords(b.meta_trust, { name: b.name, count: b.meta_ads ?? 0, own: b.meta_ads_own, sample: b.meta_ads_sample }) : null
               return (
                 <li key={b.brand_id}>
-                  {first && i > 0 && notOwn && <p className="text-[12px] font-semibold uppercase tracking-wide mt-3 mb-1.5" style={soft}>Counts that include other advertisers&rsquo; ads</p>}
-                  {first && !known && counted.length > 0 && <p className="text-[12px] font-semibold uppercase tracking-wide mt-3 mb-1.5" style={soft}>Meta ads not counted yet</p>}
+                  {first && i > 0 && notOwn && <p className="text-[12px] font-semibold mt-3 mb-1.5" style={soft}>Counts that include other advertisers&rsquo; ads</p>}
+                  {first && !known && counted.length > 0 && <p className="text-[12px] font-semibold mt-3 mb-1.5" style={soft}>Meta ads not counted yet</p>}
                   <label data-tour="star-row" className="flex gap-3 rounded-xl border p-3 cursor-pointer" title={payBasisTitle(payBasisOf(b.pay_basis))} style={{ borderColor: picked.has(b.brand_id) ? COLOR : 'var(--border)', background: 'var(--surface)', ...payBasisCard(payBasisOf(b.pay_basis)), ...(picked.has(b.brand_id) ? { borderColor: COLOR } : {}) }}>
                     <input type="checkbox" className="mt-1 accent-[#C026D3] disabled:opacity-40" checked={picked.has(b.brand_id) && !blocked && !written} disabled={blocked || written}
                       title={blocked ? STANDING_WORDS[st.find((x) => x !== 'messaged') ?? st[0]].why : written ? 'Already written: send it from this card or from Ready to send' : 'Tick to write this brand a request'} aria-label={blocked ? `${b.name}: ${STANDING_WORDS[st.find((x) => x !== 'messaged') ?? st[0]].label}, no new request` : `Write ${b.name} a request`}
                       onChange={(e) => setPicked((s) => { const n = new Set(s); if (e.target.checked) n.add(b.brand_id); else n.delete(b.brand_id); return n })} />
-                    <span className="w-7 shrink-0 text-[13px] font-bold tabular-nums mt-0.5" style={{ color: known && !notOwn ? COLOR : 'var(--text-3)' }}>#{i + 1}</span>
+                    <span className="w-7 shrink-0 text-[13px] font-semibold tabular-nums mt-0.5" style={{ color: known && !notOwn ? COLOR : 'var(--text-3)' }}>#{i + 1}</span>
                     <BrandMark name={b.name} website={b.website} size={36} />
                     <span className="flex-1 min-w-0 space-y-1">
                       <span className="flex flex-wrap items-center gap-2">
-                        <BrandName id={b.brand_id} name={b.name} className="text-[15px] font-bold" />
+                        <BrandName id={b.brand_id} name={b.name} className="text-[15px] font-semibold" />
                         <RatingChip stars={b.review_rating} reviews={b.review_count} />
                         <StarButton on={!!b.starred} onClick={() => void star(b)} />
                         {/* Where you already stand with it (lib/trybe-standing). */}
@@ -339,15 +339,15 @@ export default function TrybeStarBrands({ canCount, cards, scoutVersion, hasCore
                       <BrandWhat categories={b.categories} about={b.about} />
                       <span className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
                         {!known
-                          ? <span className="text-[12.5px] font-semibold" style={soft}>Meta ads not counted yet</span>
+                          ? <span className="text-[13px] font-semibold" style={soft}>Meta ads not counted yet</span>
                           : trustSaid
-                            ? <span className="text-[12.5px]" style={{ color: AMBER }} title={trustSaid.long}><b>{trustSaid.short}</b>: {trustSaid.long}</span>
+                            ? <span className="text-[13px]" style={{ color: AMBER }} title={trustSaid.long}><b>{trustSaid.short}</b>: {trustSaid.long}</span>
                           : ratio != null
-                            ? <><span className="text-[20px] font-extrabold tabular-nums" style={{ color: ratio >= 5 ? GREEN : 'var(--text)' }}>{ratio.toLocaleString('en-US')}</span><span className="text-[12.5px]" style={{ color: 'var(--text-2)' }}>Meta ads per creator</span></>
+                            ? <><span className="text-[20px] font-semibold tabular-nums" style={{ color: ratio >= 5 ? GREEN : 'var(--text)' }}>{ratio.toLocaleString('en-US')}</span><span className="text-[13px]" style={{ color: 'var(--text-2)' }}>Meta ads per creator</span></>
                             : perRev != null
-                              ? <><span className="text-[20px] font-extrabold tabular-nums" style={{ color: perRev >= 5 ? GREEN : 'var(--text)' }}>{perRev.toLocaleString('en-US')}</span><span className="text-[12.5px]" style={{ color: 'var(--text-2)' }}>Meta ads per review</span></>
-                              : <><span className="text-[20px] font-extrabold tabular-nums" style={{ color: (b.meta_ads ?? 0) >= 50 ? GREEN : 'var(--text)' }}>{(b.meta_ads ?? 0).toLocaleString('en-US')}</span><span className="text-[12.5px]" style={{ color: 'var(--text-2)' }}>Meta ad{b.meta_ads === 1 ? '' : 's'} running when counted, {b.review_count ? `only ${b.review_count} review${b.review_count === 1 ? '' : 's'} (ranked per review from 3)` : 'no reviews yet'}</span></>}
-                        <span className="text-[12.5px] inline-flex items-center gap-1" style={soft}>
+                              ? <><span className="text-[20px] font-semibold tabular-nums" style={{ color: perRev >= 5 ? GREEN : 'var(--text)' }}>{perRev.toLocaleString('en-US')}</span><span className="text-[13px]" style={{ color: 'var(--text-2)' }}>Meta ads per review</span></>
+                              : <><span className="text-[20px] font-semibold tabular-nums" style={{ color: (b.meta_ads ?? 0) >= 50 ? GREEN : 'var(--text)' }}>{(b.meta_ads ?? 0).toLocaleString('en-US')}</span><span className="text-[13px]" style={{ color: 'var(--text-2)' }}>Meta ad{b.meta_ads === 1 ? '' : 's'} running when counted, {b.review_count ? `only ${b.review_count} review${b.review_count === 1 ? '' : 's'} (ranked per review from 3)` : 'no reviews yet'}</span></>}
+                        <span className="text-[13px] inline-flex items-center gap-1" style={soft}>
                           {known && !notOwn && (ratio != null || perRev != null) ? `${(b.meta_ads ?? 0).toLocaleString('en-US')} ads running \u00b7 ` : ''}
                           {b.total_creators != null
                             ? <><Users size={11} />{b.total_creators.toLocaleString('en-US')} creator{b.total_creators === 1 ? '' : 's'}</>

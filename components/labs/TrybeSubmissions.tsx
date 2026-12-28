@@ -49,7 +49,7 @@ export default function TrybeSubmissions({ canRead, isAdmin = false }: { canRead
       <div className="flex flex-wrap items-center gap-2 mb-3">
         <span className="w-8 h-8 shrink-0 rounded-lg inline-flex items-center justify-center" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: PURPLE }}><ListChecks size={16} /></span>
         <div className="min-w-[12rem] flex-1">
-          <p className="text-[14.5px] font-bold leading-tight">Your submissions</p>
+          <p className="text-[14px] font-semibold leading-tight">Your submissions</p>
           <p className="text-[12px]" style={soft}>Every video you sent to a TRYBE brand, and where it stands. Read from your TRYBE just now; MVP keeps none of it.</p>
         </div>
         <button onClick={reload} disabled={!!state?.loading} className="text-[12px] font-semibold inline-flex items-center gap-1 underline disabled:opacity-50" style={{ color: PURPLE }}>
@@ -65,14 +65,14 @@ export default function TrybeSubmissions({ canRead, isAdmin = false }: { canRead
           ))}
         </div>
         <select value={brandId ?? ''} onChange={(e) => setBrandId(e.target.value || null)} aria-label="Brand"
-          className="rounded-lg border px-2 py-1 text-[12.5px] bg-transparent" style={{ borderColor: 'var(--border-2)', color: 'var(--text)' }}>
+          className="rounded-lg border px-2 py-1 text-[13px] bg-transparent" style={{ borderColor: 'var(--border-2)', color: 'var(--text)' }}>
           <option value="">All brands ({brands.length})</option>
           {brands.map((b) => <option key={b.id} value={b.id}>{b.name} ({b.n})</option>)}
         </select>
         <div className="relative flex-1 min-w-[12rem] max-w-sm">
           <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2" style={soft} />
           <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search: product, brand, or what the brand wrote"
-            className="w-full rounded-lg border pl-8 pr-3 py-1.5 text-[12.5px] bg-transparent" style={{ borderColor: 'var(--border)', color: 'var(--text)' }} />
+            className="w-full rounded-lg border pl-8 pr-3 py-1.5 text-[13px] bg-transparent" style={{ borderColor: 'var(--border)', color: 'var(--text)' }} />
         </div>
       </div>
 

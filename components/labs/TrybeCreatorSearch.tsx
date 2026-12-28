@@ -70,10 +70,10 @@ export function useCreatorDays(q: string, ids: string[], nonce = 0): { days: Cre
  *  the date tracking started"). */
 export function TrackingLine({ days, failed }: { days: CreatorDays | null; failed: string | null }) {
   const soft = { color: 'var(--text-soft)' }
-  if (!days) return <p className="text-[12.5px]" style={soft}>{failed ? 'MVP could not check just now since when it has saved TRYBE’s Top 100. Search still finds everyone in it right now.' : 'Checking since when MVP has saved TRYBE’s Top 100...'}</p>
-  if (!days.since) return <p className="text-[12.5px]" style={soft}>MVP saves one copy of TRYBE&rsquo;s Top 100 a day, starting with its next daily read. A creator&rsquo;s days in it, best place and moves show from then.</p>
+  if (!days) return <p className="text-[13px]" style={soft}>{failed ? 'MVP could not check just now since when it has saved TRYBE’s Top 100. Search still finds everyone in it right now.' : 'Checking since when MVP has saved TRYBE’s Top 100...'}</p>
+  if (!days.since) return <p className="text-[13px]" style={soft}>MVP saves one copy of TRYBE&rsquo;s Top 100 a day, starting with its next daily read. A creator&rsquo;s days in it, best place and moves show from then.</p>
   return (
-    <p className="text-[12.5px]" style={soft}>
+    <p className="text-[13px]" style={soft}>
       MVP has saved TRYBE&rsquo;s Top 100 since <b style={{ color: 'var(--text)' }}>{fmtDay(days.since)}</b>, {days.summary.saved30} of the last 30 days{days.summary.latest ? `, the latest on ${fmtDay(days.summary.latest)}` : ''}. A day MVP did not save counts as not saved, never as out of the Top 100.
     </p>
   )
@@ -121,9 +121,9 @@ export default function CreatorResults({ q, ids, creators, catPlaces, entries, d
   return (
     <section aria-label="Creator search results" className="rounded-2xl border p-4 space-y-3" style={{ borderColor: PURPLE, background: 'var(--surface)' }}>
       <div className="flex flex-wrap items-baseline gap-2">
-        <h3 className="text-[16px] font-bold">{ids.length && !q ? 'You in TRYBE’s Top 100' : `Creators matching “${q}”`}</h3>
+        <h3 className="text-[16px] font-semibold">{ids.length && !q ? 'You in TRYBE’s Top 100' : `Creators matching “${q}”`}</h3>
         {!nothing && <span className="text-[12px]" style={soft}>{live.length} in the Top 100 right now{onlySaved.length ? `, ${onlySaved.length} more on days MVP saved` : ''}</span>}
-        <button onClick={onClear} className="ml-auto text-[12.5px] font-semibold" style={{ color: PURPLE }}>Clear search</button>
+        <button onClick={onClear} className="ml-auto text-[13px] font-semibold" style={{ color: PURPLE }}>Clear search</button>
       </div>
 
       {nothing && !loading && <p className="text-[14px] font-semibold">Not in TRYBE&rsquo;s Top 100 right now.</p>}
@@ -144,7 +144,7 @@ export default function CreatorResults({ q, ids, creators, catPlaces, entries, d
               {c.sales && <Stat label="TRYBE sales range" value={c.sales} />}
             </div>
             {c.categories.length > 0 && (
-              <p className="text-[12.5px] flex flex-wrap gap-x-3 gap-y-1">
+              <p className="text-[13px] flex flex-wrap gap-x-3 gap-y-1">
                 {c.categories.map((cat) => {
                   const cp = catPlaces.get(cat.toLowerCase())
                   const p = cp?.places.get(c.key)
@@ -154,7 +154,7 @@ export default function CreatorResults({ q, ids, creators, catPlaces, entries, d
             )}
             <Brands brands={c.brands} websiteOf={websiteOf} />
             {history && (
-              <p className="text-[12.5px] flex flex-wrap gap-x-3 gap-y-1" style={soft}>
+              <p className="text-[13px] flex flex-wrap gap-x-3 gap-y-1" style={soft}>
                 <span>Best place ever: <b style={{ color: 'var(--text)' }}>#{bestEver}</b>{hist?.bestPlace != null && hist.bestPlace < c.place && hist.bestPlaceDay ? ` on ${fmtDay(hist.bestPlaceDay)}` : ''}</span>
                 <span>In the Top 100 on <b style={{ color: 'var(--text)' }}>{hist?.days30 ?? 0} of {summary!.saved30}</b> saved day{summary!.saved30 === 1 ? '' : 's'} in the last 30{summary!.latest !== today ? ', not counting today' : ''}</span>
                 {moveText && <MoveText move={move as Move} text={moveText} />}
@@ -164,7 +164,7 @@ export default function CreatorResults({ q, ids, creators, catPlaces, entries, d
           </article>
         )
       })}
-      {joined.length > SHOWN && <p className="text-[12.5px]" style={soft}>{joined.length - SHOWN} more match. Type more of the name to narrow it.</p>}
+      {joined.length > SHOWN && <p className="text-[13px]" style={soft}>{joined.length - SHOWN} more match. Type more of the name to narrow it.</p>}
 
       {onlySaved.slice(0, SHOWN).map((h) => {
         const moveText = summary ? moveWords(h.move, summary.latest, today, fmtDay) : null
@@ -172,19 +172,19 @@ export default function CreatorResults({ q, ids, creators, catPlaces, entries, d
           <article key={h.key} className="rounded-xl border p-3 space-y-2" style={{ borderColor: 'var(--border)' }}>
             <Head avatar={h.avatar} name={h.name} handle={h.username} badge={null} />
             <p className="text-[13px]"><b>Not in TRYBE&rsquo;s Top 100 right now.</b> Last seen {fmtDay(h.lastSeen)}{h.lastPlace != null ? <>, at #{h.lastPlace} among top creators</> : null}{h.lastBest != null ? <> with a video at TRYBE #{h.lastBest}</> : null}.</p>
-            <p className="text-[12.5px] flex flex-wrap gap-x-3 gap-y-1" style={soft}>
+            <p className="text-[13px] flex flex-wrap gap-x-3 gap-y-1" style={soft}>
               {h.bestPlace != null && <span>Best place ever: <b style={{ color: 'var(--text)' }}>#{h.bestPlace}</b>{h.bestPlaceDay ? ` on ${fmtDay(h.bestPlaceDay)}` : ''}</span>}
               {summary && <span>In the Top 100 on <b style={{ color: 'var(--text)' }}>{h.days30} of {summary.saved30}</b> saved day{summary.saved30 === 1 ? '' : 's'} in the last 30</span>}
               {moveText && <MoveText move={h.move} text={moveText} />}
             </p>
-            {h.lastCategories.length > 0 && <p className="text-[12.5px]"><span style={soft}>Categories on {fmtDay(h.lastSeen)}:</span> {h.lastCategories.join(', ')}</p>}
+            {h.lastCategories.length > 0 && <p className="text-[13px]"><span style={soft}>Categories on {fmtDay(h.lastSeen)}:</span> {h.lastCategories.join(', ')}</p>}
             <Brands brands={h.lastBrands.map((name) => ({ id: null, name }))} websiteOf={websiteOf} label={`Brands on ${fmtDay(h.lastSeen)}`} />
           </article>
         )
       })}
-      {(onlySaved.length > SHOWN || (days?.more ?? 0) > 0) && <p className="text-[12.5px]" style={soft}>More creators on saved days match. Type more of the name to narrow it.</p>}
-      {days?.partial && <p className="text-[12.5px]" style={soft}>So many saved days match this search that MVP read the most recent ones only. Type more of the name to see every day.</p>}
-      {!nothing && loading && <p className="text-[12.5px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> Checking the days MVP saved...</p>}
+      {(onlySaved.length > SHOWN || (days?.more ?? 0) > 0) && <p className="text-[13px]" style={soft}>More creators on saved days match. Type more of the name to narrow it.</p>}
+      {days?.partial && <p className="text-[13px]" style={soft}>So many saved days match this search that MVP read the most recent ones only. Type more of the name to see every day.</p>}
+      {!nothing && loading && <p className="text-[13px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> Checking the days MVP saved...</p>}
 
       {!nothing && <p className="text-[12px]" style={soft}>How places are counted: among the creators in TRYBE&rsquo;s Top 100 right now, the one with the most videos in it comes first, and between creators with the same number, the one whose best video is placed higher. A category place counts only the creators with a video in that category. Best place ever and days in the Top 100 come from the days MVP saved.</p>}
     </section>
@@ -202,16 +202,16 @@ function Head({ avatar, name, handle, badge }: { avatar: string | null; name: st
         : <span className="w-11 h-11 rounded-full inline-flex items-center justify-center shrink-0" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: PURPLE }}><Users size={17} /></span>}
       <div className="min-w-0 flex-1">
         <p className="text-[15px] font-semibold leading-tight">{name || (handle ? `@${handle}` : 'A creator')}</p>
-        {handle && handle.toLowerCase() !== (name || '').toLowerCase() && <p className="text-[12.5px]" style={{ color: 'var(--text-soft)' }}>@{handle}</p>}
+        {handle && handle.toLowerCase() !== (name || '').toLowerCase() && <p className="text-[13px]" style={{ color: 'var(--text-soft)' }}>@{handle}</p>}
       </div>
-      {badge && <span className="text-[11.5px] font-bold rounded-full px-2 py-0.5" style={{ background: 'rgba(22,163,74,0.12)', color: '#15803D' }}>{badge}</span>}
+      {badge && <span className="text-[12px] font-semibold rounded-full px-2 py-0.5" style={{ background: 'rgba(22,163,74,0.12)', color: '#15803D' }}>{badge}</span>}
     </div>
   )
 }
 
 function Stat({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
   return (
-    <span className="text-[12.5px] rounded-lg px-2 py-1 tabular-nums" style={strong ? { background: 'rgb(var(--brand-rgb) / 0.10)', color: PURPLE } : { background: 'var(--surface-2)', color: 'var(--text-2)' }}>
+    <span className="text-[13px] rounded-lg px-2 py-1 tabular-nums" style={strong ? { background: 'rgb(var(--brand-rgb) / 0.10)', color: PURPLE } : { background: 'var(--surface-2)', color: 'var(--text-2)' }}>
       {label}: <b>{value}</b>
     </span>
   )
@@ -226,9 +226,9 @@ function Brands({ brands, websiteOf, label }: { brands: Array<{ id: string | nul
   if (!brands.length) return null
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-      {label && <span className="text-[12.5px]" style={{ color: 'var(--text-soft)' }}>{label}:</span>}
+      {label && <span className="text-[13px]" style={{ color: 'var(--text-soft)' }}>{label}:</span>}
       {brands.map((b) => (
-        <span key={b.name} className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold">
+        <span key={b.name} className="inline-flex items-center gap-1.5 text-[13px] font-semibold">
           <BrandMark name={b.name} website={websiteOf(b)} size={20} />{b.name}
         </span>
       ))}
@@ -252,7 +252,7 @@ function Clips({ clips, fallback, name, onPlay }: { clips: TopVideoEntry[]; fall
               ? <img src={v.thumbnail} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
               : null}
             <span className="absolute inset-0 flex items-center justify-center"><span className="w-5 h-5 rounded-full inline-flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.55)', color: '#fff' }}><Play size={10} /></span></span>
-            {v.rank != null && <span className="absolute bottom-0 inset-x-0 text-[10px] font-bold text-center" style={{ background: 'rgba(0,0,0,0.55)', color: '#fff' }}>#{v.rank}</span>}
+            {v.rank != null && <span className="absolute bottom-0 inset-x-0 text-[10px] font-semibold text-center" style={{ background: 'rgba(0,0,0,0.55)', color: '#fff' }}>#{v.rank}</span>}
           </button>
         )
       })}

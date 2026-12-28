@@ -14,7 +14,7 @@
 // (components/labs/TrybeOffDiscover).
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Loader2, AlertTriangle, RotateCcw, Sparkles, ChevronDown } from 'lucide-react'
+import { Loader2, AlertTriangle, RotateCcw, ChevronDown } from 'lucide-react'
 import TrybeLink from '@/components/labs/TrybeLink'
 import { BrandName, useBrandOpen } from '@/components/labs/trybe-dossier-context'
 import TrybeBestNew from '@/components/labs/TrybeBestNew'
@@ -126,14 +126,14 @@ export default function TrybeChanges({ scoutOpens, initial, onRead, onSeeNew, ac
   }, [shown, limit])
 
   const soft = { color: 'var(--text-soft)' }
-  const chip = (on: boolean) => `rounded-full px-3 py-1 text-[12.5px] font-semibold border ${on ? '' : 'hover:border-[#7C3AED]/50'}`
+  const chip = (on: boolean) => `rounded-full px-3 py-1 text-[13px] font-semibold border ${on ? '' : 'hover:border-[#7C3AED]/50'}`
   const chipStyle = (on: boolean) => (on ? { background: 'rgb(var(--brand-rgb) / 0.10)', color: PURPLE, borderColor: 'transparent' } : { borderColor: 'var(--border)', color: 'var(--text)' })
 
   if (error) {
     return (
       <div className="rounded-2xl border p-5" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
         <p className="text-[13px] inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={14} className="mt-0.5 shrink-0" /> {error}</p>
-        <button onClick={() => void load(data?.days)} className="mt-2 inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-[12.5px] font-semibold" style={{ border: '1px solid var(--border)' }}><RotateCcw size={12} /> Try again</button>
+        <button onClick={() => void load(data?.days)} className="mt-2 inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-[13px] font-semibold" style={{ border: '1px solid var(--border)' }}><RotateCcw size={12} /> Try again</button>
       </div>
     )
   }
@@ -149,8 +149,8 @@ export default function TrybeChanges({ scoutOpens, initial, onRead, onSeeNew, ac
       {VIEWS.map((v) => (
         <button key={v.id} role="tab" aria-selected={view === v.id} onClick={() => setView(v.id)}
           className="flex-1 min-w-[9rem] rounded-xl px-3 py-2 text-left transition-colors hover:bg-[var(--surface-2)]" style={view === v.id ? { background: 'rgb(var(--brand-rgb) / 0.12)', color: PURPLE } : { color: 'var(--text)' }}>
-          <span className="block text-[13.5px] font-semibold leading-tight">{v.label}</span>
-          <span className="block text-[11.5px]" style={view === v.id ? undefined : soft}>{v.says}</span>
+          <span className="block text-[13px] font-semibold leading-tight">{v.label}</span>
+          <span className="block text-[12px]" style={view === v.id ? undefined : soft}>{v.says}</span>
         </button>
       ))}
     </div>
@@ -171,24 +171,24 @@ export default function TrybeChanges({ scoutOpens, initial, onRead, onSeeNew, ac
             <button key={k} onClick={() => setKind(kind === k ? 'any' : k)} aria-pressed={kind === k}
               className="text-left rounded-2xl border px-4 py-3 transition-colors" style={{ borderColor: kind === k ? PURPLE : 'var(--border)', background: 'var(--surface)', borderTopWidth: 3, borderTopColor: TONE[k] }}>
               <p className="text-[12px] font-semibold" style={soft}>{CHANGE_WORDS[k]}</p>
-              <p className="text-[26px] font-bold leading-tight tabular-nums" style={{ color: n ? TONE[k] : 'var(--text-soft)' }}>{n}</p>
-              <p className="text-[11.5px]" style={soft}>{span}{who === 'yours' ? ', your brands' : ''}</p>
+              <p className="text-[26px] font-semibold leading-tight tabular-nums" style={{ color: n ? TONE[k] : 'var(--text-soft)' }}>{n}</p>
+              <p className="text-[12px]" style={soft}>{span}{who === 'yours' ? ', your brands' : ''}</p>
             </button>
           )
         })}
       </div>
 
       {(data.healed ?? 0) > 0 && (
-        <p className="text-[12.5px] rounded-xl border px-3 py-2" style={{ borderColor: 'var(--border)', background: 'rgba(22,163,74,0.06)' }}>
+        <p className="text-[13px] rounded-xl border px-3 py-2" style={{ borderColor: 'var(--border)', background: 'rgba(22,163,74,0.06)' }}>
           Put right: {data.healed} brand{data.healed === 1 ? '' : 's'} you joined {data.healed === 1 ? 'was' : 'were'} listed here as left TRYBE. TRYBE&rsquo;s Discover list leaves out the brands you already joined, which MVP had read as leaving. They are on TRYBE, and no longer shown as left.
         </p>
       )}
       <div className="flex flex-wrap items-center gap-2">
         <button onClick={() => setWho('all')} className={chip(who === 'all')} style={chipStyle(who === 'all')}>All of TRYBE</button>
         <button onClick={() => setWho('yours')} className={chip(who === 'yours')} style={chipStyle(who === 'yours')}>Your brands ({yoursCount})</button>
-        {kind !== 'any' && <button onClick={() => setKind('any')} className="text-[12.5px] font-semibold" style={{ color: PURPLE }}>Show every kind</button>}
+        {kind !== 'any' && <button onClick={() => setKind('any')} className="text-[13px] font-semibold" style={{ color: PURPLE }}>Show every kind</button>}
         {/* EARLIER DAYS (TrybeDaily's "Latest · Oct 17"): one day at a time, back two weeks. */}
-        <label className="inline-flex items-center gap-1.5 rounded-lg border pl-2.5 pr-1.5 py-1 text-[12.5px]" style={{ borderColor: dayPick === 'all' ? 'var(--border)' : PURPLE }}>
+        <label className="inline-flex items-center gap-1.5 rounded-lg border pl-2.5 pr-1.5 py-1 text-[13px]" style={{ borderColor: dayPick === 'all' ? 'var(--border)' : PURPLE }}>
           <span style={soft}>Day</span>
           <select value={dayPick} aria-label="Pick a day"
             onChange={(e) => { const v = e.target.value; if (v === 'more') { setDayPick('all'); void load(14) } else { setDayPick(v); setLimit(60) } }}
@@ -201,7 +201,7 @@ export default function TrybeChanges({ scoutOpens, initial, onRead, onSeeNew, ac
         <span className="ml-auto text-[12px]" style={soft}>
           {data.lastCollectedAt ? `MVP's copy of TRYBE last updated ${new Date(data.lastCollectedAt).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}` : 'MVP has not finished a full read of TRYBE yet'}
         </span>
-        <button onClick={() => void load(data.days)} disabled={loading} className="inline-flex items-center gap-1 text-[12.5px] font-semibold disabled:opacity-50" style={{ color: PURPLE }}>
+        <button onClick={() => void load(data.days)} disabled={loading} className="inline-flex items-center gap-1 text-[13px] font-semibold disabled:opacity-50" style={{ color: PURPLE }}>
           {loading ? <Loader2 size={12} className="animate-spin" /> : <RotateCcw size={12} />} Refresh
         </button>
       </div>
@@ -216,7 +216,7 @@ export default function TrybeChanges({ scoutOpens, initial, onRead, onSeeNew, ac
         <div className="space-y-4">
           {byDay.map((g) => (
             <section key={g.day}>
-              <p className="text-[12px] font-bold uppercase tracking-wider mb-1.5" style={soft}>{g.day}</p>
+              <p className="text-[12px] font-semibold mb-1.5" style={soft}>{g.day}</p>
               <ul className="rounded-2xl border divide-y overflow-hidden" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
                 {g.list.map((c, i) => {
                   const k = `${c.brand_id}-${c.kind}-${i}`
@@ -226,13 +226,13 @@ export default function TrybeChanges({ scoutOpens, initial, onRead, onSeeNew, ac
                     <div className={`flex flex-wrap items-center gap-x-3 gap-y-1${onOpen && c.name ? ' cursor-pointer rounded-lg -mx-1.5 px-1.5 transition-colors hover:bg-[rgb(var(--brand-rgb)/0.05)]' : ''}`} onClick={c.name ? onOpen?.(c.brand_id, c.name) : undefined}>
                       <span className="w-2 h-2 rounded-full shrink-0" style={{ background: changeTone(c) }} aria-hidden />
                       <span className="min-w-0 flex-1">
-                        {c.name ? <BrandName id={c.brand_id} name={c.name} className="text-[13.5px] font-semibold" /> : <span className="text-[13.5px] font-semibold">A brand MVP no longer lists</span>}
-                        {c.yours && <span className="ml-2 text-[10.5px] font-bold rounded-full px-1.5 py-0.5 align-middle" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: PURPLE }}>Yours</span>}
-                        <span className="block text-[12.5px]" style={{ color: c.kind === 'left' ? RED : 'var(--text-soft)' }}>{changeLine(c)}{c.categories?.length ? ` · ${c.categories.slice(0, 2).join(', ')}` : ''}</span>
+                        {c.name ? <BrandName id={c.brand_id} name={c.name} className="text-[13px] font-semibold" /> : <span className="text-[13px] font-semibold">A brand MVP no longer lists</span>}
+                        {c.yours && <span className="ml-2 text-[11px] font-semibold rounded-full px-1.5 py-0.5 align-middle" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: PURPLE }}>Yours</span>}
+                        <span className="block text-[13px]" style={{ color: c.kind === 'left' ? RED : 'var(--text-soft)' }}>{changeLine(c)}{c.categories?.length ? ` · ${c.categories.slice(0, 2).join(', ')}` : ''}</span>
                       </span>
                       {c.name && <TrybeLink brandId={c.brand_id} name={c.name} scout={scoutOpens} />}
                       {c.name && (
-                        <button onClick={() => flip(k)} aria-expanded={isOpen} className="inline-flex items-center gap-0.5 text-[12.5px] font-semibold" style={{ color: PURPLE }}>
+                        <button onClick={() => flip(k)} aria-expanded={isOpen} className="inline-flex items-center gap-0.5 text-[13px] font-semibold" style={{ color: PURPLE }}>
                           {isOpen ? 'Hide' : actions && c.kind !== 'left' ? 'Details and message' : 'Details'} <ChevronDown size={13} className={isOpen ? 'rotate-180' : ''} />
                         </button>
                       )}
@@ -245,7 +245,7 @@ export default function TrybeChanges({ scoutOpens, initial, onRead, onSeeNew, ac
             </section>
           ))}
           {shown.length > limit && (
-            <button onClick={() => setLimit((n) => n + 100)} className="inline-flex items-center gap-1 text-[13px] font-semibold" style={{ color: PURPLE }}><Sparkles size={13} /> Show more ({shown.length - limit} left)</button>
+            <button onClick={() => setLimit((n) => n + 100)} className="inline-flex items-center gap-1 text-[13px] font-semibold" style={{ color: PURPLE }}>Show more ({shown.length - limit} left)</button>
           )}
         </div>
       )}

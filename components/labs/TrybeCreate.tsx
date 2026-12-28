@@ -199,7 +199,7 @@ export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind,
           <Wand2 size={18} className="mt-0.5 shrink-0" style={{ color: free.left === 0 ? AMBER : PURPLE }} />
           <div className="flex-1 min-w-[14rem]">
             {/* IN THE FREE DAYS the sets are the trial's, never "a month" (review 2026-12-07). */}
-            <p className="text-[14.5px] font-bold">{free.trial ? trialScriptsTitle(free.monthly, VIDEO_IDEAS, free.plan) : freeScriptsTitle(free.monthly, free.plan)}</p>
+            <p className="text-[14px] font-semibold">{free.trial ? trialScriptsTitle(free.monthly, VIDEO_IDEAS, free.plan) : freeScriptsTitle(free.monthly, free.plan)}</p>
             <p className="text-[13px] mt-0.5" style={{ color: 'var(--text-2)' }}>{free.trial ? trialScriptsLine(free.left, free.monthly, VIDEO_IDEAS, free.plan)
               // TRYBE MVP Plus counts by its billing month (plusCountWindow), not
               // from the 1st: the Free line said the sets come back on the 1st and
@@ -229,17 +229,17 @@ export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind,
         <section data-tour="cr-brands" className={card} style={cardStyle}>
           {startMiss && <p className="text-[13px] mb-3 inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={14} className="mt-0.5 shrink-0" /> {startMiss} is not one of the brands you work with on TRYBE yet, so MVP cannot open its brief for scripts. Message it first, or pick one of yours below.{missProduct && <> To start filming now, <a href={`/video-scripts?product=${encodeURIComponent(missProduct)}`} className="font-semibold underline">write scripts from its product in Video Scripts</a>.</>}</p>}
           <div className="flex flex-wrap items-center gap-3 mb-3">
-            <h2 className="text-[20px] font-bold">Which brand are you making videos for?</h2>
+            <h2 className="text-[20px] font-semibold">Which brand are you making videos for?</h2>
             {(brands?.length ?? 0) > 8 && (
               <label className="ml-auto relative">
                 <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2" style={soft} />
-                <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a brand" className="rounded-xl border bg-transparent pl-8 pr-3 py-1.5 text-[13.5px]" style={{ borderColor: 'var(--border)', color: 'var(--text)' }} />
+                <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a brand" className="rounded-xl border bg-transparent pl-8 pr-3 py-1.5 text-[13px]" style={{ borderColor: 'var(--border)', color: 'var(--text)' }} />
               </label>
             )}
           </div>
-          {error ? <p className="text-[13.5px] inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={14} className="mt-0.5 shrink-0" /> {error}</p>
-            : !brands ? <p className="text-[13.5px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={14} className="animate-spin" /> Reading the brands you work with on TRYBE...</p>
-            : brands.length === 0 ? <p className="text-[13.5px]" style={soft}>No brand has accepted you on TRYBE yet. <button onClick={onFind} className="font-semibold underline" style={{ color: PURPLE }}>Find brands that fit you</button> first.</p>
+          {error ? <p className="text-[13px] inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={14} className="mt-0.5 shrink-0" /> {error}</p>
+            : !brands ? <p className="text-[13px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={14} className="animate-spin" /> Reading the brands you work with on TRYBE...</p>
+            : brands.length === 0 ? <p className="text-[13px]" style={soft}>No brand has accepted you on TRYBE yet. <button onClick={onFind} className="font-semibold underline" style={{ color: PURPLE }}>Find brands that fit you</button> first.</p>
             : (
               <div className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(150px,1fr))]">
                 {shown.map((b) => (
@@ -247,7 +247,7 @@ export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind,
                     {b.logo
                       // eslint-disable-next-line @next/next/no-img-element
                       ? <img src={b.logo} alt="" className="w-16 h-16 rounded-xl object-contain border" style={{ borderColor: 'var(--border)', background: '#fff' }} />
-                      : <span className="w-16 h-16 rounded-xl inline-flex items-center justify-center text-[22px] font-bold" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: PURPLE }}>{b.name.slice(0, 1).toUpperCase()}</span>}
+                      : <span className="w-16 h-16 rounded-xl inline-flex items-center justify-center text-[22px] font-semibold" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: PURPLE }}>{b.name.slice(0, 1).toUpperCase()}</span>}
                     <span className="text-[14px] font-semibold leading-tight">{b.name}</span>
                     {b.earnings != null && b.earnings > 0 && <span className="text-[12px]" style={{ color: GREEN }}>${b.earnings.toLocaleString()} earned</span>}
                     <AmazonLine amazon={amz.brand(b.id)} links={false} className="justify-center" />
@@ -263,7 +263,7 @@ export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind,
         <section className={card} style={cardStyle}>
           <button onClick={() => setDoor('home')} className="mb-2 inline-flex items-center gap-1 text-[13px] font-semibold" style={{ color: PURPLE }}><ArrowLeft size={13} /> Back to {brand.name}</button>
           <div className="flex flex-wrap items-start gap-3">
-            <h2 className="text-[20px] font-bold flex-1 min-w-[14rem]">Your shooting scripts: {product}</h2>
+            <h2 className="text-[20px] font-semibold flex-1 min-w-[14rem]">Your shooting scripts: {product}</h2>
             {/* ON HAND: the one tick the weekly planner reads (Received on the
                 This week samples list), added from here in one press. */}
             <button onClick={() => void markOnHand()} disabled={onHand !== 'idle'} className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[13px] font-semibold disabled:opacity-70"
@@ -271,7 +271,7 @@ export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind,
               {onHand === 'saving' ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />} {onHand === 'done' ? 'On hand: in your weekly planner' : 'I have this product'}
             </button>
           </div>
-          {onHandErr && <p className="text-[12.5px] mt-1" style={{ color: AMBER }}>{onHandErr}</p>}
+          {onHandErr && <p className="text-[13px] mt-1" style={{ color: AMBER }}>{onHandErr}</p>}
           {/* THE AMAZON MATCH, step 3 (Seb, 2026-10-14): this product already
               filmed on Amazon is a TRYBE video too; else the brand's line. */}
           {(() => {
@@ -281,11 +281,11 @@ export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind,
               <div className="mt-2 rounded-xl px-3 py-2" style={{ background: 'rgba(22,163,74,0.08)' }}>
                 <ProductAmazon match={m} />
                 <AmazonFilmedList products={m.products} title="This product on Amazon" className="mt-1.5" />
-                <p className="text-[12.5px] mt-1" style={soft}>You can submit {m.yourVideos === 1 ? 'that video' : 'those videos'} on TRYBE too, if {m.yourVideos === 1 ? 'it fits' : 'they fit'} {brand.name}&rsquo;s brief. The scripts below are for new videos.</p>
+                <p className="text-[13px] mt-1" style={soft}>You can submit {m.yourVideos === 1 ? 'that video' : 'those videos'} on TRYBE too, if {m.yourVideos === 1 ? 'it fits' : 'they fit'} {brand.name}&rsquo;s brief. The scripts below are for new videos.</p>
               </div>
             )
           })()}
-          <p className="text-[13.5px] mt-0.5 mb-3" style={soft}>Ten videos written from the brief, what its buyers say and TRYBE&rsquo;s top videos, scene by scene. Copy one, or print them all and start shooting.</p>
+          <p className="text-[13px] mt-0.5 mb-3" style={soft}>Ten videos written from the brief, what its buyers say and TRYBE&rsquo;s top videos, scene by scene. Copy one, or print them all and start shooting.</p>
           {(() => {
             // The product's Amazon listing when you filmed it on Amazon: its
             // buyers' reviews are read from there unless you gave a link.
@@ -311,18 +311,18 @@ export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind,
         {brand.logo
           // eslint-disable-next-line @next/next/no-img-element
           ? <img src={brand.logo} alt="" className="w-12 h-12 rounded-xl object-contain border bg-white" style={{ borderColor: 'var(--border)' }} />
-          : <span className="w-12 h-12 rounded-xl inline-flex items-center justify-center text-[20px] font-bold" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: PURPLE }}>{brand.name.slice(0, 1).toUpperCase()}</span>}
+          : <span className="w-12 h-12 rounded-xl inline-flex items-center justify-center text-[20px] font-semibold" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: PURPLE }}>{brand.name.slice(0, 1).toUpperCase()}</span>}
         <div className="flex-1 min-w-[12rem]">
-          <h2 className="text-[20px] font-bold leading-tight">{brand.name}</h2>
+          <h2 className="text-[20px] font-semibold leading-tight">{brand.name}</h2>
           <AmazonLine amazon={amz.brand(brand.id)} />
         </div>
         <a href={brandPageUrl(brand.id)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[13px] font-semibold" style={{ color: PURPLE }}>{brand.name} on TRYBE <ExternalLink size={11} /></a>
         <button onClick={leaveBrand} className="inline-flex items-center gap-1 rounded-xl border px-3 py-2 text-[13px] font-semibold" style={{ borderColor: 'var(--border)' }}><ArrowLeft size={13} /> Another brand</button>
       </div>
       {pageLoading ? (
-        <p className="mt-4 text-[13.5px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={14} className="animate-spin" /> Reading {brand.name}&rsquo;s page on TRYBE: its products and its creative brief...</p>
+        <p className="mt-4 text-[13px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={14} className="animate-spin" /> Reading {brand.name}&rsquo;s page on TRYBE: its products and its creative brief...</p>
       ) : (<>
-        <p className="mt-4 text-[13.5px] font-semibold">Which product are the scripts for?</p>
+        <p className="mt-4 text-[13px] font-semibold">Which product are the scripts for?</p>
         <div className="mt-2 flex flex-wrap gap-2">
           {(page?.products || []).map((p) => {
             const on = product === p.name
@@ -334,22 +334,22 @@ export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind,
                   ? <img src={p.image} alt="" className="w-10 h-10 rounded-lg object-contain border bg-white shrink-0" style={{ borderColor: 'var(--border)' }} />
                   : null}
                 <span className="min-w-0">
-                  <span className="block text-[13.5px] font-semibold leading-snug">{p.name}</span>
-                  {p.sample ? <span className="block text-[11.5px] font-semibold" style={{ color: GREEN }}>Your sample: {p.sample.status.replace(/_/g, ' ')}</span>
-                    : p.promoted ? <span className="block text-[11.5px] font-semibold" style={{ color: PURPLE }}>TRYBE asks for this</span> : null}
+                  <span className="block text-[13px] font-semibold leading-snug">{p.name}</span>
+                  {p.sample ? <span className="block text-[12px] font-semibold" style={{ color: GREEN }}>Your sample: {p.sample.status.replace(/_/g, ' ')}</span>
+                    : p.promoted ? <span className="block text-[12px] font-semibold" style={{ color: PURPLE }}>TRYBE asks for this</span> : null}
                   <ProductAmazon match={amz.product(brand.name, p.name)} links={false} />
                 </span>
               </button>
             )
           })}
-          {product && !(page?.products || []).some((p) => p.name === product) && <span className="rounded-xl px-3 py-2 text-[13.5px] font-semibold" style={{ border: `2px solid ${PURPLE}` }}>{product}</span>}
+          {product && !(page?.products || []).some((p) => p.name === product) && <span className="rounded-xl px-3 py-2 text-[13px] font-semibold" style={{ border: `2px solid ${PURPLE}` }}>{product}</span>}
         </div>
         {/* TRYBE's own product list not read fresh just now (lib/trybe-public): said, never shown as current. */}
-        {page?.productsNote && <p className="mt-1 text-[12.5px]" style={{ color: AMBER }}>{page.productsNote}</p>}
+        {page?.productsNote && <p className="mt-1 text-[13px]" style={{ color: AMBER }}>{page.productsNote}</p>}
         {!page?.products.length && <p className="mt-1 text-[13px]" style={soft}>{page ? (page.productsNote ? 'No products to pick from yet.' : `TRYBE lists no products for ${brand.name}.`) : `MVP could not read ${brand.name}'s page on TRYBE.`} Type the product you have.</p>}
         <form onSubmit={(e) => { e.preventDefault(); if (typed.trim()) { setProduct(typed.trim().slice(0, 140)); setTyped('') } }} className="mt-2 flex flex-wrap gap-2">
-          <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={page?.products.length ? 'Or type another product you have' : 'The product you have, as the brand spells it'} className="flex-1 min-w-[14rem] rounded-xl border bg-transparent px-3 py-2 text-[13.5px]" style={{ borderColor: 'var(--border)', color: 'var(--text)' }} />
-          <button type="submit" disabled={!typed.trim()} className="rounded-xl px-4 py-2 text-[13.5px] font-semibold disabled:opacity-50" style={{ border: '1px solid var(--border)' }}>Use this product</button>
+          <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={page?.products.length ? 'Or type another product you have' : 'The product you have, as the brand spells it'} className="flex-1 min-w-[14rem] rounded-xl border bg-transparent px-3 py-2 text-[13px]" style={{ borderColor: 'var(--border)', color: 'var(--text)' }} />
+          <button type="submit" disabled={!typed.trim()} className="rounded-xl px-4 py-2 text-[13px] font-semibold disabled:opacity-50" style={{ border: '1px solid var(--border)' }}>Use this product</button>
         </form>
         {/* WHAT MVP HAS FROM THE BRAND: each source said as there or not. */}
         <div className="mt-4 pt-3 border-t flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px]" style={{ borderColor: 'var(--border)' }}>
@@ -369,15 +369,15 @@ export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind,
             <input ref={pdfRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void addPdf(f) }} />
           </>}
         </div>
-        {pdfErr && <p className="mt-1 text-[12.5px] inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={13} className="mt-0.5 shrink-0" /> {pdfErr}</p>}
+        {pdfErr && <p className="mt-1 text-[13px] inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={13} className="mt-0.5 shrink-0" /> {pdfErr}</p>}
         <details className="mt-3 rounded-xl border px-3.5 py-2.5" style={{ borderColor: 'var(--border)' }}>
           <summary className="text-[13px] font-semibold cursor-pointer">Where it sells <span className="font-normal" style={soft}>(optional, so quick scripts start from what its buyers say)</span></summary>
           <div className="mt-2 flex flex-wrap gap-2">
-            <input value={buyerLink} onChange={(e) => setBuyerLink(e.target.value)} placeholder="Its Amazon or TikTok Shop link" className="flex-1 min-w-[14rem] rounded-xl border bg-transparent px-3 py-2 text-[13.5px]" style={{ borderColor: 'var(--border)' }} />
+            <input value={buyerLink} onChange={(e) => setBuyerLink(e.target.value)} placeholder="Its Amazon or TikTok Shop link" className="flex-1 min-w-[14rem] rounded-xl border bg-transparent px-3 py-2 text-[13px]" style={{ borderColor: 'var(--border)' }} />
             <button type="button" onClick={() => shotRef.current?.click()} className="inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-[13px] font-semibold" style={{ borderColor: 'var(--border)' }}>
               <ImagePlus size={14} /> {buyerShot ? 'Screenshot added' : 'Screenshot of its reviews'}
             </button>
-            {buyerShot && <button type="button" onClick={() => setBuyerShot(null)} className="inline-flex items-center gap-1 text-[12.5px]" style={soft}><X size={13} /> Remove</button>}
+            {buyerShot && <button type="button" onClick={() => setBuyerShot(null)} className="inline-flex items-center gap-1 text-[13px]" style={soft}><X size={13} /> Remove</button>}
             <input ref={shotRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void shrinkPicture(f).then(setBuyerShot, () => setBuyerShot(null)) }} />
           </div>
           <p className="mt-1 text-[12px]" style={soft}>Amazon reviews are read by SCOUT in this Chrome; TikTok Shop reviews by MVP. When you filmed this product on Amazon, MVP uses that listing by itself.</p>
@@ -387,9 +387,9 @@ export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind,
 
     {!pageLoading && (
       <section data-tour="cr-context" className={card} style={cardStyle}>
-        <label className="block text-[13.5px]">
+        <label className="block text-[13px]">
           <span className="font-semibold">Context</span> <span style={soft}>(optional: who or what the scripts are about, beyond the product. MVP ties it to {product || 'the product'} in every script.)</span>
-          <textarea rows={2} value={context} onChange={(e) => setContext(e.target.value.slice(0, 2000))} className="mt-1.5 w-full rounded-xl border bg-transparent px-3 py-2 text-[13.5px]" style={{ borderColor: 'var(--border)' }}
+          <textarea rows={2} value={context} onChange={(e) => setContext(e.target.value.slice(0, 2000))} className="mt-1.5 w-full rounded-xl border bg-transparent px-3 py-2 text-[13px]" style={{ borderColor: 'var(--border)' }}
             placeholder="e.g. Michelle films in the parked car before or after walking Walter, our French bulldog. Use Walter in every story." />
         </label>
       </section>
@@ -398,11 +398,11 @@ export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind,
     {!pageLoading && (
       // TEN AT A TIME (Seb, 2026-12-16): quick scripts are the one door.
       <section data-tour="cr-doors" className={`${card} flex flex-col`} style={cardStyle}>
-        <p className="text-[12px] font-bold uppercase tracking-wider" style={soft}>Film today</p>
-        <h3 className="text-[19px] font-bold mt-1">{VIDEO_IDEAS} quick scripts</h3>
-        <p className="text-[13.5px] mt-1.5 flex-1" style={soft}>{VIDEO_IDEAS} different videos for {product || 'the product you pick'}, from the brief, what its buyers say and TRYBE&rsquo;s top videos{context.trim() ? ', built around your context' : ''}. Each set is kept below until you clear it.</p>
-        {free && <p className="mt-3 text-[12.5px] font-semibold" style={{ color: free.left === 0 ? AMBER : 'var(--text-2)' }}>{free.left != null ? (free.plan ? paidLeftWords(free.left, free.monthly, 'sets of brand scripts', !!free.trial, free.resetsOn ?? null) : freeLeftWords(free.left, free.monthly, 'sets of brand scripts', plusMore)) : `${free.plan || 'TRYBE MVP Free'}: ${free.monthly} sets a month.`}{free.left !== 0 ? ' Writing this set uses 1.' : ''}</p>}
-        {!free && pro && <p className="mt-3 text-[12.5px] font-semibold" style={{ color: pro.left === 0 ? AMBER : 'var(--text-2)' }}>{proScriptsWords(pro.left, pro.monthly, pro.resetsOn)}{pro.left !== 0 ? ' Writing this set uses 1.' : ''}</p>}
+        <p className="text-[12px] font-semibold" style={soft}>Film today</p>
+        <h3 className="text-[19px] font-semibold mt-1">{VIDEO_IDEAS} quick scripts</h3>
+        <p className="text-[13px] mt-1.5 flex-1" style={soft}>{VIDEO_IDEAS} different videos for {product || 'the product you pick'}, from the brief, what its buyers say and TRYBE&rsquo;s top videos{context.trim() ? ', built around your context' : ''}. Each set is kept below until you clear it.</p>
+        {free && <p className="mt-3 text-[13px] font-semibold" style={{ color: free.left === 0 ? AMBER : 'var(--text-2)' }}>{free.left != null ? (free.plan ? paidLeftWords(free.left, free.monthly, 'sets of brand scripts', !!free.trial, free.resetsOn ?? null) : freeLeftWords(free.left, free.monthly, 'sets of brand scripts', plusMore)) : `${free.plan || 'TRYBE MVP Free'}: ${free.monthly} sets a month.`}{free.left !== 0 ? ' Writing this set uses 1.' : ''}</p>}
+        {!free && pro && <p className="mt-3 text-[13px] font-semibold" style={{ color: pro.left === 0 ? AMBER : 'var(--text-2)' }}>{proScriptsWords(pro.left, pro.monthly, pro.resetsOn)}{pro.left !== 0 ? ' Writing this set uses 1.' : ''}</p>}
         <button disabled={!product || (!!free && free.left === 0) || (!free && !!pro && pro.left === 0)} onClick={() => setDoor('quick')} className="mt-4 self-start inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-[14px] font-semibold disabled:opacity-50" style={{ background: PURPLE, color: '#fff' }}><Wand2 size={15} /> Write quick scripts</button>
         {free && free.left === 0 && (plusUp
           ? <span className="mt-2 self-start"><SeePlus solid why={capCompare('scripts')} /></span>
@@ -414,7 +414,7 @@ export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind,
     <BrandBatches brandId={brand.id} brandName={brand.name} refreshKey={listKey} onOpen={openOldBatch} earlier
       frame={(list) => (
         <section className={card} style={cardStyle}>
-          <h2 className="text-[17px] font-bold">Your earlier {brand.name} batches</h2>
+          <h2 className="text-[17px] font-semibold">Your earlier {brand.name} batches</h2>
           <p className="text-[13px] mt-0.5" style={soft}>MVP writes ten quick scripts at a time now. The batches you made before are kept here to open.</p>
           <div className="mt-3">{list}</div>
         </section>
@@ -428,7 +428,7 @@ export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind,
       <div className="space-y-4">
         {freeBanner()}
         {proBanner()}
-        <div className={card} style={cardStyle}><p className="text-[15px] font-semibold">Make videos needs SCOUT on TRYBE</p><p className="text-[13.5px] mt-1" style={soft}>Install SCOUT, allow it on TRYBE and sign in to TRYBE in this Chrome. MVP then shows the brands you work with and the products they want videos of.</p></div>
+        <div className={card} style={cardStyle}><p className="text-[15px] font-semibold">Make videos needs SCOUT on TRYBE</p><p className="text-[13px] mt-1" style={soft}>Install SCOUT, allow it on TRYBE and sign in to TRYBE in this Chrome. MVP then shows the brands you work with and the products they want videos of.</p></div>
         <TrybeSavedScripts />
       </div>
     )
@@ -439,7 +439,7 @@ export default function TrybeCreate({ canRead, isAdmin, canEdit = false, onFind,
       {freeBanner()}
       {proBanner()}
       {/* A failed Amazon match is said, so it never reads as "not on Amazon". */}
-      {amz.error && <p className="text-[12.5px] inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={13} className="mt-0.5 shrink-0" /> {amz.error.replace(/\.$/, '')}. The Amazon lines below may be missing.</p>}
+      {amz.error && <p className="text-[13px] inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={13} className="mt-0.5 shrink-0" /> {amz.error.replace(/\.$/, '')}. The Amazon lines below may be missing.</p>}
       {!brand && brandGrid()}
       {brand && door === 'home' && brandHome()}
       {brand && door === 'quick' && quickSection()}

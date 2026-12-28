@@ -25,9 +25,7 @@ import { createPortal } from 'react-dom'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useEffectiveTier } from '@/lib/useEffectiveTier'
 import { toast } from 'sonner'
-import { Loader2, Lock, Search, Sparkles, Send, Square, ExternalLink, Check, AlertTriangle, Globe, Star, RotateCcw, X, Trash2, Tag,
-  Dumbbell, Shirt, House, UtensilsCrossed, Baby, PawPrint, Gem, Cpu, Tent, Plane, BookOpen, Church, Palette, SprayCan, Moon, Pill, HeartPulse,
-  ScanSearch, ShoppingBag, Users, Scissors, Droplet, Coffee, Leaf, Wand2, MessageCircle, Pencil, ChevronUp, Bell, Lightbulb, CalendarDays, Inbox, ArrowRight, Clapperboard, UploadCloud, BarChart3, Rocket, Trophy, ListChecks, LayoutDashboard, SlidersHorizontal, Puzzle, CalendarClock, Smartphone, Film, Mail, Radar, MessageSquareText, Handshake, Video, Package, type LucideIcon } from 'lucide-react'
+import { Loader2, Lock, Search, Sparkles, Send, Square, ExternalLink, Check, AlertTriangle, Globe, Star, RotateCcw, X, Trash2, Tag, Dumbbell, Shirt, House, UtensilsCrossed, Baby, PawPrint, Gem, Cpu, Tent, Plane, BookOpen, Church, Palette, SprayCan, Moon, Pill, HeartPulse, ScanSearch, ShoppingBag, Users, Scissors, Droplet, Coffee, Leaf, Wand2, MessageCircle, Pencil, ChevronUp, Bell, Lightbulb, CalendarDays, Inbox, ArrowRight, Clapperboard, UploadCloud, BarChart3, Rocket, Trophy, ListChecks, LayoutDashboard, SlidersHorizontal, Puzzle, CalendarClock, Smartphone, Film, Mail, Radar, MessageSquareText, Handshake, Video, Package, type LucideIcon, PenLine } from 'lucide-react'
 import { nameKey, trybeSearchPath, brandsNamed, TRYBE_SEARCH_PARAMS } from '@/lib/trybe-name-lookup'
 import { TOP100, META_ROUND, META_ROUNDS_MAX } from '@/lib/trybe-top100'
 import { ensureTrybeTab, requestTrybeTab, requestTrybeTabOpen, requestTrybeMorning, type TrybeMorning, requestTrybeApi, requestTrybeAccess, requestTrybeScan, requestTrybeSend, requestTrybeHarvest, requestTrybeRun, requestTrybeRunStatus, requestTrybeRunStop, type TrybeScanPass, type TrybeRun } from '@/lib/extension-frame'
@@ -514,8 +512,8 @@ function replyConvo(b: Brand, convos: Conversation[]): Conversation | null {
 function Stat({ label, value, hint, tone, accent = 'var(--accent)', onClick }: { label: string; value: string; hint?: string; tone?: string; accent?: string; onClick?: () => void }) {
   const body = (<>
     <p className="text-[13px] font-semibold" style={{ color: 'var(--text-soft)' }}>{label}</p>
-    <p className="text-[28px] font-bold leading-tight mt-1 tabular-nums" style={tone ? { color: tone } : undefined}>{value}</p>
-    {hint && <p className="text-[12.5px] mt-0.5" style={{ color: 'var(--text-soft)' }}>{hint}</p>}
+    <p className="text-[28px] font-semibold leading-tight mt-1 tabular-nums" style={tone ? { color: tone } : undefined}>{value}</p>
+    {hint && <p className="text-[13px] mt-0.5" style={{ color: 'var(--text-soft)' }}>{hint}</p>}
   </>)
   const cls = 'text-left rounded-2xl border px-5 py-4'
   const style = { borderColor: 'var(--border)', background: 'var(--surface)', borderTop: `4px solid ${accent}` }
@@ -645,7 +643,7 @@ export function TrybeMenu({ tab, lockedTab, preview, queue, history, unread, cha
         <div key={g.id} className="min-w-0 flex flex-col">
           <p className="px-1 pb-2 flex items-center gap-2">
             <span className="w-2 h-2 rounded-full" style={{ background: g.color }} />
-            <span className="text-[11px] font-bold uppercase tracking-[0.1em]" style={{ color: g.color }}>{g.label}</span>
+            <span className="text-[11px] font-semibold" style={{ color: g.color }}>{g.label}</span>
             <span className="text-[12px]" style={{ color: 'var(--text-3)' }}>{g.says}</span>
           </p>
           {/* Each column fills the height of the tallest, so the three line up. */}
@@ -680,13 +678,13 @@ export function TrybeMenu({ tab, lockedTab, preview, queue, history, unread, cha
                     <Icon size={19} />
                   </span>
                   <span className="flex-1 min-w-0">
-                    <span className="block text-[14.5px] font-bold leading-tight" style={{ color: on ? color : 'var(--text)' }}>{label}</span>
-                    <span className="hidden sm:block text-[12.5px] leading-snug mt-0.5" style={{ color: 'var(--text-3)' }}>{line}</span>
+                    <span className="block text-[14px] font-semibold leading-tight" style={{ color: on ? color : 'var(--text)' }}>{label}</span>
+                    <span className="hidden sm:block text-[13px] leading-snug mt-0.5" style={{ color: 'var(--text-3)' }}>{line}</span>
                   </span>
                   {locked
-                    ? <span className="text-[10px] font-bold uppercase tracking-wide rounded-full px-1.5 py-0.5 inline-flex items-center gap-0.5" style={{ background: 'var(--surface-2)', color: 'var(--text-3)' }}><Lock size={9} /> Pro</span>
+                    ? <span className="text-[10px] font-semibold rounded-full px-1.5 py-0.5 inline-flex items-center gap-0.5" style={{ background: 'var(--surface-2)', color: 'var(--text-3)' }}><Lock size={9} /> Pro</span>
                     : n > 0
-                      ? <span className="text-[12px] font-bold rounded-full px-2 py-0.5 min-w-[1.6rem] text-center tabular-nums" style={waiting ? { background: color, color: '#fff' } : { background: `${color}1a`, color }}>{n}</span>
+                      ? <span className="text-[12px] font-semibold rounded-full px-2 py-0.5 min-w-[1.6rem] text-center tabular-nums" style={waiting ? { background: color, color: '#fff' } : { background: `${color}1a`, color }}>{n}</span>
                       : <ArrowRight size={16} className="hidden sm:block shrink-0 transition-transform group-hover:translate-x-0.5" style={{ color: on ? color : 'var(--text-3)' }} />}
                 </button>
               )
@@ -2988,7 +2986,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
   if (loading) return <div className="flex items-center justify-center py-24"><Loader2 size={16} className="animate-spin" /></div>
   if (loadError && !loadedOnce.current) return (
     <section className="rounded-2xl border p-5 max-w-xl mx-auto mt-10" style={{ borderColor: 'rgba(180,83,9,0.35)', background: 'var(--surface)' }}>
-      <p className="text-[15px] font-bold inline-flex items-center gap-2"><AlertTriangle size={15} style={{ color: AMBER }} /> Your TRYBE page did not load</p>
+      <p className="text-[15px] font-semibold inline-flex items-center gap-2"><AlertTriangle size={15} style={{ color: AMBER }} /> Your TRYBE page did not load</p>
       <p className="text-[13px] mt-1" style={{ color: 'var(--text-2)' }}>{loadError.replace(/\.$/, '')}. Nothing was changed. Try again in a moment.</p>
       <button onClick={() => { setLoading(true); void load().then(d => { if (d) { setCats(d.settings?.categories || []); setKws(d.settings?.keywords || []) } }) }} className="mt-3 inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-[13px] font-semibold" style={{ background: PURPLE, color: '#fff' }}><RotateCcw size={13} /> Try again</button>
     </section>
@@ -3016,7 +3014,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                       const badge = n > 0 && <span className="min-w-[1.25rem] rounded-full px-1.5 text-[11px] leading-5 text-center tabular-nums" style={{ background: PURPLE, color: '#fff' }}>{n}</span>
                       const look = { borderColor: n ? PURPLE : 'var(--border-2)', color: n ? PURPLE : undefined }
                       return (<>
-                        <p className="text-[17px] font-bold mr-1">{live ? live.matched.toLocaleString() : '...'}{live?.capped ? '+' : ''} brand{live?.matched === 1 ? '' : 's'} match</p>
+                        <p className="text-[17px] font-semibold mr-1">{live ? live.matched.toLocaleString() : '...'}{live?.capped ? '+' : ''} brand{live?.matched === 1 ? '' : 's'} match</p>
                         {liveLoading && <Loader2 size={14} className="animate-spin" style={{ color: PURPLE }} />}
                         {/* A phone opens the column above the brands. */}
                         <button type="button" onClick={() => setFiltersOpen(o => !o)} aria-expanded={filtersOpen} aria-controls="trybe-filters"
@@ -3133,7 +3131,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         const chrome = /Chrome\//.test(ua) && !/Edg\/|OPR\/|SamsungBrowser/.test(ua)
         const stepsS: Array<{ title: string; text: string; action?: React.ReactNode }> = [
           { title: 'Add SCOUT to Chrome', text: 'SCOUT is MVP\u2019s free Chrome extension. It takes a few seconds.',
-            action: <a href={SCOUT_STORE_LISTING_URL} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-[14px] font-bold" style={{ background: PURPLE, color: '#fff' }}>Add SCOUT from the Chrome Web Store <ExternalLink size={13} /></a> },
+            action: <a href={SCOUT_STORE_LISTING_URL} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-[14px] font-semibold" style={{ background: PURPLE, color: '#fff' }}>Add SCOUT from the Chrome Web Store <ExternalLink size={13} /></a> },
           { title: 'Pin it', text: 'Press the puzzle piece at the top right of Chrome and pin SCOUT, so you can see it working.' },
           { title: 'Sign in to TRYBE in this Chrome', text: 'SCOUT works in your own TRYBE account, from your browser. MVP never asks for your TRYBE password.',
             action: <a href="https://jointrybe.com" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[13px] font-semibold" style={{ border: '1px solid var(--border)' }}>Open jointrybe.com <ExternalLink size={12} /></a> },
@@ -3145,8 +3143,8 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
             <div className="flex items-start gap-3">
               <span className="w-11 h-11 shrink-0 rounded-2xl grid place-items-center" style={{ background: PURPLE, color: '#fff' }}><Puzzle size={20} /></span>
               <div className="min-w-0">
-                <p className="text-[11px] font-bold uppercase tracking-wider" style={{ color: PURPLE }}>Start here</p>
-                <h2 className="text-[19px] font-bold leading-tight">TRYBE in MVP runs through SCOUT, our free Chrome extension</h2>
+                <p className="text-[11px] font-semibold" style={{ color: PURPLE }}>Start here</p>
+                <h2 className="text-[19px] font-semibold leading-tight">TRYBE in MVP runs through SCOUT, our free Chrome extension</h2>
                 <p className="text-[13px] mt-1" style={soft}>Without it MVP cannot reach your TRYBE: no brands to request, no inbox, no earnings. Four steps, about two minutes.</p>
               </div>
             </div>
@@ -3162,10 +3160,10 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
             <ol className="mt-4 grid gap-3 sm:grid-cols-2">
               {stepsS.map((x, i) => (
                 <li key={x.title} className="rounded-xl border p-3.5 flex gap-3" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
-                  <span className="w-7 h-7 shrink-0 rounded-full grid place-items-center text-[13px] font-bold" style={i === 0 ? { background: PURPLE, color: '#fff' } : { border: '1px solid var(--border)', color: 'var(--text-soft)' }}>{i + 1}</span>
+                  <span className="w-7 h-7 shrink-0 rounded-full grid place-items-center text-[13px] font-semibold" style={i === 0 ? { background: PURPLE, color: '#fff' } : { border: '1px solid var(--border)', color: 'var(--text-soft)' }}>{i + 1}</span>
                   <div className="min-w-0">
                     <p className="text-[14px] font-semibold">{x.title}</p>
-                    <p className="text-[12.5px] mt-0.5" style={soft}>{x.text}</p>
+                    <p className="text-[13px] mt-0.5" style={soft}>{x.text}</p>
                     {x.action && <div className="mt-2">{x.action}</div>}
                   </div>
                 </li>
@@ -3218,9 +3216,9 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         if (!parts.length) return kitHere ? <div className="flex justify-end"><VideoKitButton /></div> : null
         return (
           <div data-tour="your-week" aria-label="Your week" className="flex flex-wrap items-center gap-2 rounded-2xl border px-4 py-2.5" style={{ borderColor: 'rgb(var(--brand-rgb) / 0.35)', background: 'rgb(var(--brand-rgb) / 0.05)' }}>
-            <span className="inline-flex items-center gap-2 text-[14px] font-bold mr-1" style={{ color: PURPLE }}><span className="w-2 h-2 rounded-full" style={{ background: PURPLE }} aria-hidden /> Your week</span>
+            <span className="inline-flex items-center gap-2 text-[14px] font-semibold mr-1" style={{ color: PURPLE }}><span className="w-2 h-2 rounded-full" style={{ background: PURPLE }} aria-hidden /> Your week</span>
             {parts.map((x, i) => (
-              <button key={i} type="button" onClick={x.open} className="rounded-full px-3 py-1 text-[13.5px] font-semibold hover:underline focus-visible:outline focus-visible:outline-2" style={{ color: 'var(--text)', background: 'var(--surface)', border: '1px solid var(--border-2, var(--border))' }}>
+              <button key={i} type="button" onClick={x.open} className="rounded-full px-3 py-1 text-[13px] font-semibold hover:underline focus-visible:outline focus-visible:outline-2" style={{ color: 'var(--text)', background: 'var(--surface)', border: '1px solid var(--border-2, var(--border))' }}>
                 {x.text}
               </button>
             ))}
@@ -3235,13 +3233,13 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
           in the account menu (TRYBE-only app) and the corner button. */}
       {!preview && newHere && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border px-4 py-2.5" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
-          <span className="text-[14px] font-bold">New here?</span>
+          <span className="text-[14px] font-semibold">New here?</span>
           <TourButton />
           <a href={TRYBE_JOIN_URL} target="_blank" rel="sponsored noopener noreferrer" title="MVP's referral link"
-            className="inline-flex items-center gap-1 text-[13.5px] font-semibold underline" style={{ color: PURPLE }}>
+            className="inline-flex items-center gap-1 text-[13px] font-semibold underline" style={{ color: PURPLE }}>
             Join free on TRYBE <span className="font-normal">(MVP&rsquo;s referral link)</span> <ExternalLink size={12} />
           </a>
-          <span className="text-[12.5px]" style={soft}>Shown for your first visits, then it hides itself.</span>
+          <span className="text-[13px]" style={soft}>Shown for your first visits, then it hides itself.</span>
           <button type="button" onClick={closeNewHere} aria-label="Hide the New here row" className="ml-auto rounded-lg p-1 hover:bg-[var(--surface-2,var(--surface-hover))]" style={soft}><X size={16} /></button>
         </div>
       )}
@@ -3252,7 +3250,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       {paid && paidInfo && (!frame || planSlot) && wrapPlan(
         <section className="rounded-2xl border p-4 flex flex-wrap items-center gap-3" style={{ borderColor: 'rgb(var(--brand-rgb) / 0.35)', background: 'rgb(var(--brand-rgb) / 0.05)' }}>
           <div className="flex-1 min-w-[16rem]">
-            <p className="text-[15px] font-bold">{TRYBE_PLAN_NAME}{paidInfo.trial ? ', free trial' : ''}</p>
+            <p className="text-[15px] font-semibold">{TRYBE_PLAN_NAME}{paidInfo.trial ? ', free trial' : ''}</p>
             {/* THE 3 FREE DAYS (lib/trybe-plan TRYBE_TRIAL): when they end, what they hold, and what is left. */}
             {paidInfo.trial && (
               <p className="text-[13px] mt-0.5 font-semibold" style={{ color: 'var(--text)' }}>
@@ -3288,7 +3286,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       {free && !paid && !frame && (
         <section className="rounded-2xl border p-4 flex flex-wrap items-center gap-3" style={{ borderColor: 'rgb(var(--brand-rgb) / 0.35)', background: 'rgb(var(--brand-rgb) / 0.05)' }}>
           <div className="flex-1 min-w-[16rem]">
-            <p className="text-[15px] font-bold">TRYBE MVP Free</p>
+            <p className="text-[15px] font-semibold">TRYBE MVP Free</p>
             {/* The next plan up is TRYBE MVP Plus, never Pro (Seb, 2026-12-19):
                 this said Pro suggests replies and writes "as many scripts as
                 you need", neither true (overnight audit, 2026-12-20). */}
@@ -3302,7 +3300,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       {preview && (
         <section className="rounded-2xl border p-4 flex flex-wrap items-center gap-3" style={{ borderColor: 'rgb(var(--brand-rgb) / 0.35)', background: 'rgb(var(--brand-rgb) / 0.05)' }}>
           <div className="flex-1 min-w-[16rem]">
-            <p className="text-[15px] font-bold">TRYBE preview on your plan</p>
+            <p className="text-[15px] font-semibold">TRYBE preview on your plan</p>
             <p className="text-[13px] mt-0.5" style={{ color: 'var(--text-2)' }}>Find brands is open: see which TRYBE brands you already filmed on Amazon, rank them by what matters to you, filter, star and pass. Pro writes and sends your messages, plans your videos from each brand&rsquo;s brief, reads your inbox and tracks what each brand pays you.</p>
           </div>
           <a href="/billing" className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-[13px] font-semibold" style={{ background: PURPLE, color: '#fff' }}>See Pro <ArrowRight size={13} /></a>
@@ -3317,10 +3315,10 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-semibold">Team only</span>
             {daily?.running
-            ? <button onClick={() => { dailyStop.current = true }} className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold rounded-full px-3 py-1.5" style={{ background: PURPLE, color: '#fff' }} title="Stop after the brand being read now">
+            ? <button onClick={() => { dailyStop.current = true }} className="inline-flex items-center gap-1.5 text-[13px] font-semibold rounded-full px-3 py-1.5" style={{ background: PURPLE, color: '#fff' }} title="Stop after the brand being read now">
                 <Loader2 size={12} className="animate-spin" /> Refreshing... Stop
               </button>
-            : <button onClick={() => void dailyRefresh()} className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold rounded-full px-3 py-1.5" style={{ background: PURPLE, color: '#fff' }}
+            : <button onClick={() => void dailyRefresh()} className="inline-flex items-center gap-1.5 text-[13px] font-semibold rounded-full px-3 py-1.5" style={{ background: PURPLE, color: '#fff' }}
                 title="Team only: every TRYBE job, each until it is done: TRYBE's brand list and new brands, the Top 100, every brand's products, websites, website ranks, Google searches, TikTok and pay lines, and Meta ads for every brand. Can run all night; Stop keeps everything read, and the next press carries on.">
                 <RotateCcw size={12} /> Refresh everything
               </button>}
@@ -3353,7 +3351,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                 </select>
                 <span className="basis-full text-[12px]" style={soft}>{morningWords(morning)}</span>
                 {/* DID IT RUN: started and finished, as MVP heard it, never assumed. */}
-                {(() => { const w = autoRunWords(autoLast, morning?.lastResult === 'opened' ? morning.lastAt : null); return <span className="basis-full text-[12.5px] font-semibold" style={{ color: w.tone === 'ok' ? GREEN : w.tone === 'warn' ? AMBER : 'var(--text-2)' }}>{w.text}</span> })()}
+                {(() => { const w = autoRunWords(autoLast, morning?.lastResult === 'opened' ? morning.lastAt : null); return <span className="basis-full text-[13px] font-semibold" style={{ color: w.tone === 'ok' ? GREEN : w.tone === 'warn' ? AMBER : 'var(--text-2)' }}>{w.text}</span> })()}
                 <span className="basis-full text-[12px]" style={soft}>What it does: checks TRYBE is open and signed in, then reads TRYBE&rsquo;s Top 100 and brand list (anything older than 3 hours), every brand&rsquo;s products, and the Meta ad counts not read this week. Find brands, Home and Best bets show what it read, for everyone on MVP.</span>
               </>
             ) : (
@@ -3399,19 +3397,19 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         return (
           <section className="rounded-2xl border p-5" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
             <div className="flex flex-wrap items-baseline gap-2 mb-2">
-              <h2 className="text-[18px] font-bold">Setup check</h2>
+              <h2 className="text-[18px] font-semibold">Setup check</h2>
               <span className="ml-auto text-[13px] font-semibold" style={{ color: PURPLE }}>Next: {steps[next].title}</span>
             </div>
             <ol className="divide-y" style={{ borderColor: 'var(--border)' }}>
               {steps.map((x, i) => (
                 <li key={x.title} className="flex items-start gap-3 py-2.5" style={{ borderColor: 'var(--border)' }}>
-                  <span className="mt-0.5 w-6 h-6 shrink-0 rounded-full inline-flex items-center justify-center text-[12px] font-bold"
+                  <span className="mt-0.5 w-6 h-6 shrink-0 rounded-full inline-flex items-center justify-center text-[12px] font-semibold"
                     style={x.done ? { background: GREEN, color: '#fff' } : i === next ? { background: PURPLE, color: '#fff' } : { border: '1px solid var(--border)', color: 'var(--text-soft)' }}>
                     {x.done ? <Check size={14} /> : i + 1}
                   </span>
                   <div className="flex-1 min-w-0">
-                    <p className="text-[14.5px] font-semibold flex flex-wrap items-center gap-2" style={!x.done && i !== next ? soft : undefined}>
-                      {x.title}{i === next && <span className="text-[11px] font-bold rounded-full px-2 py-0.5" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: PURPLE }}>Next</span>}
+                    <p className="text-[14px] font-semibold flex flex-wrap items-center gap-2" style={!x.done && i !== next ? soft : undefined}>
+                      {x.title}{i === next && <span className="text-[11px] font-semibold rounded-full px-2 py-0.5" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: PURPLE }}>Next</span>}
                     </p>
                     <p className="text-[13px]" style={soft}>{x.done ? x.ok : x.todo}</p>
                     {i === next && x.action && <div className="mt-2">{x.action}</div>}
@@ -3452,8 +3450,8 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
           <div id={PAGE_TOP_ID} className="flex flex-wrap items-center gap-3.5 scroll-mt-24">
             <span className="w-12 h-12 shrink-0 rounded-2xl inline-flex items-center justify-center" style={{ background: color, color: '#fff', boxShadow: `0 6px 18px color-mix(in srgb, ${color} 30%, transparent)` }}><Icon size={24} aria-hidden="true" /></span>
             <div className="min-w-0 flex-1">
-              {job && job !== name && <p className="text-[11.5px] font-bold uppercase leading-none mb-1" style={{ color: `color-mix(in srgb, ${color} 80%, var(--text))`, letterSpacing: '0.08em' }}>{job}</p>}
-              <h2 className="text-[26px] sm:text-[28px] font-extrabold leading-tight tracking-tight">{name}</h2>
+              {job && job !== name && <p className="text-[12px] font-semibold leading-none mb-1" style={{ color: `color-mix(in srgb, ${color} 80%, var(--text))` }}>{job}</p>}
+              <h2 className="text-[26px] sm:text-[28px] font-semibold leading-tight tracking-tight">{name}</h2>
               <p className="text-[15px] font-medium mt-0.5" style={{ color: 'var(--text-2)' }}>{t.says}</p>
             </div>
             {pair && (
@@ -3489,10 +3487,10 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         <button type="button" onClick={() => go('deadlines')} className="w-full mb-4 rounded-2xl px-4 py-3.5 flex flex-wrap items-center gap-3 text-left border-2" style={{ borderColor: '#DC2626', background: 'rgba(220,38,38,0.07)' }}>
           <span className="w-10 h-10 shrink-0 rounded-xl inline-flex items-center justify-center" style={{ background: '#DC2626', color: '#fff' }}><CalendarClock size={20} /></span>
           <span className="flex-1 min-w-[12rem]">
-            <span className="block text-[16px] font-extrabold" style={{ color: '#DC2626' }}>{dueSoon} sample video{dueSoon === 1 ? '' : 's'} late or due within 3 days</span>
+            <span className="block text-[16px] font-semibold" style={{ color: '#DC2626' }}>{dueSoon} sample video{dueSoon === 1 ? '' : 's'} late or due within 3 days</span>
             <span className="block text-[13px]" style={soft}>Your sample score drops for each one TRYBE does not get in time.</span>
           </span>
-          <span className="shrink-0 inline-flex items-center gap-1 rounded-xl px-3.5 py-2 text-[14px] font-bold" style={{ background: '#DC2626', color: '#fff' }}>See deadlines <ArrowRight size={15} /></span>
+          <span className="shrink-0 inline-flex items-center gap-1 rounded-xl px-3.5 py-2 text-[14px] font-semibold" style={{ background: '#DC2626', color: '#fff' }}>See deadlines <ArrowRight size={15} /></span>
         </button>
       )}
 
@@ -3503,10 +3501,10 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
         <button type="button" onClick={() => go('invites')} className="w-full mb-4 rounded-2xl px-4 py-3.5 flex flex-wrap items-center gap-3 text-left border-2" style={{ borderColor: '#16A34A', background: 'rgba(22,163,74,0.07)' }}>
           <span className="w-10 h-10 shrink-0 rounded-xl inline-flex items-center justify-center" style={{ background: '#16A34A', color: '#fff' }}><Mail size={20} /></span>
           <span className="flex-1 min-w-[12rem]">
-            <span className="block text-[16px] font-extrabold" style={{ color: '#15803D' }}>{invitesNow} brand{invitesNow === 1 ? '' : 's'} invited you on TRYBE</span>
+            <span className="block text-[16px] font-semibold" style={{ color: '#15803D' }}>{invitesNow} brand{invitesNow === 1 ? '' : 's'} invited you on TRYBE</span>
             <span className="block text-[13px]" style={soft}>{boxInvites?.invites.length ? `${whoWrote(boxInvites.invites.map(f => f.name || 'A brand'))}. ` : ''}A brand that asks first is the warmest lead there is.</span>
           </span>
-          <span className="shrink-0 inline-flex items-center gap-1 rounded-xl px-3.5 py-2 text-[14px] font-bold" style={{ background: '#16A34A', color: '#fff' }}>See invites <ArrowRight size={15} /></span>
+          <span className="shrink-0 inline-flex items-center gap-1 rounded-xl px-3.5 py-2 text-[14px] font-semibold" style={{ background: '#16A34A', color: '#fff' }}>See invites <ArrowRight size={15} /></span>
         </button>
       )}
 
@@ -3605,7 +3603,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
       )}
       {lockedTab && !(plusOpens && lockOfTab(lockedTab)) && (
         <section className="rounded-2xl border p-5" style={{ borderColor: 'var(--border-2)', background: 'var(--surface)' }}>
-          <p className="text-[15px] font-bold inline-flex items-center gap-2"><Lock size={15} style={{ color: PURPLE }} /> {TABS.find((x) => x.id === lockedTab)?.label} {plusOpens ? `comes with ${TRYBE_PLAN_NAME}` : 'is on the Pro plan'}</p>
+          <p className="text-[15px] font-semibold inline-flex items-center gap-2"><Lock size={15} style={{ color: PURPLE }} /> {TABS.find((x) => x.id === lockedTab)?.label} {plusOpens ? `comes with ${TRYBE_PLAN_NAME}` : 'is on the Pro plan'}</p>
           <p className="text-[13px] mt-1 max-w-[62ch]" style={{ color: 'var(--text-2)' }}>{TABS.find((x) => x.id === lockedTab)?.says} {paid ? `On ${TRYBE_PLAN_NAME} you have everything in TRYBE MVP Free, What\u2019s working, Star brands, What changed, ${PAID_BRAND_SCRIPTS} brand scripts a month, brief reads and suggested replies.` : free ? `On TRYBE MVP Free you have Find brands with Match my TikTok and Match my Amazon, the Top 100 and its top creators, your own requests (${FREE_DAILY_SENDS} a day), the Inbox, Upload videos, This week, Ad Watch, Sales tracking, your earnings and ${FREE_BRAND_SCRIPTS} brand scripts a month.` : 'On your plan, Find brands is open: see which TRYBE brands you already filmed on Amazon, and rank, filter and star them.'}</p>
           <div className="flex flex-wrap gap-2 mt-3">
             <a href={plusOpens ? '/trybe-free#plans' : free ? '/billing?plan=pro' : '/billing'} className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-[13px] font-semibold" style={{ background: PURPLE, color: '#fff' }}>{plusOpens ? `See ${TRYBE_PLAN_NAME}` : 'See Pro'} <ArrowRight size={13} /></a>
@@ -3669,7 +3667,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
 
           <div className="mt-3 rounded-2xl border-2 p-4" style={{ borderColor: PURPLE, background: 'rgb(var(--brand-rgb) / 0.05)' }}>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[10px] font-bold uppercase tracking-wider rounded-full px-2 py-0.5" style={{ background: PURPLE, color: '#fff' }}>Best results</span>
+              <span className="text-[10px] font-semibold rounded-full px-2 py-0.5" style={{ background: PURPLE, color: '#fff' }}>Best results</span>
               <p className="text-[15px] font-semibold">Search what you review</p>
             </div>
             <p className="text-[12px] mt-1 mb-3" style={soft}>A keyword finds brands by what they actually sell. &ldquo;golf&rdquo; brings up the golf brands a broad niche like Fitness would bury.</p>
@@ -3808,19 +3806,19 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
           return (
             <section data-tour="find-setup" className={card} style={{ ...cardStyle, border: `1.5px solid ${PURPLE}` }}>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <h3 className="text-[16px] font-bold">Your message and intro video</h3>
-                <button onClick={() => setSetupOpen(o => !o)} aria-expanded={setupOpen} className="ml-auto text-[12.5px] font-semibold" style={{ color: PURPLE }}>{setupOpen ? 'Close' : 'Show both'}</button>
+                <h3 className="text-[16px] font-semibold">Your message and intro video</h3>
+                <button onClick={() => setSetupOpen(o => !o)} aria-expanded={setupOpen} className="ml-auto text-[13px] font-semibold" style={{ color: PURPLE }}>{setupOpen ? 'Close' : 'Show both'}</button>
               </div>
-              <p className="text-[12.5px] mt-0.5" style={soft}>Every request MVP sends a brand is this message, with your intro video when you add one. Change either one here any time.</p>
+              <p className="text-[13px] mt-0.5" style={soft}>Every request MVP sends a brand is this message, with your intro video when you add one. Change either one here any time.</p>
               {!setupOpen && (
                 <div className="mt-3 grid gap-3 sm:grid-cols-2">
                   <div className="rounded-xl border p-3 flex flex-col" style={{ borderColor: 'var(--border)' }}>
-                    <p className="text-[11.5px] font-bold uppercase tracking-wider" style={soft}>Your message to brands</p>
+                    <p className="text-[12px] font-semibold" style={soft}>Your message to brands</p>
                     <p className="text-[13px] mt-1 whitespace-pre-wrap line-clamp-2 flex-1">{core}</p>
                     <button onClick={() => openAt('trybe-core-message', true)} className={`${btn} mt-2 self-start`} style={{ background: PURPLE, color: '#fff' }}><Pencil size={13} /> Edit message</button>
                   </div>
                   <div className="rounded-xl border p-3 flex flex-col" style={{ borderColor: 'var(--border)' }}>
-                    <p className="text-[11.5px] font-bold uppercase tracking-wider" style={soft}>Your intro video</p>
+                    <p className="text-[12px] font-semibold" style={soft}>Your intro video</p>
                     <p className="text-[13px] mt-1 flex-1" style={introState === 'failed' ? { color: AMBER } : undefined}>{intro}</p>
                     <button onClick={() => openAt('trybe-intro-video')} className={`${btn} mt-2 self-start`} style={{ border: `1px solid ${PURPLE}`, color: PURPLE }}><Video size={13} /> {introState !== null && introState !== 'failed' && introState.has ? 'Change intro video' : 'Add intro video'}</button>
                   </div>
@@ -3872,7 +3870,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                     2026-12-20). Nothing Pro-only is offered in their app. */}
                 {!free && <button onClick={() => void runTop100()} disabled={busy || !!top100Busy} className={btn} style={{ background: GREEN, color: '#fff' }}
                   title="MVP reads your blog posts, social pushes, TRYBE submissions and the brands you work with, then finds 100 TRYBE brands new to you that spend on ads and send samples.">
-                  {top100Busy ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} My top 100
+                  {top100Busy ? <Loader2 size={13} className="animate-spin" /> : null} My top 100
                 </button>}
                 <button onClick={() => void refreshFromTrybe()} disabled={busy || access !== 'granted' || !canHarvest} className={btn} style={{ border: '1px solid var(--border)' }}
                   title={access !== 'granted' ? 'Allow SCOUT on TRYBE first (top of this page).' : !canHarvest ? 'Your SCOUT is too old to collect TRYBE\u2019s list. Chrome updates it within a day.' : busy ? `Busy: ${finding?.stage || 'sending'}. This unlocks when it finishes.` : "SCOUT collects TRYBE's list again now. It does this by itself once a day."}>
@@ -3896,7 +3894,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                 })()}
                 <button onClick={() => void draftPicked()} disabled={busy || autoBusy || !livePick.size} className={btn} style={{ background: PURPLE, color: '#fff' }}
                   title={running ? 'Send all is running. This unlocks when it finishes.' : finding ? `Busy: ${finding.stage}. This unlocks when it finishes.` : !livePick.size ? 'Tick the brands to write to first.' : undefined}>
-                  <Sparkles size={13} /> Write {livePick.size} message{livePick.size === 1 ? '' : 's'}
+                  <PenLine size={13} /> Write {livePick.size} message{livePick.size === 1 ? '' : 's'}
                 </button>
               </div>}
             </div>
@@ -3912,7 +3910,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
               </div>
             )}
             {top100Busy && (
-              <p className="text-[12.5px] mb-3 flex flex-wrap items-center gap-1.5" style={{ color: GREEN }}>
+              <p className="text-[13px] mb-3 flex flex-wrap items-center gap-1.5" style={{ color: GREEN }}>
                 <Loader2 size={12} className="animate-spin" /> My top 100: {top100Busy}&hellip;
                 {/Meta/.test(top100Busy) && <button onClick={() => { top100Stop.current = true }} className="underline font-semibold ml-1" style={{ color: GREEN }}>Stop and show what I have</button>}
               </p>
@@ -3960,7 +3958,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
               return (
                 <div className="mb-3 rounded-xl p-3.5" style={{ border: `1.5px solid ${GREEN}`, background: 'rgba(22,163,74,0.06)' }}>
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-[14px] font-bold" style={{ color: GREEN }}>Your top {n || 100}</p>
+                    <p className="text-[14px] font-semibold" style={{ color: GREEN }}>Your top {n || 100}</p>
                     <span className="ml-auto flex flex-wrap gap-2">
                       <button onClick={() => setLivePick(new Set(free.map(b => b.brand_id)))} disabled={!free.length || busy} className={btn} style={{ background: GREEN, color: '#fff' }}>
                         <Check size={13} /> Tick all {free.length}
@@ -4159,7 +4157,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                 <div role="tablist" aria-label="Show brands as" className="inline-flex rounded-xl p-1 gap-1" style={{ border: '1px solid var(--border)', background: 'var(--surface)' }}>
                   {(['table', 'cards', 'deck'] as const).map(v => (
                     <button key={v} type="button" role="tab" aria-selected={listView === v} onClick={() => { setListView(v); try { localStorage.setItem('mvp.trybe.listView', v) } catch { /* this visit only */ } }}
-                      className="rounded-lg px-3 py-1 text-[12.5px] font-semibold" style={listView === v ? { background: 'var(--accent)', color: '#fff' } : { color: 'var(--text-2)' }}>
+                      className="rounded-lg px-3 py-1 text-[13px] font-semibold" style={listView === v ? { background: 'var(--accent)', color: '#fff' } : { color: 'var(--text-2)' }}>
                       {v === 'table' ? 'Table' : v === 'cards' ? 'Cards' : 'For you'}
                     </button>
                   ))}
@@ -4218,7 +4216,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                         {/* Its own next step (Seb, 2026-12-08), pressed without ticking the card. */}
                         {peekActions && !blocked && <span className="ml-auto" onClick={e => { e.preventDefault(); e.stopPropagation() }}><RowAction id={b.brand_id} name={b.name} actions={peekActions} showWhere={false} /></span>}
                       </span>
-                      {taken && (takenWhy(b.status) || blockedWhy(st)) && <span className="block text-[12.5px] mt-1" style={{ color: 'var(--text)' }}>{takenWhy(b.status) || blockedWhy(st)}</span>}
+                      {taken && (takenWhy(b.status) || blockedWhy(st)) && <span className="block text-[13px] mt-1" style={{ color: 'var(--text)' }}>{takenWhy(b.status) || blockedWhy(st)}</span>}
                       {b.proof && (
                         <span className="block text-[12px] mt-1" style={{ color: GREEN }}>
                           <Check size={11} className="inline -mt-0.5" /> Ad spend: {b.proof.spend.join(', ')}. {b.proof.app
@@ -4337,7 +4335,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                 {finding ? <Loader2 size={13} className="animate-spin" /> : <Search size={13} />} Find brands
               </button>
               <button onClick={() => void draftSelected()} disabled={busy || !found.some(b => selected.has(b.brand_id))} className={btn} style={{ background: PURPLE, color: '#fff' }}>
-                <Sparkles size={13} /> Write {found.filter(b => selected.has(b.brand_id)).length} messages
+                <PenLine size={13} /> Write {found.filter(b => selected.has(b.brand_id)).length} messages
               </button>
             </div>
           </div>
@@ -4645,7 +4643,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
             <div className="relative mb-3 max-w-sm">
               <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2" style={soft} />
               <input type="search" value={sentQuery} onChange={(e) => setSentQuery(e.target.value)} placeholder="Search a brand you sent to"
-                className="w-full rounded-lg border pl-8 pr-3 py-1.5 text-[12.5px] bg-transparent" style={{ borderColor: 'var(--border)', color: 'var(--text)' }} />
+                className="w-full rounded-lg border pl-8 pr-3 py-1.5 text-[13px] bg-transparent" style={{ borderColor: 'var(--border)', color: 'var(--text)' }} />
             </div>
           )}
           {!history.length && <p data-tour="snt-empty" className="text-[13px]" style={soft}>Nothing sent yet.</p>}
@@ -4666,7 +4664,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                     {reply === 'replied' && <span className="text-[11px] font-semibold rounded-full px-2 py-0.5" style={{ background: 'rgba(22,163,74,0.12)', color: GREEN }}>Replied{b.replied_at ? ` ${new Date(b.replied_at).toLocaleDateString()}` : ''}</span>}
                     {reply === 'replied' && lastMine === true && <span className="text-[11px] font-semibold rounded-full px-2 py-0.5" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: PURPLE }}>You wrote last</span>}
                     {reply === 'none' && (b.status === 'sent' || b.status === 'already') && <span className="text-[11px] font-semibold rounded-full px-2 py-0.5" style={{ background: 'var(--surface-2, rgba(0,0,0,0.05))', color: 'var(--text-soft)' }}>No reply yet</span>}
-                    {c && c.unread > 0 && <span className="text-[11px] font-bold rounded-full px-1.5 text-white" style={{ background: PURPLE }}>{c.unread} new</span>}
+                    {c && c.unread > 0 && <span className="text-[11px] font-semibold rounded-full px-1.5 text-white" style={{ background: PURPLE }}>{c.unread} new</span>}
                   </div>
                   <AmazonLine amazon={amz.brand(b.brand_id)} className="mt-1" />
                   <div className="text-[12px] mt-1">

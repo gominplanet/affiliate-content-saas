@@ -321,7 +321,7 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
       <div className="space-y-7">
         <div className={tile} style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
           <p className="text-[13px] inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={14} className="mt-0.5 shrink-0" /> {error}</p>
-          <button onClick={() => void load(true)} className="mt-2 self-start inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-[12.5px] font-semibold" style={{ border: '1px solid var(--border)' }}><RotateCcw size={12} /> Try again</button>
+          <button onClick={() => void load(true)} className="mt-2 self-start inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-[13px] font-semibold" style={{ border: '1px solid var(--border)' }}><RotateCcw size={12} /> Try again</button>
         </div>
         {gallery}
       </div>
@@ -339,7 +339,7 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
       <div data-tour="work-bar" className="flex flex-wrap items-center gap-2">
         {!creatorsOnly && <nav className="flex flex-wrap gap-1.5" aria-label="On this tab">
           {[['ww-glance', 'At a glance'], ['ww-hooks', 'Hooks'], ['ww-lengths', 'Video lengths'], ['ww-creators', 'Top creators'], ['ww-ads', 'Longest running ads'], ['ww-library', 'Hook library']].map(([id, label]) => (
-            <a key={id} href={`#${id}`} className="rounded-full px-3 py-1 text-[12.5px] font-semibold border hover:border-[#7C3AED]/50" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>{label}</a>
+            <a key={id} href={`#${id}`} className="rounded-full px-3 py-1 text-[13px] font-semibold border hover:border-[#7C3AED]/50" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>{label}</a>
           ))}
         </nav>}
         <label className="ml-auto inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[13px] w-full sm:w-auto" style={{ borderColor: searching ? PURPLE : 'var(--border)' }}>
@@ -347,7 +347,7 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
           <input type="search" value={q} onChange={(e) => { setQ(e.target.value); setMeIds([]); setFindNote(null) }} placeholder="Search a creator by name or @username" aria-label="Search a creator by name or @username"
             className="bg-transparent outline-none min-w-0 flex-1 sm:w-[17rem]" style={{ color: 'var(--text)' }} />
         </label>
-        <button onClick={() => void findMe()} disabled={finding} className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[12.5px] font-semibold" style={{ borderColor: 'var(--border)', color: PURPLE }} title="Find yourself in TRYBE’s Top 100 by your TRYBE username">
+        <button onClick={() => void findMe()} disabled={finding} className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[13px] font-semibold" style={{ borderColor: 'var(--border)', color: PURPLE }} title="Find yourself in TRYBE’s Top 100 by your TRYBE username">
           {finding ? <Loader2 size={12} className="animate-spin" /> : <UserRound size={13} />} Find me
         </button>
         <label className="inline-flex items-center gap-1.5 rounded-lg border pl-2.5 pr-1.5 py-1.5 text-[13px]" style={{ borderColor: cat ? PURPLE : 'var(--border)' }}>
@@ -357,9 +357,9 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
             {catOptions.map((c) => <option key={c.name} value={c.name} style={{ background: 'var(--surface-2)', color: 'var(--text)' }}>{c.name} ({c.n})</option>)}
           </select>
         </label>
-        {creatorsOnly && <button onClick={() => void load(true)} className="inline-flex items-center gap-1 text-[12.5px] font-semibold" style={{ color: PURPLE }}><RotateCcw size={12} /> Read again</button>}
+        {creatorsOnly && <button onClick={() => void load(true)} className="inline-flex items-center gap-1 text-[13px] font-semibold" style={{ color: PURPLE }}><RotateCcw size={12} /> Read again</button>}
       </div>
-      {findNote && <p className="text-[12.5px] -mt-4" style={{ color: findNote.tone === 'warn' ? AMBER : 'var(--text-soft)' }}>{findNote.text}{findNote.tone === 'info' && meIds.length > 0 && !askMine && <> <button type="button" onClick={() => { setMineDraft(''); setAskMine(true) }} className="font-semibold underline" style={{ color: PURPLE }}>Not you?</button></>}</p>}
+      {findNote && <p className="text-[13px] -mt-4" style={{ color: findNote.tone === 'warn' ? AMBER : 'var(--text-soft)' }}>{findNote.text}{findNote.tone === 'info' && meIds.length > 0 && !askMine && <> <button type="button" onClick={() => { setMineDraft(''); setAskMine(true) }} className="font-semibold underline" style={{ color: PURPLE }}>Not you?</button></>}</p>}
       {askMine && (
         <form onSubmit={(e) => { e.preventDefault(); void checkMine() }} className="flex flex-wrap items-center gap-2 -mt-2">
           <label className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[13px]" style={{ borderColor: PURPLE }}>
@@ -367,10 +367,10 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
             <input value={mineDraft} onChange={(e) => setMineDraft(e.target.value)} placeholder="@username" aria-label="Your TRYBE username" autoCapitalize="none" autoCorrect="off" spellCheck={false}
               className="bg-transparent outline-none min-w-0 w-[11rem]" style={{ color: 'var(--text)' }} />
           </label>
-          <button type="submit" disabled={checkingMine || !mineDraft.trim()} className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-[12.5px] font-semibold text-white disabled:opacity-50" style={{ background: PURPLE }}>
+          <button type="submit" disabled={checkingMine || !mineDraft.trim()} className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-[13px] font-semibold text-white disabled:opacity-50" style={{ background: PURPLE }}>
             {checkingMine ? <Loader2 size={12} className="animate-spin" /> : <UserRound size={13} />} Check on TRYBE
           </button>
-          <button type="button" onClick={() => setAskMine(false)} className="text-[12.5px] font-semibold" style={soft}>Cancel</button>
+          <button type="button" onClick={() => setAskMine(false)} className="text-[13px] font-semibold" style={soft}>Cancel</button>
         </form>
       )}
       {searching && (
@@ -379,9 +379,9 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
       )}
 
       {!creatorsOnly && <div id="ww-glance" className="flex flex-wrap items-baseline gap-2 scroll-mt-24">
-        <h2 className="text-[22px] font-bold tracking-tight">TRYBE&rsquo;s Top 100 at a glance{cat ? `: ${cat}` : ''}</h2>
-        <span className="text-[12.5px]" style={soft}>read {new Date(data.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>
-        <button onClick={() => void load(true)} className="ml-auto inline-flex items-center gap-1 text-[12.5px] font-semibold" style={{ color: PURPLE }}><RotateCcw size={12} /> Read again</button>
+        <h2 className="text-[22px] font-semibold tracking-tight">TRYBE&rsquo;s Top 100 at a glance{cat ? `: ${cat}` : ''}</h2>
+        <span className="text-[13px]" style={soft}>read {new Date(data.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>
+        <button onClick={() => void load(true)} className="ml-auto inline-flex items-center gap-1 text-[13px] font-semibold" style={{ color: PURPLE }}><RotateCcw size={12} /> Read again</button>
       </div>}
       {cat && entries.length === 0 && <p className="text-[13px]" style={soft}>No Top 100 video right now is from a brand in {cat}. <button onClick={() => setCat(null)} className="font-semibold underline" style={{ color: PURPLE }}>Show all categories</button></p>}
 
@@ -400,7 +400,7 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
 
       <section id="ww-hooks" className="scroll-mt-24">
         <div className="flex flex-wrap items-baseline gap-2">
-          <h2 className="text-[22px] font-bold tracking-tight">How the top videos open</h2>
+          <h2 className="text-[22px] font-semibold tracking-tight">How the top videos open</h2>
           <span className="text-[12px] font-semibold rounded-full px-2 py-0.5" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: PURPLE }}>{lineList.length} openings</span>
         </div>
         <p className="text-[13px] mt-0.5" style={soft}>The first line of the videos TRYBE picked for its Top 100. Press a kind to see examples of it.</p>
@@ -418,9 +418,9 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
               return (
                 <button key={h.type} onClick={() => setPick(on ? null : h.type)} aria-pressed={on} className="text-left rounded-2xl border px-4 py-3.5 transition-colors"
                   style={{ borderColor: on ? h.color : 'var(--border)', background: 'var(--surface)' }}>
-                  <p className="text-[14px] font-bold leading-snug">{h.label}</p>
+                  <p className="text-[14px] font-semibold leading-snug">{h.label}</p>
                   <p className="text-[12px] mt-0.5 min-h-[2.5em]" style={soft}>{h.says}</p>
-                  <p className="text-[26px] font-bold mt-1 tabular-nums" style={{ color: h.color }}>{Math.round(c.share * 100)}%</p>
+                  <p className="text-[26px] font-semibold mt-1 tabular-nums" style={{ color: h.color }}>{Math.round(c.share * 100)}%</p>
                   <span className="block h-1.5 rounded-full mt-1" style={{ background: 'var(--border)' }}><span className="block h-1.5 rounded-full" style={{ width: `${Math.max(2, Math.round(c.share * 100))}%`, background: h.color }} /></span>
                   <p className="text-[12px] mt-1.5 tabular-nums" style={soft}>{c.n} of {c.of}</p>
                 </button>
@@ -439,13 +439,13 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
                     : <span className="absolute inset-0 flex items-center justify-center text-[11px]" style={soft}>No cover</span>}
                 </button>
                 <div className="min-w-0 flex flex-col">
-                  <p className="text-[14.5px] font-semibold leading-snug">&ldquo;{data.lines[e.id as string]}&rdquo;</p>
-                  <p className="mt-1.5 text-[12.5px] flex flex-wrap items-center gap-1.5">
+                  <p className="text-[14px] font-semibold leading-snug">&ldquo;{data.lines[e.id as string]}&rdquo;</p>
+                  <p className="mt-1.5 text-[13px] flex flex-wrap items-center gap-1.5">
                     <b>{e.brandName || 'A brand'}</b>
-                    {e.rank != null && <span className="text-[11px] font-bold rounded-full px-1.5 py-0.5" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: PURPLE }}>TRYBE #{e.rank}</span>}
+                    {e.rank != null && <span className="text-[11px] font-semibold rounded-full px-1.5 py-0.5" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: PURPLE }}>TRYBE #{e.rank}</span>}
                   </p>
                   <p className="text-[12px]" style={soft}>{[e.category, e.creator ? `Creator: ${e.creator}` : null].filter(Boolean).join(' · ')}</p>
-                  {e.video && <button type="button" onClick={() => setPlaying(e)} className="mt-auto pt-1.5 inline-flex items-center gap-1 text-[12.5px] font-semibold self-start" style={{ color: PURPLE }}><Play size={12} /> Watch this example</button>}
+                  {e.video && <button type="button" onClick={() => setPlaying(e)} className="mt-auto pt-1.5 inline-flex items-center gap-1 text-[13px] font-semibold self-start" style={{ color: PURPLE }}><Play size={12} /> Watch this example</button>}
                 </div>
               </article>
             ))}
@@ -455,7 +455,7 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
 
       {byCategory.length > 0 && (
         <section id="ww-lengths" className="scroll-mt-24">
-          <h2 className="text-[22px] font-bold tracking-tight">Video length by category</h2>
+          <h2 className="text-[22px] font-semibold tracking-tight">Video length by category</h2>
           <p className="text-[13px] mt-0.5" style={soft}>Where the middle half of the Top 100 videos land, on a 0 to 75 second scale. Not a target, just where they fall.</p>
           <div className="mt-3 rounded-2xl border" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
             <table className="w-full text-[13px]">
@@ -464,7 +464,7 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
                   <tr key={c} className="border-t first:border-t-0" style={{ borderColor: 'var(--border)', ...(cat && c.toLowerCase() === cat.toLowerCase() ? { background: 'rgb(var(--brand-rgb) / 0.06)' } : {}) }}>
                     <td className="px-4 py-2.5 font-semibold w-[34%]">{c}</td>
                     <td className="py-2.5 w-[42%]"><span className="block relative h-2 rounded-full" style={{ background: 'var(--border)' }}><span className="absolute h-2 rounded-full" style={{ left: `${Math.min(100, (mid!.low / 75) * 100)}%`, width: `${Math.max(2, Math.min(100, ((mid!.high - mid!.low) / 75) * 100))}%`, background: PURPLE }} /></span></td>
-                    <td className="px-4 py-2.5 text-right font-bold tabular-nums">{mid!.low} to {mid!.high}s</td>
+                    <td className="px-4 py-2.5 text-right font-semibold tabular-nums">{mid!.low} to {mid!.high}s</td>
                     <td className="pr-4 py-2.5 text-right tabular-nums" style={soft}>{mid!.n} videos</td>
                   </tr>
                 ))}
@@ -477,7 +477,7 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
       {/* TOP CREATORS (Seb, 2026-10-17: "do ... four"): who is behind the Top 100. */}
       <section id="ww-creators" className="scroll-mt-24">
         <div className="flex flex-wrap items-baseline gap-2">
-          <h2 className="text-[22px] font-bold tracking-tight">Top creators in TRYBE&rsquo;s Top 100</h2>
+          <h2 className="text-[22px] font-semibold tracking-tight">Top creators in TRYBE&rsquo;s Top 100</h2>
           {creators.length > 0 && <span className="text-[12px] font-semibold rounded-full px-2 py-0.5" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: PURPLE }}>{creators.length} creator{creators.length === 1 ? '' : 's'}</span>}
         </div>
         <p className="text-[13px] mt-0.5" style={soft}>The creators with the most videos TRYBE picked for its Top 100 right now{cat ? ` in ${cat}` : ''}, their best place, the brands, and the videos to watch.{creators.some((c) => c.sales) ? ' Sales ranges are TRYBE’s own.' : ''} Search a name or @username above to find anyone in it.</p>
@@ -488,23 +488,23 @@ export default function TrybeWorking({ canRead, isAdmin, newToTop, scoutVersion 
           <ol className="mt-3 rounded-2xl border divide-y overflow-hidden" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
             {creators.slice(0, creatorsShown).map((c, i) => (
               <li key={`${c.handle || c.name}-${i}`} className="px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-2" style={{ borderColor: 'var(--border)' }}>
-                <span className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[12.5px] font-bold tabular-nums shrink-0" style={i < 3 ? { background: PURPLE, color: '#fff' } : { background: 'var(--surface-2)', color: 'var(--text-2)' }}>{i + 1}</span>
+                <span className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[13px] font-semibold tabular-nums shrink-0" style={i < 3 ? { background: PURPLE, color: '#fff' } : { background: 'var(--surface-2)', color: 'var(--text-2)' }}>{i + 1}</span>
                 {c.avatar
                   // eslint-disable-next-line @next/next/no-img-element
                   ? <img src={c.avatar} alt="" loading="lazy" className="w-10 h-10 rounded-full object-cover border shrink-0" style={{ borderColor: 'var(--border)' }} />
                   : <span className="w-10 h-10 rounded-full inline-flex items-center justify-center shrink-0" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: PURPLE }}><Users size={16} /></span>}
                 <div className="min-w-[9rem] flex-1">
-                  <p className="text-[14.5px] font-semibold leading-tight">{c.name}</p>
-                  {c.handle && c.handle.toLowerCase() !== c.name.toLowerCase() && <p className="text-[12.5px]" style={soft}>@{c.handle}</p>}
+                  <p className="text-[14px] font-semibold leading-tight">{c.name}</p>
+                  {c.handle && c.handle.toLowerCase() !== c.name.toLowerCase() && <p className="text-[13px]" style={soft}>@{c.handle}</p>}
                   {c.sales && <p className="text-[12px] font-semibold" style={{ color: '#16A34A' }}>TRYBE sales range: {c.sales}</p>}
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[12px] font-bold rounded-full px-2 py-0.5 tabular-nums" style={{ background: 'rgba(219,39,119,0.10)', color: '#DB2777' }}>{c.videos} video{c.videos === 1 ? '' : 's'}</span>
-                  {c.best != null && <span className="text-[12px] font-bold rounded-full px-2 py-0.5 tabular-nums" style={{ background: 'var(--surface-2)', color: 'var(--text-2)' }}>Best #{c.best}</span>}
+                  <span className="text-[12px] font-semibold rounded-full px-2 py-0.5 tabular-nums" style={{ background: 'rgba(219,39,119,0.10)', color: '#DB2777' }}>{c.videos} video{c.videos === 1 ? '' : 's'}</span>
+                  {c.best != null && <span className="text-[12px] font-semibold rounded-full px-2 py-0.5 tabular-nums" style={{ background: 'var(--surface-2)', color: 'var(--text-2)' }}>Best #{c.best}</span>}
                 </div>
                 <div className="flex flex-wrap items-center gap-2 min-w-[10rem] flex-1">
                   {c.brands.slice(0, 3).map((b) => (
-                    <span key={b.name} className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold">
+                    <span key={b.name} className="inline-flex items-center gap-1.5 text-[13px] font-semibold">
                       <BrandMark name={b.name} website={(b.id && brief[b.id]?.website) || brief[`name:${b.name.toLowerCase()}`]?.website || null} size={22} />{b.name}
                     </span>
                   ))}
@@ -544,9 +544,9 @@ function Glance({ color, label, big, title, sub }: { color: string; label: strin
   return (
     <div className="rounded-2xl border px-5 py-4" style={{ borderColor: 'var(--border)', background: 'var(--surface)', borderTop: `4px solid ${color}` }}>
       <p className="text-[13px] font-semibold" style={{ color: 'var(--text-soft)' }}>{label}</p>
-      <p className="text-[30px] font-bold leading-tight mt-1 tabular-nums" style={{ color }}>{big}</p>
-      {title && <p className="text-[14px] font-bold mt-0.5">{title}</p>}
-      <p className="text-[12.5px] mt-1" style={{ color: 'var(--text-soft)' }}>{sub}</p>
+      <p className="text-[30px] font-semibold leading-tight mt-1 tabular-nums" style={{ color }}>{big}</p>
+      {title && <p className="text-[14px] font-semibold mt-0.5">{title}</p>}
+      <p className="text-[13px] mt-1" style={{ color: 'var(--text-soft)' }}>{sub}</p>
     </div>
   )
 }
@@ -596,7 +596,7 @@ function ExamplePlayer({ entry, isAdmin, onClose }: { entry: TopVideoEntry; isAd
           ? <p className="text-[13px]" style={{ color: AMBER }}>This video did not play from the {links.length ? `${links.length} link${links.length === 1 ? '' : 's'}` : 'nothing'} TRYBE sent for it.</p>
           : <video key={links[at].url} src={links[at].url} poster={entry.thumbnail || undefined} controls autoPlay playsInline className="w-full rounded-xl max-h-[70vh] bg-black"
               onLoadedMetadata={(ev) => { const d = ev.currentTarget.duration; if (Number.isFinite(d)) tried(d) }} onError={() => tried('failed')} />}
-        {short && <p className="text-[12.5px]" style={{ color: AMBER }}>TRYBE shares only the first {Math.round(len as number)} seconds of this video{entry.seconds ? ` (it runs ${entry.seconds} seconds)` : ''}, so that is all MVP can play.</p>}
+        {short && <p className="text-[13px]" style={{ color: AMBER }}>TRYBE shares only the first {Math.round(len as number)} seconds of this video{entry.seconds ? ` (it runs ${entry.seconds} seconds)` : ''}, so that is all MVP can play.</p>}
         {links[at] && <a href={links[at].url} target="_blank" rel="noopener noreferrer" className="text-[12px] font-semibold" style={{ color: PURPLE }}>Open the video file in a new tab</a>}
         {isAdmin && links.length > 0 && (
           <p className="text-[11px]" style={soft}>Links TRYBE sent: {links.map((l, k) => `${l.from} ${lengths[k] === 'failed' ? '(did not play)' : typeof lengths[k] === 'number' ? `(${Math.round(lengths[k] as number)}s)` : '(not tried)'}`).join(', ')}{entry.seconds ? `. TRYBE's length: ${entry.seconds}s` : ''}</p>

@@ -49,12 +49,12 @@ export default function TrybeBriefCheck({ brandId, brandName }: { brandId: strin
   const avoid = plan.plan?.avoid || []
   return (
     <div className="mt-3 rounded-xl px-3.5 py-3" style={{ background: 'var(--surface-2)' }}>
-      <p className="text-[12.5px] font-semibold inline-flex items-center gap-1.5" style={{ color: 'var(--text)' }}><ClipboardCheck size={14} /> Check it against {brandName}&rsquo;s brief before you send</p>
+      <p className="text-[13px] font-semibold inline-flex items-center gap-1.5" style={{ color: 'var(--text)' }}><ClipboardCheck size={14} /> Check it against {brandName}&rsquo;s brief before you send</p>
       {wants.length > 0 && (
         <ul className="mt-2 flex flex-col gap-1">
           {wants.map((w, i) => (
             <li key={i}>
-              <label className="flex items-start gap-2 text-[12.5px] cursor-pointer" style={{ color: 'var(--text)' }}>
+              <label className="flex items-start gap-2 text-[13px] cursor-pointer" style={{ color: 'var(--text)' }}>
                 <input type="checkbox" className="mt-0.5" style={{ accentColor: 'var(--accent)' }} checked={ticked.has(i)} onChange={() => setTicked((t) => { const n = new Set(t); if (n.has(i)) n.delete(i); else n.add(i); return n })} />
                 <span style={{ textDecoration: ticked.has(i) ? 'line-through' : undefined, opacity: ticked.has(i) ? 0.6 : 1 }}>{w}</span>
               </label>
@@ -64,7 +64,7 @@ export default function TrybeBriefCheck({ brandId, brandName }: { brandId: strin
       )}
       {avoid.length > 0 && (
         <ul className="mt-2 flex flex-col gap-1">
-          {avoid.map((a, i) => <li key={i} className="flex items-start gap-2 text-[12.5px]" style={{ color: 'var(--text-2)' }}><Ban size={13} className="mt-0.5 shrink-0" style={{ color: '#EF4444' }} /> Not this: {a}</li>)}
+          {avoid.map((a, i) => <li key={i} className="flex items-start gap-2 text-[13px]" style={{ color: 'var(--text-2)' }}><Ban size={13} className="mt-0.5 shrink-0" style={{ color: '#EF4444' }} /> Not this: {a}</li>)}
         </ul>
       )}
       <p className="text-[11px] mt-2" style={{ color: 'var(--text-3)' }}>

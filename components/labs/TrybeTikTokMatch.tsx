@@ -240,11 +240,11 @@ export default function TrybeTikTokMatch({ hasCore, onWrite, scoutOpens = false,
               {lib.avatar
                 // eslint-disable-next-line @next/next/no-img-element
                 ? <img src={lib.avatar} alt="" width={56} height={56} className="w-14 h-14 rounded-full object-cover shrink-0" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }} />
-                : <span className="w-14 h-14 rounded-full shrink-0 inline-flex items-center justify-center text-[20px] font-bold" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: ACCENT }}>{(lib.name || lib.handle)[0]?.toUpperCase()}</span>}
+                : <span className="w-14 h-14 rounded-full shrink-0 inline-flex items-center justify-center text-[20px] font-semibold" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: ACCENT }}>{(lib.name || lib.handle)[0]?.toUpperCase()}</span>}
               <div className="min-w-0">
-                <p className="text-[16px] font-bold leading-tight truncate">{lib.name || `@${lib.handle}`}</p>
+                <p className="text-[16px] font-semibold leading-tight truncate">{lib.name || `@${lib.handle}`}</p>
                 <a href={`https://www.tiktok.com/@${lib.handle}`} target="_blank" rel="noopener noreferrer" className="text-[13px] inline-flex items-center gap-1 underline" style={{ color: ACCENT }}>@{lib.handle} on TikTok <ExternalLink size={11} /></a>
-                <p className="text-[12.5px] mt-0.5" style={soft}>{lib.videoCount != null ? `${lib.videoCount.toLocaleString()} public videos on the profile` : 'Video count not read yet'}{lib.privateAccount ? ' · private account' : ''}</p>
+                <p className="text-[13px] mt-0.5" style={soft}>{lib.videoCount != null ? `${lib.videoCount.toLocaleString()} public videos on the profile` : 'Video count not read yet'}{lib.privateAccount ? ' · private account' : ''}</p>
               </div>
             </div>
           ) : (
@@ -263,29 +263,29 @@ export default function TrybeTikTokMatch({ hasCore, onWrite, scoutOpens = false,
 
         {/* The scan. */}
         <div data-tour="tt-scan" className="rounded-xl border p-3.5" style={{ borderColor: 'var(--border)' }}>
-          <p className="text-[14px] font-bold mb-2">Your TikTok videos</p>
+          <p className="text-[14px] font-semibold mb-2">Your TikTok videos</p>
           <div className="flex flex-col sm:flex-row gap-2">
             <label className="flex-1 flex items-center gap-1.5 rounded-lg border px-3 py-2 focus-within:ring-2 focus-within:ring-[#7C3AED]/40" style={{ borderColor: 'var(--border-2)' }}>
               <AtSign size={14} style={soft} />
               <input value={handle.replace(/^@/, '')} onChange={(e) => setHandle(e.target.value)} placeholder="yourhandle" aria-label="Your TikTok handle" className="flex-1 min-w-0 bg-transparent outline-none text-[14px]" disabled={running} />
             </label>
             {running ? (
-              <button type="button" onClick={() => void stopScan()} disabled={busy === 'stopping'} className="rounded-lg px-4 py-2 text-[13.5px] font-bold inline-flex items-center justify-center gap-1.5 border" style={{ borderColor: 'var(--border-2)' }}>
+              <button type="button" onClick={() => void stopScan()} disabled={busy === 'stopping'} className="rounded-lg px-4 py-2 text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 border" style={{ borderColor: 'var(--border-2)' }}>
                 {busy === 'stopping' ? <Loader2 size={14} className="animate-spin" /> : <Square size={13} />} Stop scan
               </button>
             ) : (
-              <button type="button" onClick={() => void startScan()} disabled={!!busy || scout === 'no-scout'} className="rounded-lg px-4 py-2 text-[13.5px] font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-60" style={{ background: ACCENT, color: '#fff' }}>
+              <button type="button" onClick={() => void startScan()} disabled={!!busy || scout === 'no-scout'} className="rounded-lg px-4 py-2 text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-60" style={{ background: ACCENT, color: '#fff' }}>
                 {busy === 'starting' ? <Loader2 size={14} className="animate-spin" /> : <ScanSearch size={14} />} {lib ? 'Scan again' : 'Scan my TikTok'}
               </button>
             )}
           </div>
           {official?.switchOn && !running && (
             cloud ? (
-              <button type="button" onClick={() => void cloudScan()} disabled={!!busy} className="mt-2 text-[12.5px] font-semibold inline-flex items-center gap-1.5 underline disabled:opacity-60" style={{ color: ACCENT }}>
+              <button type="button" onClick={() => void cloudScan()} disabled={!!busy} className="mt-2 text-[13px] font-semibold inline-flex items-center gap-1.5 underline disabled:opacity-60" style={{ color: ACCENT }}>
                 {busy === 'official' ? <Loader2 size={12} className="animate-spin" /> : <Cloud size={12} />} Scan from the cloud instead (through your TikTok connection, no SCOUT)
               </button>
             ) : (
-              <p className="mt-2 text-[12.5px]" style={soft}><Cloud size={12} className="inline -mt-0.5" /> To scan from the cloud without SCOUT, <a href="/api/auth/tiktok" className="font-semibold underline" style={{ color: ACCENT }}>connect TikTok again on TikTok&rsquo;s sign-in page</a> and allow MVP to read your videos.</p>
+              <p className="mt-2 text-[13px]" style={soft}><Cloud size={12} className="inline -mt-0.5" /> To scan from the cloud without SCOUT, <a href="/api/auth/tiktok" className="font-semibold underline" style={{ color: ACCENT }}>connect TikTok again on TikTok&rsquo;s sign-in page</a> and allow MVP to read your videos.</p>
             )
           )}
 
@@ -296,7 +296,7 @@ export default function TrybeTikTokMatch({ hasCore, onWrite, scoutOpens = false,
               <div className="mt-2 h-2 rounded-full overflow-hidden" style={{ background: 'var(--surface-2)' }} role="progressbar" aria-valuemin={0} aria-valuemax={total ?? undefined} aria-valuenow={scan.read}>
                 <div className="h-full rounded-full transition-all" style={{ width: `${pct ?? 8}%`, background: ACCENT }} />
               </div>
-              <p className="text-[12.5px] mt-1.5"><span className="font-semibold tabular-nums">{scan.read.toLocaleString()}{total ? ` of ${total.toLocaleString()}` : ''} videos read</span>{left && <span style={soft}> &middot; {left} (estimate)</span>}</p>
+              <p className="text-[13px] mt-1.5"><span className="font-semibold tabular-nums">{scan.read.toLocaleString()}{total ? ` of ${total.toLocaleString()}` : ''} videos read</span>{left && <span style={soft}> &middot; {left} (estimate)</span>}</p>
               <p className="text-[12px] mt-1" style={soft}>Newest videos first. Brands are matched when the scan ends. You can close this page: SCOUT keeps reading in its own window and hands each batch to MVP.</p>
             </div>
           )}
@@ -306,25 +306,25 @@ export default function TrybeTikTokMatch({ hasCore, onWrite, scoutOpens = false,
         </div>
       </div>
 
-      {lib?.matchedNote && <p className="text-[12.5px] mt-3" style={{ color: AMBER }}>{lib.matchedNote}</p>}
+      {lib?.matchedNote && <p className="text-[13px] mt-3" style={{ color: AMBER }}>{lib.matchedNote}</p>}
 
       {/* The matches. */}
       {lib && !running && lib.kept > 0 && (
         <div className="mt-5">
           <div data-tour="tt-pick" className="flex flex-wrap items-center gap-2 mb-3">
-            <h3 className="text-[15px] font-bold">TRYBE brands you filmed</h3>
+            <h3 className="text-[15px] font-semibold">TRYBE brands you filmed</h3>
             <span className="text-[12px] rounded-full px-2 py-0.5 font-semibold bg-[rgba(13,148,136,0.14)] text-[#0F766E] dark:text-[#2DD4BF]">{shown.length}</span>
             <button type="button" onClick={() => void post({ action: 'rematch' }).then(load).catch((e) => toast.error(e.message))} className="text-[12px] inline-flex items-center gap-1 underline" style={soft}><RefreshCw size={11} /> Match again</button>
             <span className="flex-1" />
             {pickable.length > 0 && (
-              <button type="button" onClick={() => setPicked(picked.size ? new Set() : new Set(pickable.map((m) => m.brandId)))} className="text-[12.5px] font-semibold underline" style={{ color: ACCENT }}>{picked.size ? 'Clear picks' : `Pick all ${pickable.length} not asked yet`}</button>
+              <button type="button" onClick={() => setPicked(picked.size ? new Set() : new Set(pickable.map((m) => m.brandId)))} className="text-[13px] font-semibold underline" style={{ color: ACCENT }}>{picked.size ? 'Clear picks' : `Pick all ${pickable.length} not asked yet`}</button>
             )}
             <button type="button" onClick={() => void writeRequests()} disabled={!picked.size || writing || !hasCore} title={hasCore ? undefined : 'Write your core message in Find brands first.'}
-              className="rounded-lg px-3.5 py-1.5 text-[13px] font-bold inline-flex items-center gap-1.5 disabled:opacity-50" style={{ background: ACCENT, color: '#fff' }}>
+              className="rounded-lg px-3.5 py-1.5 text-[13px] font-semibold inline-flex items-center gap-1.5 disabled:opacity-50" style={{ background: ACCENT, color: '#fff' }}>
               {writing ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />} Write requests{picked.size ? ` to ${picked.size}` : ''}
             </button>
           </div>
-          {!hasCore && picked.size > 0 && <p className="text-[12.5px] mb-2" style={{ color: AMBER }}>Write your core message in Find brands first: requests are written from it.</p>}
+          {!hasCore && picked.size > 0 && <p className="text-[13px] mb-2" style={{ color: AMBER }}>Write your core message in Find brands first: requests are written from it.</p>}
           {shown.length === 0 ? (
             <p className="text-[13px] rounded-lg px-3 py-2.5" style={{ background: 'var(--surface-2)', color: 'var(--text-2)' }}>
               None of your {lib.kept.toLocaleString()} videos names a TRYBE brand in a TikTok Shop tag, an @tag or its caption. A video that only shows a product without naming it cannot be matched yet. Brands that join TRYBE later are checked against these videos by themselves.
@@ -337,7 +337,7 @@ export default function TrybeTikTokMatch({ hasCore, onWrite, scoutOpens = false,
           )}
           {maybes.length > 0 && (
             <div className="mt-4">
-              <button type="button" onClick={() => setShowMaybe((v) => !v)} className="text-[12.5px] font-semibold underline" style={soft}>
+              <button type="button" onClick={() => setShowMaybe((v) => !v)} className="text-[13px] font-semibold underline" style={soft}>
                 {showMaybe ? 'Hide' : 'Show'} {maybes.length} possible {maybes.length === 1 ? 'match' : 'matches'}: brand names that are everyday words, so check the video
               </button>
               {showMaybe && (
@@ -574,7 +574,7 @@ function MatchCard({ m, videos, brand, picked, onPick, scoutOpens, actions }: { 
   const gone = !!status && GONE.has(status)
   const drafted = status === 'drafted'
   const run = async (kind: 'request' | 'send', fn: () => Promise<void>) => { setBusy(kind); try { await fn() } finally { setBusy(null) } }
-  const btn = 'rounded-lg px-3 py-1.5 text-[12.5px] font-bold inline-flex items-center gap-1.5 disabled:opacity-50'
+  const btn = 'rounded-lg px-3 py-1.5 text-[13px] font-semibold inline-flex items-center gap-1.5 disabled:opacity-50'
   const joined = m.joinedTrybeAt && Date.now() - Date.parse(m.joinedTrybeAt) < 30 * 86_400_000 ? day(m.joinedTrybeAt) : null
   const vids = m.videoIds.map((id) => videos[id]).filter(Boolean).slice(0, 4)
   return (
@@ -584,7 +584,7 @@ function MatchCard({ m, videos, brand, picked, onPick, scoutOpens, actions }: { 
       <div className="flex-1 min-w-0">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <BrandName id={m.brandId} name={m.name} className="text-[15px] font-semibold" />
-          <span className={`text-[11.5px] font-bold rounded-full px-2 py-0.5 cursor-help ${SURE_CLS[m.sureness]}`} title={SURENESS_WORDS[m.sureness].says}>{SURENESS_WORDS[m.sureness].label}</span>
+          <span className={`text-[12px] font-semibold rounded-full px-2 py-0.5 cursor-help ${SURE_CLS[m.sureness]}`} title={SURENESS_WORDS[m.sureness].says}>{SURENESS_WORDS[m.sureness].label}</span>
           <span className="text-[12px]" style={soft}>{m.videoIds.length} {m.videoIds.length === 1 ? 'video' : 'videos'}</span>
           {joined && <span className="text-[11px] font-semibold rounded-full px-2 py-0.5 bg-[rgba(124,58,237,0.14)] text-[#6D28D9] dark:text-[#C4B5FD]">Joined TRYBE {joined}</span>}
           {asked && <span className="text-[11px] font-semibold rounded-full px-2 py-0.5" style={{ background: 'var(--surface-2)', color: 'var(--text-2)' }}>{asked}</span>}
@@ -593,7 +593,7 @@ function MatchCard({ m, videos, brand, picked, onPick, scoutOpens, actions }: { 
         <ul className="mt-1.5 space-y-0.5">
           {m.how.slice(0, 3).map((h, i) => {
             const Icon = KIND_ICON[h.kind]
-            return <li key={i} className="text-[12.5px] flex items-start gap-1.5" style={{ color: 'var(--text-2)' }}><Icon size={12} className="mt-[3px] shrink-0" style={soft} /><span>{h.text}{(h.count ?? 1) > 1 ? ` (${h.count} videos)` : ''}</span></li>
+            return <li key={i} className="text-[13px] flex items-start gap-1.5" style={{ color: 'var(--text-2)' }}><Icon size={12} className="mt-[3px] shrink-0" style={soft} /><span>{h.text}{(h.count ?? 1) > 1 ? ` (${h.count} videos)` : ''}</span></li>
           })}
         </ul>
         {vids.length > 0 && (
@@ -606,19 +606,19 @@ function MatchCard({ m, videos, brand, picked, onPick, scoutOpens, actions }: { 
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={v.cover} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }} />
                     )}
-                    {v.views != null && <span className="absolute left-1 bottom-1 text-[10.5px] font-bold rounded px-1 inline-flex items-center gap-0.5" style={{ background: 'rgba(0,0,0,0.6)', color: '#fff' }}><Eye size={10} />{compact(v.views)}</span>}
-                    {v.duration != null && <span className="absolute right-1 top-1 text-[10px] font-bold rounded px-1" style={{ background: 'rgba(0,0,0,0.6)', color: '#fff' }}>{isPhotoPost(v) ? 'Photos' : clock(v.duration)}</span>}
+                    {v.views != null && <span className="absolute left-1 bottom-1 text-[11px] font-semibold rounded px-1 inline-flex items-center gap-0.5" style={{ background: 'rgba(0,0,0,0.6)', color: '#fff' }}><Eye size={10} />{compact(v.views)}</span>}
+                    {v.duration != null && <span className="absolute right-1 top-1 text-[10px] font-semibold rounded px-1" style={{ background: 'rgba(0,0,0,0.6)', color: '#fff' }}>{isPhotoPost(v) ? 'Photos' : clock(v.duration)}</span>}
                   </span>
-                  <span className="block px-1.5 pt-1 text-[10.5px] leading-tight">
+                  <span className="block px-1.5 pt-1 text-[11px] leading-tight">
                     <span className="font-semibold inline-flex items-center gap-0.5 whitespace-nowrap text-[10px] group-hover:underline" style={{ color: ACCENT }}>Watch on TikTok <ExternalLink size={9} /></span>
                     {v.postedAt && <span className="block" style={soft}>{day(v.postedAt)}</span>}
                   </span>
                 </a>
                 {isPhotoPost(v) ? (
-                  <p className="px-1.5 pb-1.5 pt-0.5 text-[10.5px]" style={soft} title="A photo post is pictures with music, so there is no video file to save. TRYBE takes videos.">Photo post, no video file</p>
+                  <p className="px-1.5 pb-1.5 pt-0.5 text-[11px]" style={soft} title="A photo post is pictures with music, so there is no video file to save. TRYBE takes videos.">Photo post, no video file</p>
                 ) : (
                 <button type="button" onClick={() => void saveOne(v)} disabled={dl[v.id] === 'busy' || !!dlAll}
-                  className="w-full px-1.5 pb-1.5 pt-0.5 text-left text-[10.5px] font-semibold inline-flex items-center gap-1 disabled:opacity-60 hover:underline"
+                  className="w-full px-1.5 pb-1.5 pt-0.5 text-left text-[11px] font-semibold inline-flex items-center gap-1 disabled:opacity-60 hover:underline"
                   style={{ color: dl[v.id] === 'failed' ? AMBER : 'var(--text)' }} title="Save this video to your Downloads folder, to upload it to TRYBE">
                   {dl[v.id] === 'busy' ? <Loader2 size={11} className="animate-spin" /> : dl[v.id] === 'done' ? <Check size={11} /> : <Download size={11} />}
                   {dl[v.id] === 'busy' ? (dlNow[v.id] || 'Saving') : dl[v.id] === 'done' ? 'Saved' : dl[v.id] === 'failed' ? 'Try again' : 'Download'}
@@ -638,7 +638,7 @@ function MatchCard({ m, videos, brand, picked, onPick, scoutOpens, actions }: { 
             </p>
             {rep.error !== 'photo-post' && !rep.visible && (
               <button type="button" onClick={() => void saveOne(videos[rep.videoId] ?? { id: rep.videoId, postedAt: null }, true)} disabled={dl[rep.videoId] === 'busy' || !!dlAll}
-                className="mt-1.5 inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11.5px] font-semibold disabled:opacity-50" style={{ borderColor: 'var(--border-2)', color: 'var(--text)' }}
+                className="mt-1.5 inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[12px] font-semibold disabled:opacity-50" style={{ borderColor: 'var(--border-2)', color: 'var(--text)' }}
                 title="SCOUT opens the video on TikTok in a tab in front of you, saves it from there, then closes the tab. If this works when the usual way does not, SCOUT's hidden window is what stopped it.">
                 <ExternalLink size={11} /> Try in a visible TikTok tab
               </button>
@@ -661,7 +661,7 @@ function MatchCard({ m, videos, brand, picked, onPick, scoutOpens, actions }: { 
             </button>
           )}
           {drafted && actions.openQueue && (
-            <button type="button" onClick={actions.openQueue} className="text-[12.5px] font-semibold underline" style={{ color: ACCENT }}>Read it first in Ready to send</button>
+            <button type="button" onClick={actions.openQueue} className="text-[13px] font-semibold underline" style={{ color: ACCENT }}>Read it first in Ready to send</button>
           )}
           {actions.handle && savable.length > 0 && (
             <button type="button" onClick={() => void saveAll()} disabled={!!dlAll} className={`${btn} border`} style={{ borderColor: 'var(--border-2)', color: 'var(--text)' }}

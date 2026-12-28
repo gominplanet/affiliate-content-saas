@@ -66,11 +66,11 @@ export default function TrybeTopSellers({ brandId, name, canRead, isAdmin = fals
     <Section title="Top sellers for it on TRYBE" aside={aside}>
       {products.length > 0 && (
         <div className="rounded-2xl p-4 flex flex-col gap-2" style={ui.card}>
-          <p className="text-[11px] font-semibold uppercase" style={{ ...ui.soft, letterSpacing: '0.08em' }}>What its top sellers sell most</p>
+          <p className="text-[11px] font-semibold" style={{ ...ui.soft }}>What its top sellers sell most</p>
           <div className="flex flex-col gap-1.5">
             {products.slice(0, 3).map((p) => (
               <div key={p.name} className="flex items-baseline justify-between gap-3">
-                <span className="text-[13.5px] font-semibold leading-snug" style={ui.text}>{p.name}</span>
+                <span className="text-[13px] font-semibold leading-snug" style={ui.text}>{p.name}</span>
                 <span className="text-[12px] shrink-0" style={{ ...ui.num, ...ui.soft }}>{p.sellers} of {named} {named === 1 ? 'creator' : 'creators'}</span>
               </div>
             ))}
@@ -81,15 +81,15 @@ export default function TrybeTopSellers({ brandId, name, canRead, isAdmin = fals
       <ol className="rounded-2xl overflow-hidden" style={ui.card}>
         {shown.map((x, i) => (
           <li key={`${x.place}-${x.name}`} className="flex items-center gap-3 px-4 py-2.5" style={i ? { borderTop: '1px solid var(--border)' } : undefined}>
-            <span className="w-7 shrink-0 text-[13px] font-bold text-right inline-flex items-center justify-end gap-0.5" style={{ ...ui.num, color: x.place <= 3 ? '#B45309' : 'var(--text-2)' }}>
+            <span className="w-7 shrink-0 text-[13px] font-semibold text-right inline-flex items-center justify-end gap-0.5" style={{ ...ui.num, color: x.place <= 3 ? '#B45309' : 'var(--text-2)' }}>
               {x.place <= 3 && <Trophy size={11} aria-hidden />}{x.place}
             </span>
             {x.photo
               // eslint-disable-next-line @next/next/no-img-element
               ? <img src={x.photo} alt="" loading="lazy" referrerPolicy="no-referrer" className="w-8 h-8 rounded-full object-cover shrink-0" style={{ border: '1px solid var(--border)' }} />
-              : <span className="w-8 h-8 rounded-full shrink-0 inline-flex items-center justify-center text-[12px] font-bold" style={{ background: 'var(--surface-2)', color: 'var(--text-2)' }}>{x.name.slice(0, 1).toUpperCase()}</span>}
+              : <span className="w-8 h-8 rounded-full shrink-0 inline-flex items-center justify-center text-[12px] font-semibold" style={{ background: 'var(--surface-2)', color: 'var(--text-2)' }}>{x.name.slice(0, 1).toUpperCase()}</span>}
             <div className="min-w-0 flex-1">
-              <p className="text-[13.5px] font-semibold truncate" style={ui.text}>{x.name}</p>
+              <p className="text-[13px] font-semibold truncate" style={ui.text}>{x.name}</p>
               <p className="text-[12px] truncate" style={ui.soft}>{x.product ? <>Sells most: <span style={ui.mid}>{x.product}</span></> : 'TRYBE names no product for them'}</p>
             </div>
           </li>

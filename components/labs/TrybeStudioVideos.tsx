@@ -55,7 +55,7 @@ function Toggle({ on, onChange, label, says }: { on: boolean; onChange: (v: bool
   return (
     <label className="flex items-start gap-2 cursor-pointer rounded-xl border px-3 py-2" style={{ borderColor: on ? ACCENT : 'var(--border)' }}>
       <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} className="mt-1" style={{ accentColor: 'var(--accent)' }} />
-      <span><span className="text-[13.5px] font-semibold block">{label}</span><span className="text-[12px]" style={soft}>{says}</span></span>
+      <span><span className="text-[13px] font-semibold block">{label}</span><span className="text-[12px]" style={soft}>{says}</span></span>
     </label>
   )
 }
@@ -257,10 +257,10 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
     <section className="rounded-2xl border p-5 space-y-4" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }} aria-label="Your videos">
       <div data-tour="vb-make" className="flex flex-wrap items-start gap-2">
         <div className="flex-1 min-w-[16rem]">
-          <h3 className="text-[17px] font-bold inline-flex items-center gap-1.5"><Film size={17} style={{ color: ACCENT }} /> Your {brand.name} videos</h3>
-          <p className="text-[12.5px]" style={soft}>Tick what you want, add your hooks, bodies, CTAs and B-roll, and MVP puts them together into every combination, edits each as a TRYBE ad{hasRules ? `, checks it against ${brand.name}'s rules` : ''} and sends it to {brand.name} when you press Send.</p>
+          <h3 className="text-[17px] font-semibold inline-flex items-center gap-1.5"><Film size={17} style={{ color: ACCENT }} /> Your {brand.name} videos</h3>
+          <p className="text-[13px]" style={soft}>Tick what you want, add your hooks, bodies, CTAs and B-roll, and MVP puts them together into every combination, edits each as a TRYBE ad{hasRules ? `, checks it against ${brand.name}'s rules` : ''} and sends it to {brand.name} when you press Send.</p>
         </div>
-        {aw && <span className="rounded-full px-3 py-1 text-[12px] font-bold" style={allowance?.left === 0 ? { background: 'rgb(220 38 38 / 0.10)', color: RED } : { background: 'rgb(var(--brand-rgb) / 0.10)', color: ACCENT }}>{aw}</span>}
+        {aw && <span className="rounded-full px-3 py-1 text-[12px] font-semibold" style={allowance?.left === 0 ? { background: 'rgb(220 38 38 / 0.10)', color: RED } : { background: 'rgb(var(--brand-rgb) / 0.10)', color: ACCENT }}>{aw}</span>}
       </div>
       {/* THE BRAND'S RULES, NEVER MISSED (Seb, 2026-12-01: "brand rules and briefs
           are important notes that users should always have"). */}
@@ -276,15 +276,15 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
 
       {/* THE OPTIONS, ticked by the creator, on every video added below. */}
       <div>
-        <p className="text-[11.5px] font-bold uppercase mb-2 inline-flex items-center gap-1.5" style={{ ...soft, letterSpacing: '0.07em' }}><SlidersHorizontal size={12} /> Options for every video you add</p>
+        <p className="text-[12px] font-semibold mb-2 inline-flex items-center gap-1.5" style={{ ...soft }}><SlidersHorizontal size={12} /> Options for every video you add</p>
         <div className="grid sm:grid-cols-2 gap-2">
           <Toggle on={look.captions} onChange={(v) => set({ captions: v })} label="Captions" says="Word by word, from what is said." />
           <Toggle on={look.broll} onChange={(v) => set({ broll: v })} label="B-roll over the talk" says="When you add B-roll files with the takes." />
           <Toggle on={look.zooms} onChange={(v) => set({ zooms: v })} label="Zooms" says="Slow push-ins on the key lines." />
           <Toggle on={look.smoothCuts !== false} onChange={(v) => set({ smoothCuts: v })} label="Smooth cuts" says="A cut inside a take blends instead of jumping." />
           <label className="flex items-start gap-2 rounded-xl border px-3 py-2" style={{ borderColor: 'var(--border)' }}>
-            <span className="flex-1"><span className="text-[13.5px] font-semibold block">Where clips meet</span><span className="text-[12px]" style={soft}>Hook to body to CTA. Jump cuts are normal in UGC; mixed keeps a set from looking alike.</span>
-              <select aria-label="Where clips meet" value={joinsOf(look)} onChange={(e) => set({ joins: e.target.value as JoinCuts })} className="mt-1.5 rounded-lg border bg-transparent px-2 py-1 text-[12.5px]" style={{ borderColor: 'var(--border)' }}>
+            <span className="flex-1"><span className="text-[13px] font-semibold block">Where clips meet</span><span className="text-[12px]" style={soft}>Hook to body to CTA. Jump cuts are normal in UGC; mixed keeps a set from looking alike.</span>
+              <select aria-label="Where clips meet" value={joinsOf(look)} onChange={(e) => set({ joins: e.target.value as JoinCuts })} className="mt-1.5 rounded-lg border bg-transparent px-2 py-1 text-[13px]" style={{ borderColor: 'var(--border)' }}>
                 {JOIN_CUTS.map((j) => <option key={j} value={j}>{JOIN_WORDS[j]}</option>)}
               </select>
             </span>
@@ -294,13 +294,13 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
           {!kitOn && <Toggle on={look.title.on} onChange={(v) => setTitle({ on: v })} label="Title" says="On screen at the start. Left empty, MVP writes one for each video." />}
         </div>
         {kitOn && look.kit && mixFor(look.kit, 0)?.title !== 'none' && (
-          <label className="mt-2 flex flex-col gap-1 text-[12.5px]">
+          <label className="mt-2 flex flex-col gap-1 text-[13px]">
             <span className="font-semibold">Title words <span className="font-normal" style={soft}>(drawn in the look&rsquo;s title style; empty: MVP writes one for each video)</span></span>
             <input id="look-title-words" value={look.title.text} onChange={(e) => setTitle({ text: e.target.value.slice(0, 60) })} placeholder="Empty for one each" className="rounded-xl border bg-transparent px-3 py-1.5 text-[13px]" style={{ borderColor: 'var(--border)' }} />
           </label>
         )}
         {!kitOn && look.title.on && (
-          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-[12.5px]">
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px]">
             <input value={look.title.text} onChange={(e) => setTitle({ text: e.target.value.slice(0, 80) })} placeholder="Title for every video, or empty for one each" className="flex-1 min-w-[14rem] rounded-xl border bg-transparent px-3 py-1.5 text-[13px]" style={{ borderColor: 'var(--border)' }} />
             <label className="inline-flex items-center gap-1.5">Look <select value={look.title.look} onChange={(e) => setTitle({ look: e.target.value as TitleLook })} className="rounded-lg border bg-transparent px-2 py-1" style={{ borderColor: 'var(--border)' }}>{TITLE_LOOKS.map((l) => <option key={l} value={l}>{LOOK_WORDS[l]}</option>)}</select></label>
             <label className="inline-flex items-center gap-1.5">Colour <select value={look.title.color} onChange={(e) => setTitle({ color: e.target.value as TitleColor })} className="rounded-lg border bg-transparent px-2 py-1" style={{ borderColor: 'var(--border)' }}>{(Object.keys(TITLE_COLORS) as TitleColor[]).map((c) => <option key={c} value={c}>{c[0].toUpperCase() + c.slice(1)}</option>)}</select></label>
@@ -321,7 +321,7 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
       {/* VOICEOVER SETS (Seb, 2026-11-27: "we need to update.."): your voice for each part, your B-roll for the picture. */}
       {/* ONE RECORDING, THE PLANNED VIDEOS (lib/voice-lines; Seb, 2026-11-28): each planned video's voice joined line by line. */}
       {project && <StudioLines project={project} brand={brand} settings={settings} trybeLeft={allowance?.left ?? null} onProject={(p) => onProject?.(p)} onAdded={load} namePrefix={project.product.toLowerCase().startsWith(brand.name.toLowerCase()) ? project.product : `${brand.name} ${project.product}`} />}
-      {voiceover && <p className="text-[12.5px]" style={soft}>This set is {VIDEO_TYPES.voiceover.label.toLowerCase()}: add your recorded voice for each hook, body and CTA, and the B-roll that makes the picture. To make talking to camera videos instead, pick {VIDEO_TYPES.talking.label} in the Scripts step.</p>}
+      {voiceover && <p className="text-[13px]" style={soft}>This set is {VIDEO_TYPES.voiceover.label.toLowerCase()}: add your recorded voice for each hook, body and CTA, and the B-roll that makes the picture. To make talking to camera videos instead, pick {VIDEO_TYPES.talking.label} in the Scripts step.</p>}
       <StudioMixer key={voiceover ? 'voiceover' : 'talking'} takeAll={takeAll} voiceover={voiceover} hasScripts={!!project?.scripts} scripts={project?.scripts ?? null} plan={readPlan(project?.options?.plan, project?.scripts ?? null)} brand={brand} settings={settings} trybeLeft={allowance?.left ?? null} onAdded={load} projectId={project?.id ?? null} namePrefix={project ? (project.product.toLowerCase().startsWith(brand.name.toLowerCase()) ? project.product : `${brand.name} ${project.product}`) : brand.name} />
 
       {/* A WHOLE VIDEO IN ONE TAKE: the review editor's own batch, vertical only. */}
@@ -355,8 +355,8 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
               const w = clipWord(c.status)
               const out = outputOf(c)
               return (
-                <li key={c.id} className="rounded-lg border px-2 py-1 text-[12.5px] inline-flex items-center gap-1.5" style={{ borderColor: w.tone === 'bad' ? RED : 'var(--border)' }} title={c.note || undefined}>
-                  <span className="font-bold" style={{ color: ACCENT }}>{c.studio?.part}</span>
+                <li key={c.id} className="rounded-lg border px-2 py-1 text-[13px] inline-flex items-center gap-1.5" style={{ borderColor: w.tone === 'bad' ? RED : 'var(--border)' }} title={c.note || undefined}>
+                  <span className="font-semibold" style={{ color: ACCENT }}>{c.studio?.part}</span>
                   {w.tone === 'wait' && <Loader2 size={11} className="animate-spin" style={soft} />}
                   <span style={{ color: TONE[w.tone] }}>{w.word}</span>
                   {out && <a href={out.url} target="_blank" rel="noopener noreferrer" className="font-semibold" style={{ color: ACCENT }}>Watch</a>}
@@ -365,7 +365,7 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
               )
             })}
           </ul>
-          {clipRows.filter((c) => c.status === 'failed' && c.note).map((c) => <p key={c.id} className="text-[12.5px]" style={{ color: RED }}>{c.studio?.part}: {c.note}</p>)}
+          {clipRows.filter((c) => c.status === 'failed' && c.note).map((c) => <p key={c.id} className="text-[13px]" style={{ color: RED }}>{c.studio?.part}: {c.note}</p>)}
         </div>
       )}
 
@@ -373,7 +373,7 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
         <div className="rounded-xl border p-3 space-y-2" style={{ borderColor: 'var(--border)' }}>
           <p className="text-[13px] font-semibold inline-flex items-center gap-1.5"><Send size={14} style={{ color: ACCENT }} /> How they go to {brand.name}</p>
           {!canSend
-            ? <p className="text-[12.5px]" style={{ color: AMBER }}>Sending needs SCOUT on TRYBE: install or update it, sign in to TRYBE in this Chrome, then reload.</p>
+            ? <p className="text-[13px]" style={{ color: AMBER }}>Sending needs SCOUT on TRYBE: install or update it, sign in to TRYBE in this Chrome, then reload.</p>
             : <DropTrybePicker brands={brandAsMine.length ? brandAsMine : brands} brandsError={brandsError} value={choice} onChange={setChoice} />}
         </div>
       )}
@@ -389,35 +389,35 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
                 {e.studio?.variation && e.status === 'done' && project && <RejectWhy editId={e.id} name={e.name || ''} projectId={project.id} onDone={load} />}
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="text-[14px] font-semibold">{e.name || `Video ${videos.length - i}`}</span>
-                  <span className="text-[11.5px] font-bold rounded-full px-2 py-0.5" style={{ background: 'var(--surface-2)', color: TONE[st.tone] }}>{now ?? st.word}</span>
+                  <span className="text-[12px] font-semibold rounded-full px-2 py-0.5" style={{ background: 'var(--surface-2)', color: TONE[st.tone] }}>{now ?? st.word}</span>
                   {out && <span className="text-[12px] tabular-nums" style={soft}>{Math.round(out.seconds)}s</span>}
                   <span className="ml-auto inline-flex items-center gap-3">
-                    {out && <a href={out.url} target="_blank" rel="noopener noreferrer" className="text-[12.5px] font-semibold inline-flex items-center gap-1" style={{ color: ACCENT }}><Film size={12} /> Watch</a>}
-                    {out && <a href={out.url} download={studioFileName(brand.name, e.name, videos.length - i)} className="text-[12.5px] font-semibold inline-flex items-center gap-1" style={{ color: ACCENT }}><Download size={12} /> Download</a>}
+                    {out && <a href={out.url} target="_blank" rel="noopener noreferrer" className="text-[13px] font-semibold inline-flex items-center gap-1" style={{ color: ACCENT }}><Film size={12} /> Watch</a>}
+                    {out && <a href={out.url} download={studioFileName(brand.name, e.name, videos.length - i)} className="text-[13px] font-semibold inline-flex items-center gap-1" style={{ color: ACCENT }}><Download size={12} /> Download</a>}
                     {/* The stills before the render, one link per look: amber when that look found something, so a fixed look never reads as a clean one. */}
-                    {(e.studio?.stills ?? []).filter((s) => s.made && s.sheet).map((s) => <a key={s.round} href={s.sheet!} target="_blank" rel="noopener noreferrer" className="text-[12.5px] font-semibold" style={{ color: s.pass === true ? ACCENT : AMBER }} title={s.pass === true ? 'It works' : s.pass == null ? 'MVP could not look at it' : s.fixed.length ? 'Something was found and fixed before the next look' : 'Something was found that a make cannot fix'}>Stills {s.round}</a>)}
-                    {e.studio?.qaSheet && <a href={e.studio.qaSheet} target="_blank" rel="noopener noreferrer" className="text-[12.5px] font-semibold" style={{ color: e.studio.viewer?.pass === false ? AMBER : ACCENT }}>QA sheet</a>}
-                    {cleanOf(e) && <a href={cleanOf(e)!.url} download={studioFileName(brand.name, `${e.name || 'video'} no captions`, videos.length - i)} className="text-[12.5px] font-semibold inline-flex items-center gap-1" style={{ color: ACCENT }}><Download size={12} /> Without captions</a>}
+                    {(e.studio?.stills ?? []).filter((s) => s.made && s.sheet).map((s) => <a key={s.round} href={s.sheet!} target="_blank" rel="noopener noreferrer" className="text-[13px] font-semibold" style={{ color: s.pass === true ? ACCENT : AMBER }} title={s.pass === true ? 'It works' : s.pass == null ? 'MVP could not look at it' : s.fixed.length ? 'Something was found and fixed before the next look' : 'Something was found that a make cannot fix'}>Stills {s.round}</a>)}
+                    {e.studio?.qaSheet && <a href={e.studio.qaSheet} target="_blank" rel="noopener noreferrer" className="text-[13px] font-semibold" style={{ color: e.studio.viewer?.pass === false ? AMBER : ACCENT }}>QA sheet</a>}
+                    {cleanOf(e) && <a href={cleanOf(e)!.url} download={studioFileName(brand.name, `${e.name || 'video'} no captions`, videos.length - i)} className="text-[13px] font-semibold inline-flex items-center gap-1" style={{ color: ACCENT }}><Download size={12} /> Without captions</a>}
                     {canSendNow(e) && canSend && <button disabled={!!now} onClick={() => void sendOne(e, videos.length - i)} className={btn} style={{ background: ACCENT, color: '#fff', padding: '6px 12px' }}>{now ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />} Send to {brand.name}</button>}
                   </span>
                 </div>
-                {e.status !== 'done' && e.note && <p className="text-[12.5px] inline-flex items-center gap-1.5" style={{ color: e.status === 'failed' ? RED : 'var(--text-3)' }}>{e.status !== 'failed' && <Loader2 size={12} className="animate-spin" />} {e.note}</p>}
+                {e.status !== 'done' && e.note && <p className="text-[13px] inline-flex items-center gap-1.5" style={{ color: e.status === 'failed' ? RED : 'var(--text-3)' }}>{e.status !== 'failed' && <Loader2 size={12} className="animate-spin" />} {e.note}</p>}
                 {/* A video that could not be put together is put together again from its clips as they are now. */}
-                {e.status === 'failed' && e.studio?.role === 'combo' && !needsNewTake(e.note) && <button onClick={() => void retryClip(e)} disabled={retrying === e.id} className="text-[12.5px] font-semibold inline-flex items-center gap-1 underline" style={{ color: ACCENT }}>{retrying === e.id ? <Loader2 size={12} className="animate-spin" /> : <RotateCcw size={12} />} {retrying === e.id ? 'Trying' : 'Try again'}</button>}
+                {e.status === 'failed' && e.studio?.role === 'combo' && !needsNewTake(e.note) && <button onClick={() => void retryClip(e)} disabled={retrying === e.id} className="text-[13px] font-semibold inline-flex items-center gap-1 underline" style={{ color: ACCENT }}>{retrying === e.id ? <Loader2 size={12} className="animate-spin" /> : <RotateCcw size={12} />} {retrying === e.id ? 'Trying' : 'Try again'}</button>}
                 {/* WHAT WAS MADE, said from what the video server reported: music left out reads amber, never as in (lib/studio-render). */}
-                {e.status === 'done' && e.note && <p className="text-[12.5px]" style={{ color: e.placed?.music?.missed ? AMBER : 'var(--text-3)' }}>{e.note}</p>}
+                {e.status === 'done' && e.note && <p className="text-[13px]" style={{ color: e.placed?.music?.missed ? AMBER : 'var(--text-3)' }}>{e.note}</p>}
                 {/* ITS CAPTIONS AGAINST ITS OWN FINISHED SOUND (lib/caption-check): a match, what to look at (amber), could not be checked (amber, said), or being checked. */}
-                {e.status === 'done' && e.studio?.captions && <p className="text-[12.5px] inline-flex items-start gap-1.5" style={{ color: e.studio.captions.tone === 'ok' ? GREEN : e.studio.captions.tone === 'wait' ? 'var(--text-3)' : AMBER }}>{e.studio.captions.tone === 'wait' ? <Loader2 size={12} className="animate-spin mt-[3px] shrink-0" /> : e.studio.captions.tone === 'ok' ? <Check size={12} className="mt-[3px] shrink-0" /> : <AlertTriangle size={12} className="mt-[3px] shrink-0" />}<span>{e.studio.captions.text}</span></p>}
+                {e.status === 'done' && e.studio?.captions && <p className="text-[13px] inline-flex items-start gap-1.5" style={{ color: e.studio.captions.tone === 'ok' ? GREEN : e.studio.captions.tone === 'wait' ? 'var(--text-3)' : AMBER }}>{e.studio.captions.tone === 'wait' ? <Loader2 size={12} className="animate-spin mt-[3px] shrink-0" /> : e.studio.captions.tone === 'ok' ? <Check size={12} className="mt-[3px] shrink-0" /> : <AlertTriangle size={12} className="mt-[3px] shrink-0" />}<span>{e.studio.captions.text}</span></p>}
                 {/* THE BRIEF'S PICTURE RULES ON THE FINISHED VIDEO (lib/picture-rules, Labs): each rule kept, not kept, or not told. */}
                 {e.status === 'done' && e.studio?.pictures && <PictureRules p={e.studio.pictures} />}
-                {e.studio?.send?.note && <p className="text-[12.5px]" style={{ color: e.studio.send.state === 'failed' ? RED : AMBER }}>{e.studio.send.note}</p>}
+                {e.studio?.send?.note && <p className="text-[13px]" style={{ color: e.studio.send.state === 'failed' ? RED : AMBER }}>{e.studio.send.note}</p>}
                 {/* WHEN MVP DELETES IT (lib/edited-videos; Seb, 2026-12-02: 14 days after sent, 30 if never sent). */}
-                {e.status === 'done' && e.createdAt && (() => { const d = deleteWords(videoDeleteAt({ madeAt: e.madeAt ?? null, createdAt: e.createdAt, send: e.studio?.send ?? null })); return <p className="text-[12.5px]" style={{ color: d.tone === 'ok' ? 'var(--text-3)' : AMBER }}>{d.text}</p> })()}
+                {e.status === 'done' && e.createdAt && (() => { const d = deleteWords(videoDeleteAt({ madeAt: e.madeAt ?? null, createdAt: e.createdAt, send: e.studio?.send ?? null })); return <p className="text-[13px]" style={{ color: d.tone === 'ok' ? 'var(--text-3)' : AMBER }}>{d.text}</p> })()}
                 {/* EDITING WITH INTENT (lib/intent-run): the story with the sound off, or why there is none, never silence. */}
                 {e.studio?.intent && (e.studio.intent.missed
-                  ? <p className="text-[12.5px] inline-flex items-start gap-1" style={{ color: AMBER }}><AlertTriangle size={12} className="mt-0.5 shrink-0" /> No titles from what is said on this one: {e.studio.intent.missed}. It has its hook title and captions, as before.</p>
+                  ? <p className="text-[13px] inline-flex items-start gap-1" style={{ color: AMBER }}><AlertTriangle size={12} className="mt-0.5 shrink-0" /> No titles from what is said on this one: {e.studio.intent.missed}. It has its hook title and captions, as before.</p>
                   : e.studio.intent.read.length > 0 && (
-                    <div className="text-[12.5px] space-y-0.5">
+                    <div className="text-[13px] space-y-0.5">
                       <p><span className="font-semibold">With the sound off it reads:</span> <span style={soft}>{e.studio.intent.read.join(' \u203a ')}</span></p>
                       {e.studio.intent.placedBy && <p style={soft}>{e.studio.intent.placedBy}</p>}
                       {e.studio.intent.warnings.map((w) => <p key={w} className="inline-flex items-start gap-1" style={{ color: AMBER }}><AlertTriangle size={12} className="mt-0.5 shrink-0" /> {w}</p>)}
@@ -438,7 +438,7 @@ export default function TrybeStudioVideos({ brand, brands, brandsError, canSend,
                 {e.studio?.check && (
                   <ul className="flex flex-wrap gap-x-4 gap-y-1">
                     {e.studio.check.items.map((it) => (
-                      <li key={it.text} className="text-[12.5px] inline-flex items-start gap-1" style={{ color: it.tone === 'ok' ? GREEN : it.tone === 'bad' ? RED : AMBER }}>
+                      <li key={it.text} className="text-[13px] inline-flex items-start gap-1" style={{ color: it.tone === 'ok' ? GREEN : it.tone === 'bad' ? RED : AMBER }}>
                         {it.tone === 'ok' ? <Check size={12} className="mt-0.5 shrink-0" /> : <AlertTriangle size={12} className="mt-0.5 shrink-0" />} {it.text}
                       </li>
                     ))}
@@ -477,7 +477,7 @@ function RejectWhy({ editId, name, projectId, onDone }: { editId: string; name: 
     } catch (e) { setSaid(e instanceof Error ? e.message : 'Not kept.') } finally { setBusy(false) }
   }
   return (
-    <div className="order-last text-[12.5px]">
+    <div className="order-last text-[13px]">
       {!open && <button onClick={() => setOpen(true)} className="underline" style={{ color: 'var(--text-3)' }}>Not good enough to post? Say why</button>}
       {open && (
         <div className="flex flex-wrap items-center gap-2">
@@ -498,12 +498,12 @@ function PictureRules({ p }: { p: NonNullable<NonNullable<StudioEdit['studio']>[
   const icon = p.tone === 'wait' ? <Loader2 size={12} className="animate-spin mt-[3px] shrink-0" /> : p.tone === 'ok' ? <Check size={12} className="mt-[3px] shrink-0" /> : p.tone === 'none' ? null : <AlertTriangle size={12} className="mt-[3px] shrink-0" />
   const list = (
     <ul className="space-y-0.5 pl-4">
-      {p.items.map((it, k) => <li key={k} className="text-[12.5px] inline-flex items-start gap-1.5 w-full" style={{ color: it.tone === 'ok' ? 'var(--text-3)' : AMBER }}>{it.tone === 'ok' ? <Check size={11} className="mt-[3px] shrink-0" style={{ color: GREEN }} /> : <AlertTriangle size={11} className="mt-[3px] shrink-0" />}<span>{it.text}</span></li>)}
+      {p.items.map((it, k) => <li key={k} className="text-[13px] inline-flex items-start gap-1.5 w-full" style={{ color: it.tone === 'ok' ? 'var(--text-3)' : AMBER }}>{it.tone === 'ok' ? <Check size={11} className="mt-[3px] shrink-0" style={{ color: GREEN }} /> : <AlertTriangle size={11} className="mt-[3px] shrink-0" />}<span>{it.text}</span></li>)}
     </ul>
   )
   return (
     <div className="space-y-1">
-      <p className="text-[12.5px] inline-flex items-start gap-1.5" style={{ color }}>{icon}<span>{p.text}</span></p>
+      <p className="text-[13px] inline-flex items-start gap-1.5" style={{ color }}>{icon}<span>{p.text}</span></p>
       {p.items.length > 0 && (p.tone === 'ok'
         ? <details><summary className="text-[12px] font-semibold cursor-pointer pl-4" style={{ color: ACCENT }}>See each rule</summary>{list}</details>
         : list)}

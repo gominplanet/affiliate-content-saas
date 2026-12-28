@@ -465,7 +465,7 @@ export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free 
   const card = 'rounded-2xl border p-5'
   const cardStyle = { borderColor: 'var(--border)', background: 'var(--surface)' }
   const soft = { color: 'var(--text-soft)' }
-  const btn = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12.5px] font-semibold disabled:opacity-50'
+  const btn = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-semibold disabled:opacity-50'
   const field = 'rounded-lg border bg-transparent px-2.5 py-1.5 text-[13px]'
   const tasksTotal = days.reduce((n, d) => n + d.tasks.length, 0)
 
@@ -506,8 +506,8 @@ export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free 
     return (
       <button key={st} onClick={() => goTo(st)} className="rounded-xl border px-3 py-2.5 text-left"
         style={{ borderColor: hot ? STAGE_COLOR[st] : 'var(--border)', background: 'var(--surface)', boxShadow: `inset 0 3px 0 ${STAGE_COLOR[st]}` }}>
-        <span className="block text-[11px] font-bold uppercase tracking-wider" style={{ color: STAGE_COLOR[st] }}>{STAGE_WORDS[st]}</span>
-        <span className="block text-[24px] font-bold tabular-nums leading-tight">{big}</span>
+        <span className="block text-[11px] font-semibold" style={{ color: STAGE_COLOR[st] }}>{STAGE_WORDS[st]}</span>
+        <span className="block text-[24px] font-semibold tabular-nums leading-tight">{big}</span>
         <span className="block text-[12px]" style={(st === 'on_the_way' || st === 'to_film') && c.late ? { color: AMBER } : soft}>{line}</span>
       </button>
     )
@@ -515,7 +515,7 @@ export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free 
 
   const taskLine = (t: Task, i: number) => (
     <li key={i} className="text-[13px] flex items-start gap-1.5" style={t.late ? { color: AMBER } : undefined}>
-      <span aria-hidden className="mt-0.5 shrink-0 text-[11px] font-bold rounded px-1" style={{ background: t.kind === 'film' || t.kind === 'volume' ? 'rgb(var(--brand-rgb) / 0.12)' : 'rgba(0,0,0,0.05)', color: t.kind === 'film' || t.kind === 'volume' ? PURPLE : 'var(--text-soft)' }}>
+      <span aria-hidden className="mt-0.5 shrink-0 text-[11px] font-semibold rounded px-1" style={{ background: t.kind === 'film' || t.kind === 'volume' ? 'rgb(var(--brand-rgb) / 0.12)' : 'rgba(0,0,0,0.05)', color: t.kind === 'film' || t.kind === 'volume' ? PURPLE : 'var(--text-soft)' }}>
         {t.kind === 'film' || t.kind === 'volume' ? 'Film' : t.kind === 'submit' ? 'Submit' : t.kind === 'ideas' ? 'Plan' : 'Ask'}
       </span>
       <span>{t.text}</span>
@@ -548,7 +548,7 @@ export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free 
       <li key={r.id} className="rounded-xl border px-3 py-2.5" style={{ borderColor: 'var(--border)' }}>
         <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
           <div className="min-w-0 flex-1 basis-[14rem]">
-            <p className="text-[13.5px] font-semibold">{r.product}</p>
+            <p className="text-[13px] font-semibold">{r.product}</p>
             <p className="text-[12px]" style={late ? { color: AMBER } : soft}>{r.brand_name} · {r.videos_planned} video{r.videos_planned === 1 ? '' : 's'} · {when}</p>
             <ProductAmazon match={amz.product(r.brand_name, r.product)} />
           </div>
@@ -566,7 +566,7 @@ export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free 
             <button onClick={() => void remove(r)} disabled={mine} title="Remove from your list" aria-label={`Remove ${r.product} from your list`} className="p-1 rounded" style={soft}><Trash2 size={13} /></button>
           </div>
         </div>
-        <ol className="mt-2 flex flex-wrap items-center gap-y-1 text-[11.5px]" aria-label="Where this sample stands">
+        <ol className="mt-2 flex flex-wrap items-center gap-y-1 text-[12px]" aria-label="Where this sample stands">
           {steps.map((p, i) => {
             const on = !!p.at
             const isNext = !on && !!steps[i - 1]?.at
@@ -616,7 +616,7 @@ export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free 
           {[1, 2, 3, 4, 5, 6, 8, 10].map((n) => <option key={n} value={n}>{n}</option>)}
         </select>
       </label>
-      <label className="inline-flex items-center gap-1.5 text-[12.5px] pb-2 cursor-pointer"><input type="checkbox" checked={here} onChange={(e) => setHere(e.target.checked)} className="h-4 w-4" style={{ accentColor: GREEN }} /> Already here</label>
+      <label className="inline-flex items-center gap-1.5 text-[13px] pb-2 cursor-pointer"><input type="checkbox" checked={here} onChange={(e) => setHere(e.target.checked)} className="h-4 w-4" style={{ accentColor: GREEN }} /> Already here</label>
       <button onClick={() => void add()} disabled={adding || !brand.trim() || !product.trim()} className={btn} style={{ background: PURPLE, color: '#fff' }}>
         {adding ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />} Add sample
       </button>
@@ -642,10 +642,10 @@ export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free 
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             {score && (
               <div className="flex items-center gap-3">
-                <span className="w-14 h-14 rounded-full grid place-items-center text-[20px] font-extrabold tabular-nums" style={{ border: `4px solid ${score.score >= 80 ? '#16A34A' : score.score >= 60 ? AMBER : '#DC2626'}`, color: score.score >= 80 ? '#16A34A' : score.score >= 60 ? AMBER : '#DC2626' }}>{score.score}</span>
+                <span className="w-14 h-14 rounded-full grid place-items-center text-[20px] font-semibold tabular-nums" style={{ border: `4px solid ${score.score >= 80 ? '#16A34A' : score.score >= 60 ? AMBER : '#DC2626'}`, color: score.score >= 80 ? '#16A34A' : score.score >= 60 ? AMBER : '#DC2626' }}>{score.score}</span>
                 <div>
-                  <p className="text-[15px] font-bold">{score.from === 'trybe' ? 'Your sample score on TRYBE' : 'Your sample score, as MVP counts it'}</p>
-                  <p className="text-[12.5px]" style={soft}>{score.fulfilled != null && score.total != null ? `${score.fulfilled} of ${score.total} ${score.from === 'trybe' ? 'samples fulfilled' : 'delivered samples have a video'}` : 'From TRYBE'}. Videos sent on time keep it up.</p>
+                  <p className="text-[15px] font-semibold">{score.from === 'trybe' ? 'Your sample score on TRYBE' : 'Your sample score, as MVP counts it'}</p>
+                  <p className="text-[13px]" style={soft}>{score.fulfilled != null && score.total != null ? `${score.fulfilled} of ${score.total} ${score.from === 'trybe' ? 'samples fulfilled' : 'delivered samples have a video'}` : 'From TRYBE'}. Videos sent on time keep it up.</p>
                 </div>
               </div>
             )}
@@ -657,8 +657,8 @@ export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free 
                 <li key={`${x.brand}|${x.product}`} className="rounded-xl border px-3 py-2.5" style={{ borderColor: dueState(x.dueAt)?.state === 'later' ? 'var(--border)' : dueColor(x.dueAt) }}>
                   <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
                     <div className="min-w-0 flex-1 basis-[14rem]">
-                      <p className="text-[13.5px] font-semibold">{x.product} <span className="font-normal" style={soft}>· {x.brand}</span></p>
-                      <p className="text-[12.5px] font-semibold" style={{ color: dueColor(x.dueAt) }}>{dueWords(x.dueAt, x.fromTrybe)}{x.fromTrybe ? '' : ' (14 days from delivery; TRYBE did not send the date)'}</p>
+                      <p className="text-[13px] font-semibold">{x.product} <span className="font-normal" style={soft}>· {x.brand}</span></p>
+                      <p className="text-[13px] font-semibold" style={{ color: dueColor(x.dueAt) }}>{dueWords(x.dueAt, x.fromTrybe)}{x.fromTrybe ? '' : ' (14 days from delivery; TRYBE did not send the date)'}</p>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                       {onMake && <button onClick={() => onMake({ brandId: x.brandId, brand: x.brand, product: x.product })} className={btn} style={{ background: PURPLE, color: '#fff' }}>Make the videos</button>}
@@ -703,15 +703,15 @@ export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free 
         )}
         {laterTotal > 0 && (
           <>
-            <button onClick={() => setShowLater((v) => !v)} className="mt-3 inline-flex items-center gap-1 text-[12.5px] font-semibold" style={{ color: PURPLE }}>
+            <button onClick={() => setShowLater((v) => !v)} className="mt-3 inline-flex items-center gap-1 text-[13px] font-semibold" style={{ color: PURPLE }}>
               {showLater ? 'Hide the rest of the week' : `The rest of the week (${laterTotal} job${laterTotal === 1 ? '' : 's'})`} {showLater ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
             </button>
             {showLater && (
               <ol className="mt-2 grid gap-2 sm:grid-cols-2">
                 {later.map((d) => (
                   <li key={d.date} className="rounded-xl border px-3 py-2" style={{ borderColor: 'var(--border)', opacity: d.tasks.length ? 1 : 0.6 }}>
-                    <p className="text-[12px] font-bold uppercase tracking-wider" style={soft}>{d.label} <span className="font-normal normal-case tracking-normal">{d.date}</span></p>
-                    {d.tasks.length ? <ul className="mt-1 space-y-1">{d.tasks.map(taskLine)}</ul> : <p className="text-[12.5px] mt-1" style={soft}>Nothing planned</p>}
+                    <p className="text-[12px] font-semibold" style={soft}>{d.label} <span className="font-normal normal-case tracking-normal">{d.date}</span></p>
+                    {d.tasks.length ? <ul className="mt-1 space-y-1">{d.tasks.map(taskLine)}</ul> : <p className="text-[13px] mt-1" style={soft}>Nothing planned</p>}
                   </li>
                 ))}
               </ol>
@@ -730,9 +730,9 @@ export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free 
             </button>
           )}
         </div>
-        {synced && <p className="text-[12.5px] mb-2 font-semibold" style={{ color: synced.ok ? GREEN : AMBER }}>{synced.text}</p>}
-        {amz.error && <p className="text-[12.5px] mb-2" style={{ color: AMBER }}>{amz.error.replace(/\.$/, '')}. Your Amazon videos of these products may be missing below.</p>}
-        <p className="text-[12.5px] mb-3" style={soft}>Your TRYBE sample requests come in here by themselves. Press the button on a sample as it arrives, when you film it and when you submit it.</p>
+        {synced && <p className="text-[13px] mb-2 font-semibold" style={{ color: synced.ok ? GREEN : AMBER }}>{synced.text}</p>}
+        {amz.error && <p className="text-[13px] mb-2" style={{ color: AMBER }}>{amz.error.replace(/\.$/, '')}. Your Amazon videos of these products may be missing below.</p>}
+        <p className="text-[13px] mb-3" style={soft}>Your TRYBE sample requests come in here by themselves. Press the button on a sample as it arrives, when you film it and when you submit it.</p>
         {(showAdd || rows.length === 0) && addForm}
 
         {rows.length === 0 ? (
@@ -743,7 +743,7 @@ export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free 
               const list = sorted(st)
               return (
                 <section key={st} id={`trybe-week-${st}`} className="scroll-mt-4">
-                  <p className="text-[13px] font-bold inline-flex items-center gap-1.5"><span aria-hidden className="w-2 h-2 rounded-full" style={{ background: STAGE_COLOR[st] }} /> {STAGE_WORDS[st]} <span className="font-normal tabular-nums" style={soft}>({list.length})</span></p>
+                  <p className="text-[13px] font-semibold inline-flex items-center gap-1.5"><span aria-hidden className="w-2 h-2 rounded-full" style={{ background: STAGE_COLOR[st] }} /> {STAGE_WORDS[st]} <span className="font-normal tabular-nums" style={soft}>({list.length})</span></p>
                   <p className="text-[12px] mb-2" style={soft}>{list.length ? STAGE_ASKS[st] : 'None right now.'}</p>
                   {list.length > 0 && <ul className="space-y-2">{list.map((r) => sampleRow(r))}</ul>}
                 </section>
@@ -751,7 +751,7 @@ export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free 
             })}
             {byStage('done').length > 0 && (
               <section id="trybe-week-done" className="scroll-mt-4">
-                <button onClick={() => setShowDone((v) => !v)} className="text-[13px] font-bold inline-flex items-center gap-1.5">
+                <button onClick={() => setShowDone((v) => !v)} className="text-[13px] font-semibold inline-flex items-center gap-1.5">
                   <span aria-hidden className="w-2 h-2 rounded-full" style={{ background: STAGE_COLOR.done }} /> {STAGE_WORDS.done} <span className="font-normal tabular-nums" style={soft}>({byStage('done').length})</span> {showDone ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
                 </button>
                 {showDone && <ul className="mt-2 space-y-2">{sorted('done').map((r) => sampleRow(r))}</ul>}
@@ -763,16 +763,16 @@ export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free 
         {/* By brand, as one line of chips under the samples. */}
         {(brands.length > 0 || (joined && joined.length > 0)) && (
           <div className="mt-5 pt-3 border-t" style={{ borderColor: 'var(--border)' }}>
-            <p className="text-[11px] font-bold uppercase tracking-wider mb-1.5" style={soft}>By brand</p>
+            <p className="text-[11px] font-semibold mb-1.5" style={soft}>By brand</p>
             <div className="flex flex-wrap gap-2">
               {brands.map((b) => (
-                <span key={b.name} className="rounded-full border px-3 py-1 text-[12.5px]" style={{ borderColor: 'var(--border)' }}>
+                <span key={b.name} className="rounded-full border px-3 py-1 text-[13px]" style={{ borderColor: 'var(--border)' }}>
                   <b>{b.name}</b>{' '}
                   <span style={soft}>{STAGE_ORDER.filter((s) => b.counts[s]).map((s) => `${b.counts[s]} ${STAGE_WORDS[s].toLowerCase()}`).join(', ')}</span>
                 </span>
               ))}
               {(joined || []).filter((j) => !brands.some((b) => b.name.trim().toLowerCase() === j.name.trim().toLowerCase())).map((j) => (
-                <span key={j.id} className="rounded-full border px-3 py-1 text-[12.5px]" style={{ borderColor: 'var(--border)', ...soft }} title="Joined on TRYBE, no sample logged in MVP">{j.name} <span>· no sample logged</span></span>
+                <span key={j.id} className="rounded-full border px-3 py-1 text-[13px]" style={{ borderColor: 'var(--border)', ...soft }} title="Joined on TRYBE, no sample logged in MVP">{j.name} <span>· no sample logged</span></span>
               ))}
             </div>
             {canRead && joined === null && <p className="mt-2 text-[12px] inline-flex items-center gap-1" style={soft}><Loader2 size={11} className="animate-spin" /> Reading the brands you joined on TRYBE...</p>}
@@ -794,7 +794,7 @@ export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free 
         ) : (<>
           <TrybeGoal canRead={canRead} bare />
           <div className="mt-4">
-            <p className="text-[13.5px] font-semibold mb-1.5">Your focus brands, this month <span className="font-normal" style={soft}>({target} videos each)</span></p>
+            <p className="text-[13px] font-semibold mb-1.5">Your focus brands, this month <span className="font-normal" style={soft}>({target} videos each)</span></p>
             {joined === null ? (
               <p className="text-[13px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={13} className="animate-spin" /> Reading the brands you work with on TRYBE...</p>
             ) : joined.length === 0 ? (
@@ -811,13 +811,13 @@ export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free 
                   const need = n != null ? perDayNeeded({ brand: b.name, sent: n, target }) : null
                   return (
                     <li key={id}>
-                      <div className="flex flex-wrap items-baseline gap-x-2 text-[13.5px]">
+                      <div className="flex flex-wrap items-baseline gap-x-2 text-[13px]">
                         <b>{b.name}</b>
                         <span className="tabular-nums" style={n != null && n >= target ? { color: GREEN } : soft}>
                           {st == null ? 'reading...' : n == null ? `could not read: ${st.error}` : `${n} of ${target} sent this month`}
                         </span>
-                        {need != null && need > 0 && <span className="ml-auto text-[12.5px]" style={soft}>{need} a day to get there</span>}
-                        {n != null && n >= target && <span className="ml-auto text-[12.5px] font-semibold" style={{ color: GREEN }}>Target reached</span>}
+                        {need != null && need > 0 && <span className="ml-auto text-[13px]" style={soft}>{need} a day to get there</span>}
+                        {n != null && n >= target && <span className="ml-auto text-[13px] font-semibold" style={{ color: GREEN }}>Target reached</span>}
                       </div>
                       <span className="block mt-1 h-2 rounded-full" style={{ background: 'var(--border)' }}>
                         <span className="block h-2 rounded-full" style={{ width: `${Math.max(2, Math.round(share * 100))}%`, background: n != null && n >= target ? GREEN : PURPLE }} />
@@ -858,7 +858,7 @@ export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free 
       <div data-tour="wk-print" className="rounded-2xl border px-4 py-3" style={cardStyle}>
         <div className="flex flex-wrap items-center gap-2">
           <FileDown size={16} style={{ color: PURPLE }} />
-          <p className="text-[13.5px] font-semibold flex-1 min-w-[10rem]">Print and download</p>
+          <p className="text-[13px] font-semibold flex-1 min-w-[10rem]">Print and download</p>
           {free ? (proAsk &&
             <a href="/billing?plan=pro" className={btn} style={{ border: `1px solid ${PURPLE}`, color: PURPLE }} title="The planner writes 5 video guidelines for every product you have on hand">
               <FileDown size={13} /> Weekly planner (PDF) is on Pro

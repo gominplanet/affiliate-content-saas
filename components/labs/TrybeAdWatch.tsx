@@ -336,15 +336,15 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
           SCOUT reads Meta&rsquo;s public Ad Library in this browser, brand by brand, each brand at most once a day. Nothing is read while this page is closed.
         </p>
         {!scanning
-          ? <button onClick={() => void scan()} className="text-[12.5px] font-semibold px-3 py-1.5 rounded-lg text-white inline-flex items-center gap-1.5" style={{ background: PURPLE }}><Radar size={13} /> Scan my ads</button>
-          : <button onClick={() => { stopRef.current = true }} className="text-[12.5px] font-semibold px-3 py-1.5 rounded-lg border inline-flex items-center gap-1.5" style={{ borderColor: 'var(--border-2)' }}><Square size={12} /> Stop</button>}
-        <a href="/api/ad-watch?export=xlsx" className="text-[12.5px] font-semibold px-3 py-1.5 rounded-lg border inline-flex items-center gap-1.5" style={{ borderColor: 'var(--border-2)', color: 'var(--text)' }}><Download size={13} /> Export .xlsx</a>
+          ? <button onClick={() => void scan()} className="text-[13px] font-semibold px-3 py-1.5 rounded-lg text-white inline-flex items-center gap-1.5" style={{ background: PURPLE }}><Radar size={13} /> Scan my ads</button>
+          : <button onClick={() => { stopRef.current = true }} className="text-[13px] font-semibold px-3 py-1.5 rounded-lg border inline-flex items-center gap-1.5" style={{ borderColor: 'var(--border-2)' }}><Square size={12} /> Stop</button>}
+        <a href="/api/ad-watch?export=xlsx" className="text-[13px] font-semibold px-3 py-1.5 rounded-lg border inline-flex items-center gap-1.5" style={{ borderColor: 'var(--border-2)', color: 'var(--text)' }}><Download size={13} /> Export .xlsx</a>
       </div>
 
-      {loadError && <p className="text-[12.5px] mb-3 rounded-lg px-3 py-2" style={{ background: 'rgb(220 38 38 / 0.08)', color: RED }}>{loadError}</p>}
+      {loadError && <p className="text-[13px] mb-3 rounded-lg px-3 py-2" style={{ background: 'rgb(220 38 38 / 0.08)', color: RED }}>{loadError}</p>}
 
       {(scanning || lines.length > 0) && (
-        <div className="rounded-lg border p-2.5 mb-3 text-[12.5px]" style={{ borderColor: 'var(--border-2)', background: 'var(--surface-2)' }} aria-live="polite">
+        <div className="rounded-lg border p-2.5 mb-3 text-[13px]" style={{ borderColor: 'var(--border-2)', background: 'var(--surface-2)' }} aria-live="polite">
           {now && (
             <p className="font-semibold inline-flex items-center gap-1.5 mb-1"><Loader2 size={12} className="animate-spin" />
               Brand {now.i} of {now.of}: {now.brand}, {now.waitS ? `next after a ${now.waitS} second pause, so Meta is not asked too fast` : PHASE[now.p?.phase || 'starting'] || now.p?.phase}{now.p ? `, ${n(now.p.read)} ads read${now.p.expected ? ` of about ${n(now.p.expected)} on its page` : ''}` : ''}
@@ -353,8 +353,8 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
           {(showLog ? lines : lines.slice(-1)).map((l, i) => (
             <p key={i} className="leading-snug py-0.5" style={{ color: l.tone === 'bad' ? RED : l.tone === 'warn' ? AMBER : l.tone === 'ok' ? 'var(--text)' : 'var(--text-2)' }}>{l.text}</p>
           ))}
-          {lines.length > 1 && <button onClick={() => setShowLog((x) => !x)} className="text-[11.5px] font-semibold underline" style={{ color: PURPLE }}>{showLog ? 'Show only the last step' : `Show every step (${n(lines.length)})`}</button>}
-          {scanning && <p className="text-[11.5px] mt-1" style={soft}>Keep this page open: SCOUT stops when it is closed. A big brand takes several minutes.</p>}
+          {lines.length > 1 && <button onClick={() => setShowLog((x) => !x)} className="text-[12px] font-semibold underline" style={{ color: PURPLE }}>{showLog ? 'Show only the last step' : `Show every step (${n(lines.length)})`}</button>}
+          {scanning && <p className="text-[12px] mt-1" style={soft}>Keep this page open: SCOUT stops when it is closed. A big brand takes several minutes.</p>}
         </div>
       )}
 
@@ -376,11 +376,11 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
       )}
       {/* WHAT AN AD WITHOUT YOUR ID COSTS (TRYBE support, 2026-12-15): pay follows the link, never Meta's count. */}
       {v && pane !== 'paid' && noIdAds(v) > 0 && (
-        <p className="text-[12.5px] mb-3 rounded-lg px-3 py-2" style={{ background: 'rgb(220 38 38 / 0.08)', color: RED }}>{n(noIdAds(v))} of the {n(v.totals.active)} ads running your videos {noIdAds(v) === 1 ? 'does' : 'do'} not carry your Trybe ID in {noIdAds(v) === 1 ? 'its' : 'their'} link. Sales from {noIdAds(v) === 1 ? 'it' : 'those'} pay you nothing, even when Meta counts them.</p>
+        <p className="text-[13px] mb-3 rounded-lg px-3 py-2" style={{ background: 'rgb(220 38 38 / 0.08)', color: RED }}>{n(noIdAds(v))} of the {n(v.totals.active)} ads running your videos {noIdAds(v) === 1 ? 'does' : 'do'} not carry your Trybe ID in {noIdAds(v) === 1 ? 'its' : 'their'} link. Sales from {noIdAds(v) === 1 ? 'it' : 'those'} pay you nothing, even when Meta counts them.</p>
       )}
       {/* Neither yes nor no: never folded into the red line above, never shown as yours. */}
       {v && pane !== 'paid' && (v.totals.learned > 0 || v.totals.pictured > 0 || v.totals.hidden > 0) && (
-        <p className="text-[12.5px] mb-3 rounded-lg px-3 py-2" style={{ background: 'rgb(180 83 9 / 0.08)', color: AMBER }}>{[
+        <p className="text-[13px] mb-3 rounded-lg px-3 py-2" style={{ background: 'rgb(180 83 9 / 0.08)', color: AMBER }}>{[
           v.totals.learned ? `${n(v.totals.learned)} ${v.totals.learned === 1 ? 'ad carries a Trybe ID' : 'ads carry Trybe IDs'} MVP saw only on ads with your name. TRYBE's list of your videos does not show ${v.totals.learned === 1 ? 'it' : 'them'}, so MVP cannot confirm ${v.totals.learned === 1 ? 'it is' : 'they are'} yours.` : '',
           v.totals.pictured ? `${n(v.totals.pictured)} ${v.totals.pictured === 1 ? 'ad is' : 'ads are'} the brand's own, matched to one of your videos by ${v.totals.pictured === 1 ? 'its picture' : 'their pictures'}. TRYBE has not confirmed ${v.totals.pictured === 1 ? 'its Trybe ID' : 'their Trybe IDs'} as yours, so check those brands' earnings on Trybe.` : '',
           v.totals.hidden ? `MVP could not see the link of ${n(v.totals.hidden)} ${v.totals.hidden === 1 ? 'ad' : 'ads'} with your name (no link on the card, or a short link), so whether ${v.totals.hidden === 1 ? 'it carries' : 'they carry'} your Trybe ID is not known.` : '',
@@ -388,31 +388,31 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
       )}
       {/* Nothing tied to you: because nothing was read, or because nothing read was yours. Never just zeros. */}
       {v && pane !== 'paid' && !v.totals.active && !scanning && (
-        <p className="text-[12.5px] mb-3 rounded-lg px-3 py-2" style={{ background: 'rgb(180 83 9 / 0.08)', color: AMBER }}>{v.totals.stoppedBrands > 0
+        <p className="text-[13px] mb-3 rounded-lg px-3 py-2" style={{ background: 'rgb(180 83 9 / 0.08)', color: AMBER }}>{v.totals.stoppedBrands > 0
           ? `None of your videos runs in an ad now. ${v.totals.stopped === 1 ? 'The 1 ad' : `The ${n(v.totals.stopped)} ads`} MVP saw running them at ${v.totals.stoppedBrands === 1 ? '1 brand' : `${n(v.totals.stoppedBrands)} brands`} ${v.totals.stopped === 1 ? 'has' : 'have'} stopped. By brand marks each of them Stopped.`
           : nothingFoundLine({ watched: state?.brands.length ?? 0, read: readAll, brandsRead, names: state?.metaNames ?? [] })}</p>
       )}
       {/* Whether the IDs read from TRYBE are the IDs in your links, said once an ad with your name shows one. */}
       {v && pane !== 'paid' && v.totals.active > 0 && idCheckLine(v.idCheck) && (
-        <p className="text-[12.5px] mb-3 rounded-lg px-3 py-2" style={idCheckLine(v.idCheck)!.ok ? { background: 'rgb(22 163 74 / 0.08)', color: 'var(--text)' } : { background: 'rgb(180 83 9 / 0.08)', color: AMBER }}>{idCheckLine(v.idCheck)!.text}</p>
+        <p className="text-[13px] mb-3 rounded-lg px-3 py-2" style={idCheckLine(v.idCheck)!.ok ? { background: 'rgb(22 163 74 / 0.08)', color: 'var(--text)' } : { background: 'rgb(180 83 9 / 0.08)', color: AMBER }}>{idCheckLine(v.idCheck)!.text}</p>
       )}
 
-      <p className="text-[12.5px] mb-2" style={soft}><strong style={{ color: 'var(--text)' }}>Start with Paid link check.</strong> It reads TRYBE&rsquo;s own clicks and earnings for each of your videos and needs no scan. The other tabs show what SCOUT reads in Meta&rsquo;s Ad Library when you press Scan my ads.</p>
+      <p className="text-[13px] mb-2" style={soft}><strong style={{ color: 'var(--text)' }}>Start with Paid link check.</strong> It reads TRYBE&rsquo;s own clicks and earnings for each of your videos and needs no scan. The other tabs show what SCOUT reads in Meta&rsquo;s Ad Library when you press Scan my ads.</p>
       <div className="flex flex-wrap gap-1 mb-3" role="tablist" aria-label="Ad Watch views">
         {([['paid', 'Paid link check'], ['alerts', `Meta alerts${(v?.alerts.length ?? 0) + gapNeeds.length ? ` (${(v?.alerts.length ?? 0) + gapNeeds.length})` : ''}`], ['gap', 'TRYBE vs Meta'], ['brands', 'By brand'], ['ads', 'Every ad'], ['brandpage', 'Brand-page ads'], ['settings', 'Settings']] as Array<[Pane, string]>).map(([id, label]) => (
-          <button key={id} role="tab" aria-selected={pane === id} onClick={() => setPane(id)} className="text-[12.5px] font-semibold px-2.5 py-1 rounded-lg"
+          <button key={id} role="tab" aria-selected={pane === id} onClick={() => setPane(id)} className="text-[13px] font-semibold px-2.5 py-1 rounded-lg"
             style={pane === id ? { background: PURPLE, color: '#fff' } : { color: 'var(--text-2)', background: 'var(--surface-2)' }}>{label}</button>
         ))}
       </div>
 
-      {!state && !loadError && <p className="text-[12.5px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> Loading…</p>}
+      {!state && !loadError && <p className="text-[13px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> Loading…</p>}
 
       {/* TRYBE against Meta first: ads Trybe does not track, or ads Ad Watch cannot find. */}
       {v && pane === 'alerts' && gapNeeds.length > 0 && (
         <ul className="space-y-2 mb-2">{gapNeeds.map((g) => (
           <li key={`gap-${g.brandKey ?? g.brand}`} className="rounded-lg border p-2.5" style={{ borderColor: 'var(--border-2)' }}>
             <p className="text-[13px] font-semibold inline-flex items-start gap-1.5"><AlertTriangle size={14} className="mt-0.5 shrink-0" style={{ color: g.kind === 'missing-on-meta' ? AMBER : RED }} /><span>{g.text}</span></p>
-            <p className="text-[12.5px] mt-0.5 ml-5" style={soft}>{g.kind === 'missing-on-meta' ? 'Scan this brand again; if it still finds none, its ads run somewhere Ad Watch does not read yet.' : `Ask ${g.brand} whether these ads run through its ad account connected to Trybe, and how their sales are credited to you.`}</p>
+            <p className="text-[13px] mt-0.5 ml-5" style={soft}>{g.kind === 'missing-on-meta' ? 'Scan this brand again; if it still finds none, its ads run somewhere Ad Watch does not read yet.' : `Ask ${g.brand} whether these ads run through its ad account connected to Trybe, and how their sales are credited to you.`}</p>
             {attribution && g.brandKey && g.kind !== 'missing-on-meta' && (
               <a href={`/trybe?tab=attribution&brand=${encodeURIComponent(g.brandKey)}`} className="text-[12px] font-semibold mt-1 ml-5 inline-block underline" style={{ color: PURPLE }}>Draft the question for {g.brand} in Sales tracking</a>
             )}
@@ -421,19 +421,19 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
       )}
       {v && pane === 'alerts' && (
         v.alerts.length === 0
-          ? (gapNeeds.length ? null : <p className="text-[12.5px]" style={soft}>{state?.lastScannedAt ? 'Nothing needs you from the last scan.' : 'Press Scan my ads to find the Meta ads that run your videos.'}</p>)
+          ? (gapNeeds.length ? null : <p className="text-[13px]" style={soft}>{state?.lastScannedAt ? 'Nothing needs you from the last scan.' : 'Press Scan my ads to find the Meta ads that run your videos.'}</p>)
           : <ul className="space-y-2">{v.alerts.map((a, i) => (
             <li key={i} className="rounded-lg border p-2.5" style={{ borderColor: 'var(--border-2)' }}>
               <p className="text-[13px] font-semibold inline-flex items-start gap-1.5">
                 {a.kind === 'brand-page' || a.kind === 'new' || a.kind === 'stopped' ? <Info size={14} className="mt-0.5 shrink-0" style={{ color: PURPLE }} /> : <AlertTriangle size={14} className="mt-0.5 shrink-0" style={{ color: a.kind === 'not-connected' || a.kind === 'no-id' ? RED : AMBER }} />}
                 <span>{a.text}</span>
               </p>
-              <p className="text-[12.5px] mt-0.5 ml-5" style={soft}>{a.next}</p>
+              <p className="text-[13px] mt-0.5 ml-5" style={soft}>{a.next}</p>
               {/* The matching question to the brand, drafted in Sales tracking (MVP never sends it). */}
               {attribution && a.brandKey && (a.kind === 'not-connected' || a.kind === 'no-id' || a.kind === 'low-tracking' || a.kind === 'new') && (
                 <a href={`/trybe?tab=attribution&brand=${encodeURIComponent(a.brandKey)}`} className="text-[12px] font-semibold mt-1 ml-5 inline-block underline" style={{ color: PURPLE }}>Draft the question for {a.brand} in Sales tracking</a>
               )}
-              {a.ids.length > 0 && <p className="text-[11.5px] mt-1 ml-5" style={soft}>Library IDs: {a.ids.slice(0, 6).map((id, k) => <a key={id} href={adLibraryAdUrl(id)} target="_blank" rel="noopener noreferrer" className="underline">{id}{k < Math.min(6, a.ids.length) - 1 ? ', ' : ''}</a>)}{a.ids.length > 6 ? ` and ${n(a.ids.length - 6)} more` : ''}</p>}
+              {a.ids.length > 0 && <p className="text-[12px] mt-1 ml-5" style={soft}>Library IDs: {a.ids.slice(0, 6).map((id, k) => <a key={id} href={adLibraryAdUrl(id)} target="_blank" rel="noopener noreferrer" className="underline">{id}{k < Math.min(6, a.ids.length) - 1 ? ', ' : ''}</a>)}{a.ids.length > 6 ? ` and ${n(a.ids.length - 6)} more` : ''}</p>}
             </li>
           ))}</ul>
       )}
@@ -441,7 +441,7 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
       {pane === 'paid' && <TrybePaidLink metaOf={metaOf} onScan={(b) => void scan(b)} scanning={scanning} onLinks={(links) => void keepPageLinks(links)} />}
 
       {v && pane === 'gap' && (
-        <div className="text-[12.5px]">
+        <div className="text-[13px]">
           <p className="mb-2" style={soft}>TRYBE&rsquo;s Analytics count the live ads Trybe tracks from each brand&rsquo;s ad account connected to Trybe, over the last {TRYBE_GAP_DAYS} days. Meta&rsquo;s count is what Ad Watch read in Meta&rsquo;s Ad Library. Where Meta shows more, the rest may not be credited to you.</p>
           {trybe.loading && <p className="inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> Reading your live ads from TRYBE…</p>}
           {!trybe.loading && !trybe.read && (
@@ -456,7 +456,7 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
                 ? <p style={soft}>Nothing to compare yet: TRYBE lists no live ads of yours in the last {TRYBE_GAP_DAYS} days, and Ad Watch has found none in Meta.</p>
                 : (
                   <div className="overflow-x-auto">
-                    <table className="w-full text-[12.5px]">
+                    <table className="w-full text-[13px]">
                       <thead><tr className="text-left" style={soft}>{['Brand', 'Meta shows', `TRYBE tracks (${TRYBE_GAP_DAYS} days)`, 'Not tracked', 'What it means'].map((h) => <th key={h} className="font-semibold py-1 pr-3 whitespace-nowrap">{h}</th>)}</tr></thead>
                       <tbody>{gaps.map((g) => (
                         <tr key={`${g.brandKey ?? g.brand}`} className="border-t align-top" style={{ borderColor: 'var(--border-2)' }}>
@@ -480,18 +480,18 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
 
       {v && pane === 'brands' && (
         <div className="overflow-x-auto">
-          <table className="w-full text-[12.5px]">
+          <table className="w-full text-[13px]">
             <thead><tr className="text-left" style={soft}>{['Brand', 'Active ads', 'Carry your ID', 'First start', 'Last start', 'Landing pages', 'Store', "Creators' ads with a Trybe ID", 'Last scan', ''].map((h) => <th key={h} className="font-semibold py-1 pr-3 whitespace-nowrap">{h}</th>)}</tr></thead>
             <tbody>{v.brands.map((b) => {
               const info = state!.brands.find((x) => x.brandKey === b.brandKey)
               return (
                 <tr key={b.brandKey} className="border-t align-top" style={{ borderColor: 'var(--border-2)' }}>
-                  <td className="py-1.5 pr-3 font-semibold">{b.name} <StatePill state={b.state} /><p className="font-normal text-[11.5px] max-w-[28ch]" style={soft}>{b.note}</p></td>
+                  <td className="py-1.5 pr-3 font-semibold">{b.name} <StatePill state={b.state} /><p className="font-normal text-[12px] max-w-[28ch]" style={soft}>{b.note}</p></td>
                   <td className="py-1.5 pr-3 tabular-nums">{n(b.active)}{b.brandPage ? <span style={soft}> ({n(b.brandPage)} from its page)</span> : null}{b.stopped ? <p className="text-[11px]" style={soft}>{n(b.stopped)} stopped</p> : null}</td>
                   <td className="py-1.5 pr-3 tabular-nums" style={{ color: b.active && b.withMyId < b.active ? AMBER : undefined }}>{b.active ? `${n(b.withMyId)} of ${n(b.active)}` : ''}{b.learned ? <p className="text-[11px]">{n(b.learned)} seen only on your ads</p> : null}{b.hidden ? <p className="text-[11px]">{n(b.hidden)} link{b.hidden === 1 ? '' : 's'} not visible</p> : null}</td>
                   <td className="py-1.5 pr-3 whitespace-nowrap">{b.firstStart ?? ''}</td>
                   <td className="py-1.5 pr-3 whitespace-nowrap">{b.lastStart ?? ''}</td>
-                  <td className="py-1.5 pr-3 text-[11.5px]">{b.landings.slice(0, 4).map((l) => `${l.page} (${l.ads})`).join(', ')}{b.landings.length > 4 ? ` and ${b.landings.length - 4} more` : ''}</td>
+                  <td className="py-1.5 pr-3 text-[12px]">{b.landings.slice(0, 4).map((l) => `${l.page} (${l.ads})`).join(', ')}{b.landings.length > 4 ? ` and ${b.landings.length - 4} more` : ''}</td>
                   <td className="py-1.5 pr-3 whitespace-nowrap" style={{ color: b.store === 'not connected' ? RED : undefined }}>{b.store === 'not checked' ? 'Not checked yet' : b.store === 'not connected' ? 'Not connected' : 'Pays on ad spend'}</td>
                   <td className="py-1.5 pr-3 tabular-nums" style={{ color: b.tracking.low ? AMBER : undefined }}>{b.tracking.creatorAds ? `${n(b.tracking.withId)} of ${n(b.tracking.creatorAds)}` : ''}</td>
                   <td className="py-1.5 pr-3 whitespace-nowrap">{dateWords(b.lastScannedAt)}{b.lastScannedAt && !b.complete ? <span style={{ color: AMBER }}> (not complete)</span> : null}</td>
@@ -500,34 +500,34 @@ export default function TrybeAdWatch({ attribution = false }: { /** Sales tracki
               )
             })}</tbody>
           </table>
-          {v.brands.length === 0 && <p className="text-[12.5px] mt-2" style={soft}>No brands yet. Press Scan my ads.</p>}
+          {v.brands.length === 0 && <p className="text-[13px] mt-2" style={soft}>No brands yet. Press Scan my ads.</p>}
         </div>
       )}
 
       {v && (pane === 'ads' || pane === 'brandpage') && (
         <div>
           {pane === 'ads' && (
-            <label className="text-[12.5px] inline-flex items-center gap-1.5 mb-2">Brand
-              <select value={brandFilter} onChange={(e) => setBrandFilter(e.target.value)} className="rounded border px-1.5 py-0.5 text-[12.5px]" style={{ borderColor: 'var(--border-2)', background: 'var(--surface)' }}>
+            <label className="text-[13px] inline-flex items-center gap-1.5 mb-2">Brand
+              <select value={brandFilter} onChange={(e) => setBrandFilter(e.target.value)} className="rounded border px-1.5 py-0.5 text-[13px]" style={{ borderColor: 'var(--border-2)', background: 'var(--surface)' }}>
                 <option value="all">All brands</option>
                 {v.brands.filter((b) => b.active).map((b) => <option key={b.brandKey} value={b.brandKey}>{b.name} ({b.active})</option>)}
               </select>
             </label>
           )}
-          {pane === 'brandpage' && <p className="text-[12.5px] mb-2" style={soft}>Ads a brand runs from its own page, under its own name, whose link carries one of your Trybe video IDs. This is normal: commission still comes through the Trybe ID in the link.</p>}
+          {pane === 'brandpage' && <p className="text-[13px] mb-2" style={soft}>Ads a brand runs from its own page, under its own name, whose link carries one of your Trybe video IDs. This is normal: commission still comes through the Trybe ID in the link.</p>}
           {(pane === 'ads' ? groups : groups.map((g) => ({ ...g, ads: g.ads.filter((a) => a.kind === 'brand-only') })).filter((g) => g.ads.length)).map((g) => (
             <div key={g.k} className="rounded-lg border mb-2" style={{ borderColor: 'var(--border-2)' }}>
               <div className="flex items-center gap-2 px-2.5 py-1.5 border-b" style={{ borderColor: 'var(--border-2)', background: 'var(--surface-2)' }}>
                 {g.ads[0].video?.thumbnail && <img src={g.ads[0].video.thumbnail} alt="" className="w-7 h-10 object-cover rounded" />}
-                <p className="text-[12.5px] font-semibold">{g.ads[0].brandName}: {g.ads[0].trybeVideoId ? <>Trybe video ID <span className="font-mono">{g.ads[0].trybeVideoId}</span></> : 'no Trybe ID in the link'}{g.ads[0].video?.product ? <span style={soft}> ({g.ads[0].video.product})</span> : null}</p>
+                <p className="text-[13px] font-semibold">{g.ads[0].brandName}: {g.ads[0].trybeVideoId ? <>Trybe video ID <span className="font-mono">{g.ads[0].trybeVideoId}</span></> : 'no Trybe ID in the link'}{g.ads[0].video?.product ? <span style={soft}> ({g.ads[0].video.product})</span> : null}</p>
                 <span className="text-[12px] ml-auto" style={soft}>{n(g.ads.length)} {g.ads.length === 1 ? 'ad' : 'ads'}</span>
               </div>
               <div className="overflow-x-auto"><table className="w-full text-[12px]"><tbody>{g.ads.map((a) => <AdLine key={a.libraryId} a={a} />)}</tbody></table></div>
             </div>
           ))}
-          {pane === 'ads' && groups.length === 0 && <p className="text-[12.5px]" style={soft}>No active ads with your videos{brandFilter === 'all' ? '' : ' at this brand'} yet.</p>}
+          {pane === 'ads' && groups.length === 0 && <p className="text-[13px]" style={soft}>No active ads with your videos{brandFilter === 'all' ? '' : ' at this brand'} yet.</p>}
           {pane === 'brandpage' && v.unmatched.length > 0 && (
-            <div className="rounded-lg border p-2.5 mt-2 text-[12.5px]" style={{ borderColor: 'var(--border-2)' }}>
+            <div className="rounded-lg border p-2.5 mt-2 text-[13px]" style={{ borderColor: 'var(--border-2)' }}>
               <p className="font-semibold">Brand-page ads with a Trybe ID MVP cannot tie to you yet</p>
               <p className="mb-1" style={soft}>These links carry a Trybe video ID that is not among the {n(v.totals.myVideoIds)} MVP knows as yours. While a scan reads a brand, SCOUT compares these ads&rsquo; pictures with your TRYBE thumbnails there; one that matches shows above. The pictures of the rest are not kept.</p>
               {v.unmatched.map((u) => <p key={u.brand}><span className="font-semibold">{u.brand}</span>: {n(u.ads)} ads, IDs <span className="font-mono">{u.trybeIds.slice(0, 12).join(', ')}</span>{u.trybeIds.length > 12 ? ` and ${n(u.trybeIds.length - 12)} more` : ''}</p>)}
@@ -559,7 +559,7 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: str
   return (
     <div className="rounded-lg border px-2.5 py-1.5" style={{ borderColor: 'var(--border-2)' }}>
       <p className="text-[11px]" style={soft}>{label}</p>
-      <p className="text-[14px] font-bold tabular-nums" style={{ color: tone }}>{value}</p>
+      <p className="text-[14px] font-semibold tabular-nums" style={{ color: tone }}>{value}</p>
     </div>
   )
 }
@@ -576,7 +576,7 @@ function StatePill({ state }: { state: BrandSummary['state'] }) {
     'not scanned': { words: 'Not scanned', color: 'var(--text-2)', bg: 'var(--surface-2, rgb(127 127 127 / 0.10))' },
   }
   const l = look[state] ?? look.none
-  return <span className="inline-block align-middle text-[10.5px] font-semibold rounded px-1.5 py-px ml-1 whitespace-nowrap" style={{ color: l.color, background: l.bg }}>{l.words}</span>
+  return <span className="inline-block align-middle text-[11px] font-semibold rounded px-1.5 py-px ml-1 whitespace-nowrap" style={{ color: l.color, background: l.bg }}>{l.words}</span>
 }
 
 const noIdAds = (v: AdWatchView): number => Math.max(0, v.totals.active - v.totals.withMyId - v.totals.learned - v.totals.pictured - v.totals.hidden)
@@ -614,7 +614,7 @@ function AdWatchSettings({ state, saveNames, saveBrand }: { state: State; saveNa
   const [names, setNames] = useState(state.metaNames.join(', '))
   const [pageText, setPageText] = useState<Record<string, string>>({})
   return (
-    <div className="space-y-3 text-[12.5px]">
+    <div className="space-y-3 text-[13px]">
       <div className="rounded-lg border p-2.5" style={{ borderColor: 'var(--border-2)' }}>
         <p className="font-semibold inline-flex items-center gap-1.5"><Settings2 size={13} /> Your names on Meta</p>
         <p className="mb-1.5" style={soft}>The name Meta shows on your partnership ads: &ldquo;Gomin Planet with Kings Loot&rdquo; shows &ldquo;Gomin Planet&rdquo;. Your Facebook page and Instagram names, separated by commas. Spaces and capitals do not matter.</p>

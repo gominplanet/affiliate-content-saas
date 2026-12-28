@@ -301,7 +301,7 @@ export default function TrybeMyBrands({ canRead, canSend, convos, me, myName, is
             <div className="mt-3 space-y-3">
               {locks.map(({ b, ch, lock }) => (
                 <div key={b.id}>
-                  <p className="text-[12.5px] mb-1">
+                  <p className="text-[13px] mb-1">
                     <b>{b.name}</b> changed its pay {new Date(ch.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}{ch.before && ch.after ? ` (was ${ch.before}, now ${ch.after})` : ''}{lock.lower ? ': lower' : ''}.
                     {' '}{lock.pending.length} of your videos {lock.pending.length === 1 ? 'is' : 'are'} still in review{lock.lockEnds ? `; the oldest reaches ${RATE_LOCK_DAYS} days on ${new Date(lock.lockEnds).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}${lock.daysLeft != null ? ` (${lock.daysLeft} day${lock.daysLeft === 1 ? '' : 's'} left)` : ''}` : ''}.
                   </p>
@@ -355,11 +355,11 @@ export default function TrybeMyBrands({ canRead, canSend, convos, me, myName, is
                   {b.logo
                     // eslint-disable-next-line @next/next/no-img-element
                     ? <img src={b.logo} alt="" className="w-9 h-9 rounded-lg object-contain border shrink-0" style={{ borderColor: 'var(--border)', background: '#fff' }} />
-                    : <span className="w-9 h-9 rounded-lg shrink-0 flex items-center justify-center text-[14px] font-bold" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: PURPLE }}>{b.name.slice(0, 1).toUpperCase()}</span>}
+                    : <span className="w-9 h-9 rounded-lg shrink-0 flex items-center justify-center text-[14px] font-semibold" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: PURPLE }}>{b.name.slice(0, 1).toUpperCase()}</span>}
                   <div className="min-w-0 flex-1">
                     <p className="text-[14px] font-semibold flex flex-wrap items-center gap-2">
                       {b.name}
-                      <span className="text-[11px] font-bold rounded-full px-2 py-0.5 inline-flex items-center gap-1" style={{ color: v.color, background: v.bg }}>
+                      <span className="text-[11px] font-semibold rounded-full px-2 py-0.5 inline-flex items-center gap-1" style={{ color: v.color, background: v.bg }}>
                         {j.verdict === 'focus' && <Target size={11} />}{j.verdict === 'drop' && <TrendingDown size={11} />}{v.label}
                       </span>
                     </p>
@@ -463,8 +463,8 @@ function MembersLine({ p, note, mine }: { p: Pooled | null | undefined; note: st
 function Tile({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: string }) {
   return (
     <div className="rounded-xl border px-3 py-2.5" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
-      <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-soft)' }}>{label}</p>
-      <p className="text-[20px] font-bold leading-tight mt-0.5 tabular-nums" style={tone ? { color: tone } : undefined}>{value}</p>
+      <p className="text-[10px] font-semibold" style={{ color: 'var(--text-soft)' }}>{label}</p>
+      <p className="text-[20px] font-semibold leading-tight mt-0.5 tabular-nums" style={tone ? { color: tone } : undefined}>{value}</p>
       {hint && <p className="text-[11px] mt-0.5" style={{ color: 'var(--text-soft)' }}>{hint}</p>}
     </div>
   )
@@ -473,7 +473,7 @@ function Tile({ label, value, hint, tone }: { label: string; value: string; hint
 function Num({ label, value, why }: { label: string; value: string; why?: string }) {
   return (
     <div title={why}>
-      <dt className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-soft)' }}>{label}</dt>
+      <dt className="text-[10px] font-semibold" style={{ color: 'var(--text-soft)' }}>{label}</dt>
       <dd className={value === NA ? 'text-[12px] font-medium' : 'text-[14px] font-semibold'} style={value === NA ? { color: 'var(--text-soft)' } : undefined}>{value}{why ? <span className="sr-only"> {why}</span> : null}</dd>
     </div>
   )

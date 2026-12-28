@@ -71,7 +71,7 @@ export default function TrybeSalesByBrand({ canRead }: { canRead: boolean }) {
         </div>
         {canRead && <button type="button" onClick={() => void load(period)} disabled={loading} aria-label="Read again from TRYBE" className="rounded-lg border p-1.5 disabled:opacity-50" style={{ borderColor: 'var(--border)' }}>{loading ? <Loader2 size={13} className="animate-spin" /> : <RotateCcw size={13} />}</button>}
       </div>
-      <p className="text-[12.5px] mb-3 max-w-[75ch]" style={soft}>The sales TRYBE counted for each brand that paid you, its commission and what you earned, read from your own TRYBE. Only you see this, and MVP keeps none of it.</p>
+      <p className="text-[13px] mb-3 max-w-[75ch]" style={soft}>The sales TRYBE counted for each brand that paid you, its commission and what you earned, read from your own TRYBE. Only you see this, and MVP keeps none of it.</p>
 
       {!canRead ? <p className="text-[13px]" style={soft}>Allow SCOUT on TRYBE and MVP reads your sales by brand.</p>
         : error ? <p className="text-[13px]" style={{ color: AMBER }}>{error}</p>
@@ -82,27 +82,27 @@ export default function TrybeSalesByBrand({ canRead }: { canRead: boolean }) {
                   <>
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-3">
                       <div className="rounded-xl border px-3 py-2" style={{ borderColor: 'var(--border)' }}>
-                        <p className="text-[11px] font-semibold uppercase" style={{ ...soft, letterSpacing: '0.06em' }}>Sales TRYBE counted</p>
-                        <p className="text-[18px] font-bold tabular-nums" style={{ color: read.withSales ? GREEN : 'var(--text)' }}>{read.withSales ? `${read.rounded ? 'About ' : ''}${salesMoney(read.sales)}` : 'None shown'}</p>
-                        <p className="text-[11.5px]" style={soft}>{read.withSales} of {read.ofBrands} brand{read.ofBrands === 1 ? '' : 's'} show sales</p>
+                        <p className="text-[11px] font-semibold" style={{ ...soft }}>Sales TRYBE counted</p>
+                        <p className="text-[18px] font-semibold tabular-nums" style={{ color: read.withSales ? GREEN : 'var(--text)' }}>{read.withSales ? `${read.rounded ? 'About ' : ''}${salesMoney(read.sales)}` : 'None shown'}</p>
+                        <p className="text-[12px]" style={soft}>{read.withSales} of {read.ofBrands} brand{read.ofBrands === 1 ? '' : 's'} show sales</p>
                       </div>
                       <div className="rounded-xl border px-3 py-2" style={{ borderColor: 'var(--border)' }}>
-                        <p className="text-[11px] font-semibold uppercase" style={{ ...soft, letterSpacing: '0.06em' }}>You earned</p>
-                        <p className="text-[18px] font-bold tabular-nums">{read.earned != null ? salesMoney(read.earned) : 'Not shown'}</p>
-                        <p className="text-[11.5px]" style={soft}>last {PERIOD_WORDS[period]}</p>
+                        <p className="text-[11px] font-semibold" style={{ ...soft }}>You earned</p>
+                        <p className="text-[18px] font-semibold tabular-nums">{read.earned != null ? salesMoney(read.earned) : 'Not shown'}</p>
+                        <p className="text-[12px]" style={soft}>last {PERIOD_WORDS[period]}</p>
                       </div>
                       {read.top3Share != null && (
                         <div className="rounded-xl border px-3 py-2 col-span-2 sm:col-span-1" style={{ borderColor: 'var(--border)' }}>
-                          <p className="text-[11px] font-semibold uppercase" style={{ ...soft, letterSpacing: '0.06em' }}>Your top 3 brands</p>
-                          <p className="text-[18px] font-bold tabular-nums">{Math.round(read.top3Share * 100)}%</p>
-                          <p className="text-[11.5px]" style={soft}>of your sales</p>
+                          <p className="text-[11px] font-semibold" style={{ ...soft }}>Your top 3 brands</p>
+                          <p className="text-[18px] font-semibold tabular-nums">{Math.round(read.top3Share * 100)}%</p>
+                          <p className="text-[12px]" style={soft}>of your sales</p>
                         </div>
                       )}
                     </div>
                     <div className="overflow-x-auto">
                       <table className="w-full text-[13px]" style={{ fontVariantNumeric: 'tabular-nums' }}>
                         <thead>
-                          <tr className="text-left text-[11px] uppercase" style={{ ...soft, letterSpacing: '0.06em' }}>
+                          <tr className="text-left text-[11px]" style={{ ...soft }}>
                             <th className="py-1.5 pr-3 font-semibold">Brand</th>
                             <th className="py-1.5 pr-3 font-semibold">Sales TRYBE counted</th>
                             <th className="py-1.5 pr-3 font-semibold">Share</th>
@@ -115,7 +115,7 @@ export default function TrybeSalesByBrand({ canRead }: { canRead: boolean }) {
                             <tr key={r.id} className="border-t align-top" style={{ borderColor: 'var(--border)' }}>
                               <td className="py-2 pr-3 min-w-[9rem]">
                                 <BrandName id={r.id} name={r.name} className="font-semibold" />
-                                {r.bonus && <span className="ml-1.5 rounded-full px-1.5 py-0.5 text-[10.5px] font-semibold" style={{ background: 'color-mix(in srgb, #15803D 14%, transparent)', color: GREEN }}>Bonus</span>}
+                                {r.bonus && <span className="ml-1.5 rounded-full px-1.5 py-0.5 text-[11px] font-semibold" style={{ background: 'color-mix(in srgb, #15803D 14%, transparent)', color: GREEN }}>Bonus</span>}
                               </td>
                               <td className="py-2 pr-3 whitespace-nowrap">{salesCell(r)}</td>
                               <td className="py-2 pr-3 whitespace-nowrap">{r.share != null ? `${Math.round(r.share * 100)}%` : <span style={soft}>None</span>}</td>

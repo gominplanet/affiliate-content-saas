@@ -8,7 +8,7 @@
 // asks and shows, and says how many brands a filter hid or could not check.
 
 import { useEffect, useRef, useState } from 'react'
-import { Star, Search, X, ExternalLink, Copy, Check, SlidersHorizontal, PlayCircle, ShoppingBag, Ban, RotateCcw, DollarSign, Users, Sparkles, Clock, ChevronDown, TrendingUp, TrendingDown, ArrowLeftRight, Globe, Megaphone, Clapperboard, Image as ImageIcon } from 'lucide-react'
+import { Star, Search, X, ExternalLink, Copy, Check, SlidersHorizontal, PlayCircle, ShoppingBag, Ban, RotateCcw, DollarSign, Users, Clock, ChevronDown, TrendingUp, TrendingDown, ArrowLeftRight, Globe, Megaphone, Clapperboard, Image as ImageIcon } from 'lucide-react'
 import { GRID_FACTORS, FORMATS, DEFAULT_PRIORITIES, SAMPLES_WAYS, sliderOfWeight, weightOfSlider, verdictOf, verdictLine, VERDICT_FROM, NEW_BRAND_WHY, metaTrustWords, type Factor, type Priorities, type MetaTrust } from '@/lib/trybe-pick'
 import { reviewWords } from '@/lib/trybe-mybrands'
 import { trendWords, longWords, LONG_AD_DAYS, type AdMomentum } from '@/lib/trybe-momentum'
@@ -191,7 +191,7 @@ export function FinderToolbar({ filters, onFilters, name, onName, sort, sorts, o
             </>)}
             {group('Room for you', <>
               {toggle('openOnly', <Users size={12} />, noCreators ? 'Brands with room for you: few videos posted in the last 30 days (TRYBE gives no creator counts yet).' : 'Brands with room for you: few creators, and few joining or posting in the last 30 days.')}
-              {toggle('newOnly', <Sparkles size={12} />, 'New on TRYBE: joined in the last 30 days, or MVP first saw it in the last 14.')}
+              {toggle('newOnly', <Clock size={12} />, 'New on TRYBE: joined in the last 30 days, or MVP first saw it in the last 14.')}
               {toggle('roomAndPay', undefined, 'Not crowded, and pays well: the top of the Room and pay verdict.')}
               {/* No creator counts from TRYBE: a limit that narrows nothing is not offered. */}
               {!noCreators && numberBox('maxCreators', 'Up to', 'creators', 'Fewer creators means more of the budget for you.')}
@@ -317,7 +317,7 @@ export function FinderPriorities({ priorities, onChange, note }: {
     <div className="rounded-xl border mb-3" style={{ borderColor: 'var(--border-2)' }}>
       <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="w-full flex flex-wrap items-center gap-2 px-3 py-2.5 text-left">
         <SlidersHorizontal size={14} style={{ color: PURPLE }} />
-        <span className="text-[13px] font-bold">Your priorities</span>
+        <span className="text-[13px] font-semibold">Your priorities</span>
         <span className="text-[12px]" style={soft}>
           {[format.w ? `You make: ${format.label.toLowerCase()}` : '', ...changed.map((f) => `${f.label} ${sliderOfWeight(priorities[f.id])}`), priorities.samplesWay !== 'more' ? `A brand that sends samples: ${way.label.toLowerCase()}` : ''].filter(Boolean).join(' · ') || 'All normal. Tell MVP what matters to you and Best bets ranks for you.'}
         </span>
@@ -328,14 +328,14 @@ export function FinderPriorities({ priorities, onChange, note }: {
           <div className="sm:col-span-2 flex flex-wrap items-center gap-2 rounded-lg px-2 py-1.5" style={{ background: 'var(--surface-2)' }}>
             <div className="flex-1 min-w-[12rem]">
               <p className="text-[13px] font-semibold leading-tight inline-flex items-center gap-1"><ImageIcon size={13} /> What you make</p>
-              <p className="text-[11.5px] leading-snug" style={soft}>{format.says}</p>
+              <p className="text-[12px] leading-snug" style={soft}>{format.says}</p>
             </div>
             <div className="flex flex-wrap shrink-0 rounded-lg border overflow-hidden" style={{ borderColor: 'var(--border-2)' }} role="group" aria-label="What you make">
               {FORMATS.map((x) => {
                 const on = priorities.statics === x.w
                 return (
                   <button key={x.w} onClick={() => onChange({ ...priorities, statics: x.w })} aria-pressed={on}
-                    className="text-[11.5px] font-semibold px-2 py-1" style={on ? { background: PURPLE, color: '#fff' } : { color: 'var(--text-2)' }}>{x.label}</button>
+                    className="text-[12px] font-semibold px-2 py-1" style={on ? { background: PURPLE, color: '#fff' } : { color: 'var(--text-2)' }}>{x.label}</button>
                 )
               })}
             </div>
@@ -346,9 +346,9 @@ export function FinderPriorities({ priorities, onChange, note }: {
               <label key={f.id} className="flex flex-col gap-1 rounded-lg px-2 py-1.5" style={{ background: 'var(--surface-2)' }}>
                 <span className="flex items-baseline gap-2">
                   <span className="flex-1 min-w-0 text-[13px] font-semibold leading-tight">{f.label}</span>
-                  <span className="text-[12.5px] font-bold tabular-nums" style={{ color: v === 0 ? 'var(--text-3)' : v > 50 ? GREEN : PURPLE }}>{v === 0 ? 'Off' : v}</span>
+                  <span className="text-[13px] font-semibold tabular-nums" style={{ color: v === 0 ? 'var(--text-3)' : v > 50 ? GREEN : PURPLE }}>{v === 0 ? 'Off' : v}</span>
                 </span>
-                <span className="text-[11.5px] leading-snug" style={soft}>{f.says}</span>
+                <span className="text-[12px] leading-snug" style={soft}>{f.says}</span>
                 <input type="range" min={0} max={100} step={5} value={v} aria-label={`${f.label}: 0 leaves it out, 50 is normal, 100 counts double`}
                   onChange={(e) => setDraft((d) => ({ ...d, [f.id]: weightOfSlider(Number(e.target.value)) }))}
                   onPointerUp={commit} onKeyUp={commit} onBlur={commit}
@@ -359,15 +359,15 @@ export function FinderPriorities({ priorities, onChange, note }: {
           <div className="sm:col-span-2 flex flex-wrap items-center gap-2 rounded-lg px-2 py-1.5" style={{ background: 'var(--surface-2)' }}>
             <div className="flex-1 min-w-[12rem]">
               <p className="text-[13px] font-semibold leading-tight">A brand that sends free product is worth...</p>
-              <p className="text-[11.5px] leading-snug" style={soft}>How samples move a brand, at the weight set on the Samples slider.</p>
+              <p className="text-[12px] leading-snug" style={soft}>How samples move a brand, at the weight set on the Samples slider.</p>
             </div>
             <div className="flex flex-wrap shrink-0 rounded-lg border overflow-hidden" style={{ borderColor: 'var(--border-2)' }} role="group" aria-label="A brand that sends free product is worth">
               {SAMPLES_WAYS.map((x) => {
                 const on = priorities.samplesWay === x.way
                 return (
                   <button key={x.way} onClick={() => onChange({ ...priorities, samplesWay: x.way })} aria-pressed={on} title={x.says}
-                    className="text-[11.5px] font-semibold px-2 py-1 text-left leading-tight" style={on ? { background: PURPLE, color: '#fff' } : { color: 'var(--text-2)' }}>
-                    {x.label}<span className="block font-normal text-[10.5px] opacity-80">{x.says}</span>
+                    className="text-[12px] font-semibold px-2 py-1 text-left leading-tight" style={on ? { background: PURPLE, color: '#fff' } : { color: 'var(--text-2)' }}>
+                    {x.label}<span className="block font-normal text-[11px] opacity-80">{x.says}</span>
                   </button>
                 )
               })}
@@ -436,10 +436,10 @@ export function AmazonFilmedList({ products, title = 'Your Amazon videos of its 
   const a = 'font-semibold underline inline-flex items-center gap-0.5 whitespace-nowrap'
   return (
     <div className={`${className} rounded-xl px-3 py-2.5`} style={{ background: 'rgba(22,163,74,0.07)' }}>
-      <p className="text-[12px] font-bold inline-flex items-center gap-1" style={{ color: GREEN }}><PlayCircle size={12} /> {title}</p>
+      <p className="text-[12px] font-semibold inline-flex items-center gap-1" style={{ color: GREEN }}><PlayCircle size={12} /> {title}</p>
       <ul className="mt-1.5 flex flex-col gap-2">
         {products.map((p) => (
-          <li key={p.asin} className="text-[12.5px]">
+          <li key={p.asin} className="text-[13px]">
             <span className="block leading-snug [overflow-wrap:anywhere]" style={{ color: 'var(--text)' }}>{p.title || 'Product on Amazon'}</span>
             <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1" style={{ color: GREEN }}>
               <CopyAsin asin={p.asin} />
@@ -462,7 +462,7 @@ function CopyAsin({ asin }: { asin: string }) {
   return (
     <button type="button" title="Copy the ASIN"
       onClick={(e) => { e.preventDefault(); e.stopPropagation(); void navigator.clipboard?.writeText(asin).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500) }).catch(() => {}) }}
-      className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[11.5px] font-semibold" style={{ background: 'rgba(22,163,74,0.12)' }}>
+      className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[12px] font-semibold" style={{ background: 'rgba(22,163,74,0.12)' }}>
       ASIN {asin} {copied ? <Check size={10} /> : <Copy size={10} />}
     </button>
   )
@@ -504,7 +504,7 @@ export function BrandMark({ name, website, size = 40 }: { name: string; website:
   try { host = website ? new URL(/^https?:/i.test(website) ? website : `https://${website}`).hostname : '' } catch { host = '' }
   const box = { width: size, height: size }
   if (!host || bad) {
-    return <span className="shrink-0 rounded-lg inline-flex items-center justify-center font-bold" style={{ ...box, background: 'rgb(var(--brand-rgb) / 0.12)', color: PURPLE, fontSize: size * 0.42 }} aria-hidden="true">{(name.trim()[0] || '?').toUpperCase()}</span>
+    return <span className="shrink-0 rounded-lg inline-flex items-center justify-center font-semibold" style={{ ...box, background: 'rgb(var(--brand-rgb) / 0.12)', color: PURPLE, fontSize: size * 0.42 }} aria-hidden="true">{(name.trim()[0] || '?').toUpperCase()}</span>
   }
   // eslint-disable-next-line @next/next/no-img-element
   return <img src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`} alt="" loading="lazy" onError={() => setBad(true)}
@@ -584,7 +584,7 @@ const BASIS_WORDS: Record<PayBasis, string> = {
 export function BrandWhat({ categories, about, max = 3, className = '' }: { categories?: string[] | null; about?: string | null; max?: number; className?: string }) {
   const cats = Array.from(new Set((categories || []).map((c) => String(c).trim()).filter(Boolean))).slice(0, max)
   const line = String(about || '').replace(/\s+/g, ' ').trim()
-  if (!cats.length && !line) return <span className={`block text-[11.5px] ${className}`} style={{ color: 'var(--text-3)' }}>No category or description on TRYBE yet</span>
+  if (!cats.length && !line) return <span className={`block text-[12px] ${className}`} style={{ color: 'var(--text-3)' }}>No category or description on TRYBE yet</span>
   return (
     <span className={`flex flex-wrap items-center gap-1 ${className}`} data-brand-what>
       {cats.map((c) => <span key={c} className="text-[11px] font-medium rounded-md px-1.5 py-0.5" style={{ background: 'var(--surface-2, rgba(0,0,0,0.05))', color: 'var(--text-2)' }}>{c}</span>)}
@@ -611,7 +611,7 @@ export function PayChip({ est, payText }: { est: LivePayEst | null | undefined; 
       {/* THE CAP PER VIDEO, FLAGGED (Seb, 2026-11-18): its own red chip. */}
       {est.maxPer != null && <MaxPerChip max={est.maxPer} />}
       {open && (
-        <span className="block text-[11.5px] mt-1 rounded-md px-2 py-1.5 leading-snug" style={{ background: 'var(--surface-2)', color: 'var(--text-2)' }}>
+        <span className="block text-[12px] mt-1 rounded-md px-2 py-1.5 leading-snug" style={{ background: 'var(--surface-2)', color: 'var(--text-2)' }}>
           {est.math.map((m) => <span key={m} className="block">{m}</span>)}
           {est.plus.map((m) => <span key={m} className="block">{m.charAt(0).toUpperCase() + m.slice(1)}.</span>)}
           {payText && <span className="block mt-0.5" style={soft}>TRYBE says: {payText}</span>}
@@ -645,7 +645,7 @@ export function CrowdChip({ crowd, windowDays }: { crowd: CrowdRead | null | und
   if (!crowd?.level) return null
   const note = crowd.days ? '' : windowDays == null ? ' The last 30 days show once MVP has a week of its own daily copies of TRYBE\u2019s list.' : ''
   return (
-    <span className="text-[10.5px] font-extrabold tracking-wider rounded-md px-2 py-0.5 cursor-help inline-flex items-center gap-1" style={CROWD_STYLE[crowd.level]} title={`${crowd.why}${note}`}>
+    <span className="text-[11px] font-semibold tracking-wider rounded-md px-2 py-0.5 cursor-help inline-flex items-center gap-1" style={CROWD_STYLE[crowd.level]} title={`${crowd.why}${note}`}>
       <Users size={10} />{CROWD_WORDS[crowd.level]}<span className="sr-only">: {crowd.why}</span>
     </span>
   )
@@ -663,7 +663,7 @@ const ROOM_PAY_STYLE = {
 export function RoomPayChip({ roomPay, crowd, windowDays }: { roomPay: RoomPayRead | null | undefined; crowd: CrowdRead | null | undefined; windowDays?: number | null }) {
   if (!roomPay?.words || !roomPay.tone) return <CrowdChip crowd={crowd} windowDays={windowDays} />
   return (
-    <span className="text-[11px] font-bold rounded-md px-2 py-0.5 cursor-help inline-flex items-center gap-1" style={ROOM_PAY_STYLE[roomPay.tone]} title={roomPay.why}>
+    <span className="text-[11px] font-semibold rounded-md px-2 py-0.5 cursor-help inline-flex items-center gap-1" style={ROOM_PAY_STYLE[roomPay.tone]} title={roomPay.why}>
       <Users size={11} />{roomPay.words}<span className="sr-only">: {roomPay.why}</span>
     </span>
   )
@@ -755,7 +755,7 @@ export function SpendNote({ known, windowDays }: { known: { recent: number; life
 
 export function NewChip({ on }: { on: boolean | undefined }) {
   if (!on) return null
-  return <span className="text-[10.5px] font-extrabold tracking-wider rounded-md px-2 py-0.5 inline-flex items-center gap-1" style={{ background: PURPLE, color: '#fff' }} title="New on TRYBE: joined in the last 30 days, or MVP first saw it in the last 14."><Sparkles size={10} />NEW</span>
+  return <span className="text-[11px] font-semibold rounded-md px-2 py-0.5 inline-flex items-center gap-1" style={{ background: PURPLE, color: '#fff' }} title="New on TRYBE: joined in the last 30 days, or MVP first saw it in the last 14.">New</span>
 }
 
 /** WHO COUNTS ITS SALES (Seb, 2026-12-18): Trybe's own tracking or Meta's
@@ -830,14 +830,14 @@ export function VerdictChip({ score, read, untouched = false, notFit = false, is
   const v = verdictOf(score, read ?? 0)
   if (notFit) {
     return (
-      <span className="text-[11px] font-bold rounded-md px-2 py-0.5 cursor-help" style={VERDICT_STYLE.skip}
+      <span className="text-[11px] font-semibold rounded-md px-2 py-0.5 cursor-help" style={VERDICT_STYLE.skip}
         title={`MVP judged it not a fit for your channel. Its Best bet score is ${score}, which rates the brand for any creator; writing it a message puts it back on your list.`}>
         {verdictLine(v, untouched, true)}
       </span>
     )
   }
   return (
-    <span className="text-[11px] font-bold rounded-md px-2 py-0.5 cursor-help" style={VERDICT_STYLE[v]}
+    <span className="text-[11px] font-semibold rounded-md px-2 py-0.5 cursor-help" style={VERDICT_STYLE[v]}
       title={v === 'unknown' ? (isNew ? NEW_BRAND_WHY : 'MVP has read fewer than two signals for this brand, so it does not judge it yet.') : `Best bet ${score}, weighed by Your priorities and your niches. ${VERDICT_FROM.strong} and up is a strong pick, ${VERDICT_FROM.good} a good fit, ${VERDICT_FROM.look} worth a look, under ${VERDICT_FROM.look} a skip.`}>
       {verdictLine(v, untouched, false, isNew)}{v !== 'unknown' ? ` · ${score}` : ''}
     </span>
@@ -889,9 +889,9 @@ export function HideCategories({ options, hidden, onChange }: { options: string[
         })}
       </div>
       {list.length > shown.length || all ? (
-        <button type="button" onClick={() => setAll((v) => !v)} className={`mt-1 text-[12.5px] font-semibold ${ON_TEXT}`}>{all ? 'Show fewer' : `Show all ${list.length}`}</button>
+        <button type="button" onClick={() => setAll((v) => !v)} className={`mt-1 text-[13px] font-semibold ${ON_TEXT}`}>{all ? 'Show fewer' : `Show all ${list.length}`}</button>
       ) : null}
-      <p className="text-[11.5px] mt-1" style={soft}>Saved with Your priorities. Changes apply at once.</p>
+      <p className="text-[12px] mt-1" style={soft}>Saved with Your priorities. Changes apply at once.</p>
     </div>
   )
 }
@@ -916,15 +916,15 @@ export function FinderStanding({ statuses, onStatuses, tally }: {
   ].filter(Boolean) : []
   return (
     <div className="mb-2">
-      {bits.length > 0 && <p className="text-[12.5px] tabular-nums" style={{ color: 'var(--text-2)' }}>{bits.join(' \u00b7 ')}</p>}
+      {bits.length > 0 && <p className="text-[13px] tabular-nums" style={{ color: 'var(--text-2)' }}>{bits.join(' \u00b7 ')}</p>}
       <div className="flex flex-wrap items-center gap-1.5 mt-1.5" role="group" aria-label="Where the brand stands with you">
-        <span className="text-[11px] font-bold uppercase mr-1" style={{ color: 'var(--text-3)', letterSpacing: '0.08em' }}>Standing</span>
+        <span className="text-[11px] font-semibold mr-1" style={{ color: 'var(--text-3)' }}>Standing</span>
         {BRAND_STATUSES.map((b) => {
           const on = statuses.includes(b.id)
           const n = tally?.byStatus?.[b.id]
           return (
             <button key={b.id} type="button" aria-pressed={on} title={b.says} onClick={() => onStatuses(on ? statuses.filter((x) => x !== b.id) : [...statuses, b.id])}
-              className="rounded-full border px-2.5 py-0.5 text-[12.5px] font-semibold" style={on ? { background: PURPLE, borderColor: PURPLE, color: '#fff' } : { borderColor: 'var(--border-2)', color: 'var(--text-2)' }}>
+              className="rounded-full border px-2.5 py-0.5 text-[13px] font-semibold" style={on ? { background: PURPLE, borderColor: PURPLE, color: '#fff' } : { borderColor: 'var(--border-2)', color: 'var(--text-2)' }}>
               {b.label}{typeof n === 'number' ? <span className="ml-1 font-normal opacity-80 tabular-nums">{n.toLocaleString()}</span> : null}
             </button>
           )
@@ -957,7 +957,7 @@ export function FinderSidebar({ filters, onFilters, pay, pays, onPay, sort, onPr
   const preset = presetOf(filters, sort)
   const isOn = (n: string) => niches.some((o) => o.toLowerCase() === n.toLowerCase())
   const box = 'w-4 h-4 shrink-0 accent-[var(--accent)] cursor-pointer'
-  const rowCls = 'flex items-center gap-2 py-[5px] text-[13.5px] leading-tight cursor-pointer rounded-md hover:bg-[color:var(--surface-2)] -mx-1.5 px-1.5'
+  const rowCls = 'flex items-center gap-2 py-[5px] text-[13px] leading-tight cursor-pointer rounded-md hover:bg-[color:var(--surface-2)] -mx-1.5 px-1.5'
   // PAID BY ANY OF THESE (Oink's "Paid only by"): as many kinds as you tick.
   const paySet = new Set(pay === pays[0]?.id ? [] : pay.split(','))
   const payTicks = (
@@ -981,7 +981,7 @@ export function FinderSidebar({ filters, onFilters, pay, pays, onPay, sort, onPr
     </label>
   )
   const num = (k: NumberKey, before: string, after: string, title: string, step?: number) => (
-    <label key={k} className="flex flex-wrap items-center gap-x-1.5 gap-y-1 py-[5px] text-[13.5px] leading-tight" title={title}>
+    <label key={k} className="flex flex-wrap items-center gap-x-1.5 gap-y-1 py-[5px] text-[13px] leading-tight" title={title}>
       <span>{before}</span>
       <input type="number" inputMode={step ? 'decimal' : 'numeric'} min={step ?? 1} step={step ?? 1} value={filters[k] ?? ''} placeholder="any"
         onChange={(e) => { const n = Number(e.target.value); onFilters({ ...filters, [k]: e.target.value && Number.isFinite(n) && n > 0 ? n : null }) }}
@@ -1002,9 +1002,9 @@ export function FinderSidebar({ filters, onFilters, pay, pays, onPay, sort, onPr
   )
   const section = (title: string, count: number, children: React.ReactNode) => (
     <section className="py-3 border-t first:border-t-0 first:pt-0" style={{ borderColor: 'var(--border)' }}>
-      <h3 className="flex items-center gap-2 text-[11px] font-bold uppercase mb-1" style={{ color: 'var(--text-3)', letterSpacing: '0.08em' }}>
+      <h3 className="flex items-center gap-2 text-[11px] font-semibold mb-1" style={{ color: 'var(--text-3)' }}>
         {title}
-        {count > 0 && <span className="ml-auto rounded-full px-1.5 min-w-[18px] text-center text-[10.5px] leading-[18px] tabular-nums normal-case tracking-normal" style={{ background: PURPLE, color: '#fff' }}>{count}</span>}
+        {count > 0 && <span className="ml-auto rounded-full px-1.5 min-w-[18px] text-center text-[11px] leading-[18px] tabular-nums normal-case tracking-normal" style={{ background: PURPLE, color: '#fff' }}>{count}</span>}
       </h3>
       {children}
     </section>
@@ -1017,12 +1017,12 @@ export function FinderSidebar({ filters, onFilters, pay, pays, onPay, sort, onPr
   const brandCount = [filters.minRating, filters.spending, filters.fastReview, filters.approves, filters.samples, filters.onAmazon, filters.filmed, filters.tiktokShop, filters.starred].filter(Boolean).length
   const anyOn = payCount + roomCount + brandCount + (filters.sells ? 1 : 0) + (filters.countedBy ? 1 : 0) > 0
   return (
-    <div role="region" aria-label="Filters" className="text-[13.5px]">
+    <div role="region" aria-label="Filters" className="text-[13px]">
       {section('Quick lists', preset ? 1 : 0, (
         <div className="flex flex-col">
           {PRESETS.filter((p) => !(noCreators && p.filters.maxCreators)).map((p) => (
             <button key={p.id} type="button" onClick={() => onPreset(preset === p.id ? null : p)} aria-pressed={preset === p.id} title={p.says}
-              className="text-left rounded-md -mx-1.5 px-1.5 py-[5px] text-[13.5px] leading-tight hover:bg-[color:var(--surface-2)]"
+              className="text-left rounded-md -mx-1.5 px-1.5 py-[5px] text-[13px] leading-tight hover:bg-[color:var(--surface-2)]"
               style={preset === p.id ? { background: GREEN, color: '#fff', fontWeight: 700 } : undefined}>
               {p.label}
             </button>
@@ -1038,7 +1038,7 @@ export function FinderSidebar({ filters, onFilters, pay, pays, onPay, sort, onPr
             </label>
           ))}
           {nicheList.length > shownNiches.length || allNiches ? (
-            <button type="button" onClick={() => setAllNiches((v) => !v)} className={`mt-1 text-[12.5px] font-semibold ${ON_TEXT}`}>
+            <button type="button" onClick={() => setAllNiches((v) => !v)} className={`mt-1 text-[13px] font-semibold ${ON_TEXT}`}>
               {allNiches ? 'Show fewer' : `Show all ${nicheList.length}`}
             </button>
           ) : null}
@@ -1083,7 +1083,7 @@ export function FinderSidebar({ filters, onFilters, pay, pays, onPay, sort, onPr
         (v) => onFilters({ ...filters, countedBy: v === 'trybe' || v === 'platform' ? v : null })))}
       {extra && <div className="pt-3 border-t" style={{ borderColor: 'var(--border)' }}>{extra}</div>}
       {anyOn && (
-        <button type="button" onClick={() => { onFilters(NO_FILTERS); onPay(pays[0].id) }} className={`mt-2 text-[12.5px] font-semibold underline ${ON_TEXT}`}>Clear every filter</button>
+        <button type="button" onClick={() => { onFilters(NO_FILTERS); onPay(pays[0].id) }} className={`mt-2 text-[13px] font-semibold underline ${ON_TEXT}`}>Clear every filter</button>
       )}
     </div>
   )
@@ -1174,7 +1174,7 @@ export function RetainerBadge({ retainer }: { retainer: RetainerRead | null | un
   // gold outline, so a mention never looks like a retainer TRYBE shows.
   const set = retainer.source === 'terms'
   return (
-    <span className={`text-[11.5px] ${set ? 'font-extrabold' : 'font-bold'} rounded-full px-2.5 py-0.5 inline-flex items-center gap-1 cursor-help whitespace-nowrap`}
+    <span className={`text-[12px] ${set ? 'font-semibold' : 'font-semibold'} rounded-full px-2.5 py-0.5 inline-flex items-center gap-1 cursor-help whitespace-nowrap`}
       style={set ? { background: '#F59E0B', color: '#1F1300' } : { border: '1.5px solid #F59E0B', color: 'var(--text)' }} title={retainerSource(retainer)}>
       <DollarSign size={12} style={set ? undefined : { color: '#D97706' }} />{retainerShort(retainer)}
     </span>
@@ -1187,7 +1187,7 @@ export function FilmedChip({ filmed }: { filmed: { sureness: string; videos: num
   if (!filmed) return null
   const n = filmed.videos
   return (
-    <a href="/trybe?tab=filmed" onClick={(e) => e.stopPropagation()} className="text-[11.5px] font-bold rounded-full px-2.5 py-0.5 inline-flex items-center gap-1 whitespace-nowrap hover:brightness-95 bg-[rgba(13,148,136,0.14)] text-[#0F766E] dark:text-[#2DD4BF]"
+    <a href="/trybe?tab=filmed" onClick={(e) => e.stopPropagation()} className="text-[12px] font-semibold rounded-full px-2.5 py-0.5 inline-flex items-center gap-1 whitespace-nowrap hover:brightness-95 bg-[rgba(13,148,136,0.14)] text-[#0F766E] dark:text-[#2DD4BF]"
       title={`${filmed.sureness === 'sure' ? 'Sure' : 'Likely'}: ${n} of your TikTok videos ${n === 1 ? 'shows' : 'show'} this brand. Open Match my TikTok to see ${n === 1 ? 'it' : 'them'} and how MVP knows.`}>
       <Clapperboard size={12} />Filmed on TikTok{n > 1 ? ` \u00b7 ${n} videos` : ''}
     </a>
@@ -1209,7 +1209,7 @@ export function BrandProof({ evidence, retainer }: { evidence: { pays: ClaimProo
   if (!evidence) return null
   const row = (label: string, p: ClaimProof) => (
     <div className="flex gap-2 items-start">
-      <span className="shrink-0 mt-[1px] inline-flex items-center gap-1 text-[11px] font-bold rounded-md px-1.5 py-0.5 whitespace-nowrap"
+      <span className="shrink-0 mt-[1px] inline-flex items-center gap-1 text-[11px] font-semibold rounded-md px-1.5 py-0.5 whitespace-nowrap"
         style={p.confirmed ? { background: 'rgba(22,163,74,0.12)', color: GREEN } : { background: 'rgba(180,83,9,0.12)', color: AMBER }}>
         {p.confirmed ? <Check size={11} /> : <Clock size={11} />}{label}
       </span>
@@ -1223,12 +1223,12 @@ export function BrandProof({ evidence, retainer }: { evidence: { pays: ClaimProo
   )
   return (
     <div className="mt-2 rounded-lg border px-2.5 py-2 space-y-1.5" style={{ borderColor: 'var(--border)' }} role="group" aria-label="How MVP knows">
-      <p className="text-[10.5px] font-bold uppercase" style={{ ...soft, letterSpacing: '0.08em' }}>How MVP knows</p>
+      <p className="text-[11px] font-semibold" style={{ ...soft }}>How MVP knows</p>
       {row('Pays creators', evidence.pays)}
       {row('Spends on ads', evidence.ads)}
       {retainer && (
         <div className="flex gap-2 items-start">
-          <span className="shrink-0 mt-[1px] inline-flex items-center gap-1 text-[11px] font-bold rounded-md px-1.5 py-0.5 whitespace-nowrap" style={{ background: 'rgba(245,158,11,0.18)', color: AMBER }}><DollarSign size={11} />Retainer</span>
+          <span className="shrink-0 mt-[1px] inline-flex items-center gap-1 text-[11px] font-semibold rounded-md px-1.5 py-0.5 whitespace-nowrap" style={{ background: 'rgba(245,158,11,0.18)', color: AMBER }}><DollarSign size={11} />Retainer</span>
           <span className="text-[12px] leading-snug min-w-0" style={{ color: 'var(--text-2)' }}>{retainerSource(retainer)}</span>
         </div>
       )}

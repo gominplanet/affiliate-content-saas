@@ -295,7 +295,7 @@ export default function TrybeSamples({ canRead, isAdmin = false, onUpload, onAsk
   ]
 
   const chip = (text: string, color: string) => (
-    <span className="text-[11.5px] font-bold rounded-full px-2 py-0.5" style={{ background: `${color}1A`, color }}>{text}</span>
+    <span className="text-[12px] font-semibold rounded-full px-2 py-0.5" style={{ background: `${color}1A`, color }}>{text}</span>
   )
 
   const stepButton = (r: Row, k: StepKey, primary: boolean) => {
@@ -334,8 +334,8 @@ export default function TrybeSamples({ canRead, isAdmin = false, onUpload, onAsk
                     <input type="checkbox" className="mt-1 w-4 h-4 shrink-0" checked={here || picked.has(r.id)} disabled={here}
                       onChange={(e) => setPicked((s) => { const n = new Set(s); if (e.target.checked) n.add(r.id); else n.delete(r.id); return n })} />
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[14px] font-bold leading-snug">{r.product}</span>
-                      <span className="block text-[12.5px]" style={soft}>
+                      <span className="block text-[14px] font-semibold leading-snug">{r.product}</span>
+                      <span className="block text-[13px]" style={soft}>
                         {r.brand_name}{here ? ` \u00b7 came ${daysSince(r.received_at) === 0 ? 'today' : 'yesterday'}` : asked != null ? ` \u00b7 asked ${asked === 0 ? 'today' : `${asked} day${asked === 1 ? '' : 's'} ago`}` : ''}
                       </span>
                       <span className="flex flex-wrap gap-1.5 mt-1">
@@ -363,9 +363,9 @@ export default function TrybeSamples({ canRead, isAdmin = false, onUpload, onAsk
         <div className="flex flex-wrap items-start gap-3">
           <span className="w-12 h-12 shrink-0 rounded-2xl inline-flex items-center justify-center" style={{ background: `${ORANGE}1F`, color: ORANGE }}><Package size={24} aria-hidden="true" /></span>
           <div className="min-w-0 flex-1 basis-[16rem]">
-            <h2 className="text-[22px] font-extrabold leading-tight">Samples</h2>
+            <h2 className="text-[22px] font-semibold leading-tight">Samples</h2>
             <p className="text-[14px] mt-0.5" style={{ color: 'var(--text-2)' }}>Tick what came in the mail. MVP lines up what to do next with each one.</p>
-            <p className="text-[12.5px] mt-1" style={synced && !synced.ok ? { color: AMBER } : soft}>
+            <p className="text-[13px] mt-1" style={synced && !synced.ok ? { color: AMBER } : soft}>
               {syncing ? 'Reading your sample requests on TRYBE...' : synced ? synced.text : canRead ? '' : 'Open TRYBE on your computer with SCOUT and your TRYBE sample requests come in here by themselves.'}
             </p>
           </div>
@@ -373,8 +373,8 @@ export default function TrybeSamples({ canRead, isAdmin = false, onUpload, onAsk
         <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2.5" data-tour="smp-counts">
           {COUNTS.map((c) => (
             <div key={c.words} className="rounded-2xl p-3.5 border-2" style={{ borderColor: c.n ? `${c.color}66` : 'var(--border)', background: c.n ? `${c.color}12` : 'transparent' }}>
-              <span className="block text-[30px] font-black leading-none tabular-nums" style={{ color: c.n ? c.color : 'var(--text-soft)' }}>{c.n}</span>
-              <span className="block text-[13px] font-bold mt-1.5">{c.words}</span>
+              <span className="block text-[30px] font-semibold leading-none tabular-nums" style={{ color: c.n ? c.color : 'var(--text-soft)' }}>{c.n}</span>
+              <span className="block text-[13px] font-semibold mt-1.5">{c.words}</span>
             </div>
           ))}
         </div>
@@ -393,17 +393,17 @@ export default function TrybeSamples({ canRead, isAdmin = false, onUpload, onAsk
       <div className="grid lg:grid-cols-2 gap-4 items-start">
         {/* WHAT CAME IN THE MAIL? */}
         <section className={card} style={cardStyle} aria-label="What came in the mail?" data-tour="smp-mail">
-          <h3 className="text-[17px] font-extrabold">What came in the mail?</h3>
+          <h3 className="text-[17px] font-semibold">What came in the mail?</h3>
           <p className="text-[13px] mt-0.5" style={soft}>Tick each sample that came, then press Save.</p>
-          {!searching && mailAll.length === 0 && <p className="text-[13.5px] mt-3" style={soft}>No sample is on the way. Add one below when you ask a brand for one outside TRYBE.</p>}
+          {!searching && mailAll.length === 0 && <p className="text-[13px] mt-3" style={soft}>No sample is on the way. Add one below when you ask a brand for one outside TRYBE.</p>}
           {searching && tickable.length > 1 && (
             <button onClick={() => setPicked((x) => { const n = new Set(x); tickable.forEach((r) => n.add(r.id)); return n })} className="mt-3 text-[13px] font-semibold underline" style={{ color: 'var(--accent)' }}>
               Tick all {tickable.length} shown as came</button>
           )}
           {check.length > 0 && (
             <div className="mt-3 rounded-xl border-2 p-3" style={{ borderColor: `${BLUE}55`, background: `${BLUE}0A` }} aria-label="TRYBE says these were delivered">
-              <p className="text-[14px] font-extrabold">TRYBE says {check.length === 1 ? 'this one was' : `these ${check.length} were`} delivered. {check.length === 1 ? 'Is it' : 'Are they'} in your hands?</p>
-              <p className="text-[12.5px] mt-0.5" style={soft}>TRYBE marks some samples delivered before they arrive, and some never do. Tick only the ones you have in your hands, then press Save. Press Not here yet for any that have not come.</p>
+              <p className="text-[14px] font-semibold">TRYBE says {check.length === 1 ? 'this one was' : `these ${check.length} were`} delivered. {check.length === 1 ? 'Is it' : 'Are they'} in your hands?</p>
+              <p className="text-[13px] mt-0.5" style={soft}>TRYBE marks some samples delivered before they arrive, and some never do. Tick only the ones you have in your hands, then press Save. Press Not here yet for any that have not come.</p>
               <ul className="mt-2 space-y-2">{check.map(mailRow)}</ul>
             </div>
           )}
@@ -414,8 +414,8 @@ export default function TrybeSamples({ canRead, isAdmin = false, onUpload, onAsk
             <div className="mt-3">
               {!searching && (
                 <button onClick={() => setOldOpen((o) => !o)} aria-expanded={oldOpen} className="w-full text-left rounded-xl border px-3 py-2.5" style={{ borderColor: 'var(--border)', background: 'var(--surface-2)' }}>
-                  <span className="flex items-center gap-1.5 text-[13.5px] font-bold">{oldOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />} Asked over {STALE_DAYS} days ago ({mailOld.length})</span>
-                  <span className="block text-[12.5px] mt-0.5" style={soft}>TRYBE has not said these came. Open the list to tick the ones that did, or search for one.</span>
+                  <span className="flex items-center gap-1.5 text-[13px] font-semibold">{oldOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />} Asked over {STALE_DAYS} days ago ({mailOld.length})</span>
+                  <span className="block text-[13px] mt-0.5" style={soft}>TRYBE has not said these came. Open the list to tick the ones that did, or search for one.</span>
                 </button>
               )}
               {(oldOpen || searching) && <ul className="mt-2 space-y-2">{mailOld.map(mailRow)}</ul>}
@@ -453,14 +453,14 @@ export default function TrybeSamples({ canRead, isAdmin = false, onUpload, onAsk
               {saving ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />} {pickedOpen ? `Save: ${pickedOpen} came today` : 'Tick what came, then Save'}
             </button>
           </div>
-          {saveNote && <p className="text-[12.5px] mt-2" style={{ color: saveNote.ok ? GREEN : AMBER }}>{saveNote.text}</p>}
+          {saveNote && <p className="text-[13px] mt-2" style={{ color: saveNote.ok ? GREEN : AMBER }}>{saveNote.text}</p>}
         </section>
 
         {/* NEXT STEPS: each sample's steps in order, soonest deadline first. */}
         <section className={card} style={cardStyle} aria-label="Next steps" data-tour="smp-steps">
-          <h3 className="text-[17px] font-extrabold">Next steps</h3>
+          <h3 className="text-[17px] font-semibold">Next steps</h3>
           <p className="text-[13px] mt-0.5" style={soft}>For each sample, soonest TRYBE deadline first. Upload opens with the brand and product already picked.</p>
-          {steps.length === 0 && <p className="text-[13.5px] mt-3" style={soft}>{searching ? <>No next step matches &ldquo;{q.trim()}&rdquo;.</> : 'Nothing to do yet. Tick a sample when it comes and its steps show here.'}</p>}
+          {steps.length === 0 && <p className="text-[13px] mt-3" style={soft}>{searching ? <>No next step matches &ldquo;{q.trim()}&rdquo;.</> : 'Nothing to do yet. Tick a sample when it comes and its steps show here.'}</p>}
           <ul className="mt-3 space-y-3">
             {steps.map((r) => {
               const now = nowStep(r)
@@ -471,10 +471,10 @@ export default function TrybeSamples({ canRead, isAdmin = false, onUpload, onAsk
               return (
                 <li key={r.id} className="rounded-xl border p-3" style={{ borderColor: late || onWay ? '#DC262655' : 'var(--border)' }}>
                   <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                    <span className="text-[14.5px] font-bold">{r.product}</span>
-                    <span className="text-[12.5px]" style={soft}>{r.brand_name}</span>
-                    {due && <span className="ml-auto text-[12px] font-bold" style={{ color: late ? '#DC2626' : 'var(--text-2)' }}>{due}</span>}
-                    {!due && onWay && <span className="ml-auto text-[12px] font-bold" style={{ color: '#DC2626' }}>{askedWords(daysSince(r.requested_at))}</span>}
+                    <span className="text-[14px] font-semibold">{r.product}</span>
+                    <span className="text-[13px]" style={soft}>{r.brand_name}</span>
+                    {due && <span className="ml-auto text-[12px] font-semibold" style={{ color: late ? '#DC2626' : 'var(--text-2)' }}>{due}</span>}
+                    {!due && onWay && <span className="ml-auto text-[12px] font-semibold" style={{ color: '#DC2626' }}>{askedWords(daysSince(r.requested_at))}</span>}
                   </div>
                   {missing && <p className="text-[12px] mt-1 font-semibold" style={{ color: AMBER }}>TRYBE says it was delivered, and you said it has not come.</p>}
                   {!onWay && r.trybe_fulfilled === true && !r.submitted_at && <p className="text-[12px] mt-1 font-semibold" style={{ color: BLUE }}>TRYBE says a video went to {r.brand_name}. If you sent it, press I already sent it.</p>}
@@ -484,7 +484,7 @@ export default function TrybeSamples({ canRead, isAdmin = false, onUpload, onAsk
                         <span className="w-5 h-5 shrink-0 rounded-full inline-flex items-center justify-center" style={s.done ? { background: GREEN, color: '#fff' } : { border: `2px solid ${s.key === now ? 'var(--accent)' : 'var(--border)'}` }}>
                           {s.done && <Check size={12} aria-label="Done" />}
                         </span>
-                        <span className={s.done ? 'line-through' : s.key === now ? 'font-bold' : ''} style={s.done ? soft : undefined}>{s.words}</span>
+                        <span className={s.done ? 'line-through' : s.key === now ? 'font-semibold' : ''} style={s.done ? soft : undefined}>{s.words}</span>
                         {!s.done && (s.key === now || (s.key !== 'came' && !onWay)) && <span className="ml-auto">{stepButton(r, s.key, s.key === now)}</span>}
                       </li>
                     ))}
@@ -497,7 +497,7 @@ export default function TrybeSamples({ canRead, isAdmin = false, onUpload, onAsk
                     <button onClick={() => onAsk({ brandId: r.brand_id, brand: r.brand_name, note: moreTimeNote(r.brand_name, r.product, r.due_at ?? null) })} className={`${btn} mt-2`} style={{ border: '1px solid var(--border)' }}>
                       <MessageSquare size={13} /> Ask {r.brand_name} for more time</button>
                   )}
-                  {(onWay || late) && onAsk && <p className="text-[11.5px] mt-1" style={soft}>Opens your chat with {r.brand_name} with a note written. You read it and press Send yourself.</p>}
+                  {(onWay || late) && onAsk && <p className="text-[12px] mt-1" style={soft}>Opens your chat with {r.brand_name} with a note written. You read it and press Send yourself.</p>}
                   {rowErr[r.id] && <p className="text-[12px] mt-1" style={{ color: AMBER }}>{rowErr[r.id]}</p>}
                   {scriptsFor === r.id && (
                     <div className="mt-3">

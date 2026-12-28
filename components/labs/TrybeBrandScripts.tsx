@@ -108,7 +108,7 @@ export default function TrybeBrandScripts({ brands, isAdmin }: { brands: MyBrand
       <div className="flex flex-wrap items-start gap-2">
         <div className="flex-1 min-w-[240px]">
           <p className="text-[15px] font-semibold inline-flex items-center gap-1.5"><FileText size={15} style={{ color: PURPLE }} /> Top videos, word for word</p>
-          <p className="text-[12.5px] mt-1 max-w-3xl" style={soft}>
+          <p className="text-[13px] mt-1 max-w-3xl" style={soft}>
             The top videos of the brands you work with on TRYBE, with what is said in each. Study how they open and what they show, then make it yours: a brand may turn down a video that copies another creator&rsquo;s script.
           </p>
         </div>
@@ -117,11 +117,11 @@ export default function TrybeBrandScripts({ brands, isAdmin }: { brands: MyBrand
         </button>
       </div>
 
-      {reading && <p className="mt-3 text-[12.5px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> Reading your brands&rsquo; top videos on TRYBE: {reading.done} of {reading.of}</p>}
-      {note && <p className="mt-3 text-[12.5px] inline-flex items-start gap-1.5" style={{ color: note.tone === 'ok' ? GREEN : '#D70015' }}>{note.tone === 'bad' && <AlertTriangle size={13} className="mt-0.5 shrink-0" />}{note.text}</p>}
+      {reading && <p className="mt-3 text-[13px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> Reading your brands&rsquo; top videos on TRYBE: {reading.done} of {reading.of}</p>}
+      {note && <p className="mt-3 text-[13px] inline-flex items-start gap-1.5" style={{ color: note.tone === 'ok' ? GREEN : '#D70015' }}>{note.tone === 'bad' && <AlertTriangle size={13} className="mt-0.5 shrink-0" />}{note.text}</p>}
 
       {rows && (
-        <p className="mt-3 text-[12.5px] tabular-nums" style={soft}>
+        <p className="mt-3 text-[13px] tabular-nums" style={soft}>
           {total.videos ? <>{total.videos} videos from {byBrand.length} brands: <b style={{ color: GREEN }}>{total.ready} with their words</b>{total.waiting ? <>, <span style={{ color: AMBER }}>{total.waiting} being written down</span></> : ''}{total.none ? `, ${total.none} with no words` : ''}.</> : 'None of your brands lists top videos on TRYBE yet.'}
         </p>
       )}
@@ -133,7 +133,7 @@ export default function TrybeBrandScripts({ brands, isAdmin }: { brands: MyBrand
           return (
             <div key={b.id} className="rounded-lg border" style={{ borderColor: 'var(--border)' }}>
               <button onClick={() => setOpen(isOpen ? null : b.id)} className="w-full flex items-center gap-2 px-3 py-2 text-left">
-                <span className="text-[13.5px] font-semibold flex-1 min-w-0 truncate">{b.name}</span>
+                <span className="text-[13px] font-semibold flex-1 min-w-0 truncate">{b.name}</span>
                 <span className="text-[12px] tabular-nums" style={soft}>{c.ready} of {c.videos} with words{c.waiting ? `, ${c.waiting} coming` : ''}</span>
                 {isOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
               </button>
@@ -148,7 +148,7 @@ export default function TrybeBrandScripts({ brands, isAdmin }: { brands: MyBrand
                           ? <img src={r.thumbnail} alt="" width={64} height={112} className="rounded object-cover shrink-0" style={{ width: 64, height: 112 }} />
                           : <div className="rounded shrink-0" style={{ width: 64, height: 112, background: 'var(--surface-hover, rgba(0,0,0,0.05))' }} />}
                         <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2 text-[11.5px]">
+                          <div className="flex flex-wrap items-center gap-2 text-[12px]">
                             {r.best_rank != null && <span className="font-semibold" style={{ color: PURPLE }}>#{r.best_rank} in TRYBE&rsquo;s Top 100</span>}
                             <span style={{ color: w.tone === 'ok' ? GREEN : w.tone === 'wait' ? AMBER : 'var(--text-soft)' }}>{w.text}</span>
                             {r.video_url && <a href={r.video_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 underline" style={{ color: PURPLE }}><Play size={11} /> Watch the video</a>}
@@ -158,7 +158,7 @@ export default function TrybeBrandScripts({ brands, isAdmin }: { brands: MyBrand
                               </button>
                             )}
                           </div>
-                          {r.script && <p className="mt-1.5 text-[12.5px] leading-relaxed whitespace-pre-line max-h-56 overflow-y-auto pr-1">{r.script}</p>}
+                          {r.script && <p className="mt-1.5 text-[13px] leading-relaxed whitespace-pre-line max-h-56 overflow-y-auto pr-1">{r.script}</p>}
                         </div>
                       </li>
                     )

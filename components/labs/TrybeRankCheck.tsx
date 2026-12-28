@@ -136,7 +136,7 @@ export default function TrybeRankCheck({ entries }: { entries: Array<{ rank: num
                   <div className="space-y-1">
                     <p>Earned in all: <span className="font-semibold tabular-nums">{usd(earned)}</span>. TRYBE&rsquo;s own words name sales for {named.length} of {r.table.length} brands{named.length ? <>, adding up to <span className="font-semibold tabular-nums">{usd(sum)}</span> as TRYBE rounds them</> : ''}.</p>
                     <div className="overflow-x-auto">
-                      <table className="w-full text-[11.5px]">
+                      <table className="w-full text-[12px]">
                         <thead><tr className="text-left" style={{ color: 'var(--text-soft)' }}><th className="pr-3 font-semibold">Brand</th><th className="pr-3 font-semibold text-right">Earned</th><th className="pr-3 font-semibold">TRYBE&rsquo;s words</th><th className="font-semibold text-right">Commission</th></tr></thead>
                         <tbody>
                           {r.table.map((t) => (

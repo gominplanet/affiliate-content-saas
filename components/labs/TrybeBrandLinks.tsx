@@ -68,7 +68,7 @@ export default function TrybeBrandLinks({ brandId, brandName, messages }: {
   if (!found.length && !digest) {
     if (!brandId) return null
     return (
-      <div className="mx-4 mt-3 rounded-xl border px-3 py-2 text-[12.5px] flex flex-wrap items-center gap-x-3 gap-y-1" style={{ borderColor: 'var(--border-2)', background: 'var(--surface-2, rgba(0,0,0,0.03))' }}>
+      <div className="mx-4 mt-3 rounded-xl border px-3 py-2 text-[13px] flex flex-wrap items-center gap-x-3 gap-y-1" style={{ borderColor: 'var(--border-2)', background: 'var(--surface-2, rgba(0,0,0,0.03))' }}>
         <FileText size={14} style={{ color: 'var(--accent)' }} />
         <span style={soft}>Did {brandName} send a PDF with instructions for its videos? Add it and Brand scripts follow it.</span>
         <button type="button" onClick={() => fileRef.current?.click()} disabled={!!busy} className="inline-flex items-center gap-1 font-semibold disabled:opacity-60" style={{ color: 'var(--accent)' }}>
@@ -95,7 +95,7 @@ export default function TrybeBrandLinks({ brandId, brandName, messages }: {
 
   const readCount = digest ? digest.links.filter((l) => l.ok).length : 0
   return (
-    <div className="mx-4 mt-3 rounded-xl border px-3 py-2.5 text-[12.5px]" style={{ borderColor: 'var(--border-2)', background: 'var(--surface-2, rgba(0,0,0,0.03))' }}>
+    <div className="mx-4 mt-3 rounded-xl border px-3 py-2.5 text-[13px]" style={{ borderColor: 'var(--border-2)', background: 'var(--surface-2, rgba(0,0,0,0.03))' }}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <FileText size={14} style={{ color: 'var(--accent)' }} />
         <span className="font-semibold">{brandName} sent {found.length} link{found.length === 1 ? '' : 's'}{counts ? `: ${counts}` : ''}.</span>

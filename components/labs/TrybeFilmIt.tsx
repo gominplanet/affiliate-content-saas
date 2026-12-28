@@ -81,14 +81,14 @@ export default function TrybeFilmIt({ script, onClose }: { script: FilmScript; o
         <Clapperboard size={18} style={{ color: '#5EEAD4' }} />
         <div className="min-w-0 flex-1">
           <p className="text-[13px] font-semibold truncate">{script.title}</p>
-          <p className="text-[11.5px]" style={{ color: '#8FA3A5' }}>{onBroll ? 'B-roll shot list' : at === 0 || at === lines.length - 1 ? `${label}, line ${at + 1} of ${lines.length}` : `Line ${at + 1} of ${lines.length}`}</p>
+          <p className="text-[12px]" style={{ color: '#8FA3A5' }}>{onBroll ? 'B-roll shot list' : at === 0 || at === lines.length - 1 ? `${label}, line ${at + 1} of ${lines.length}` : `Line ${at + 1} of ${lines.length}`}</p>
         </div>
-        <button type="button" onClick={() => setPrompt('camera')} className="hidden min-[420px]:inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-[13px] font-bold" style={{ background: '#EF4444', color: '#fff' }}><Video size={15} /> Teleprompter</button>
-        <button type="button" onClick={() => setPrompt('voice')} className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-[13px] font-bold" style={{ background: 'rgba(255,255,255,0.1)' }} aria-label="Teleprompter, voice only"><Mic size={15} /> <span className="max-[419px]:hidden">Voice only</span></button>
+        <button type="button" onClick={() => setPrompt('camera')} className="hidden min-[420px]:inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-[13px] font-semibold" style={{ background: '#EF4444', color: '#fff' }}><Video size={15} /> Teleprompter</button>
+        <button type="button" onClick={() => setPrompt('voice')} className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-[13px] font-semibold" style={{ background: 'rgba(255,255,255,0.1)' }} aria-label="Teleprompter, voice only"><Mic size={15} /> <span className="max-[419px]:hidden">Voice only</span></button>
         <button type="button" onClick={onClose} aria-label="Close" className="rounded-full p-2" style={{ background: 'rgba(255,255,255,0.08)' }}><X size={18} /></button>
       </div>
       {/* On a narrow phone, the camera teleprompter gets its own row. */}
-      <div className="min-[420px]:hidden px-4 pb-3"><button type="button" onClick={() => setPrompt('camera')} className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-[14px] font-bold" style={{ background: '#EF4444', color: '#fff' }}><Video size={16} /> Film it with the teleprompter</button></div>
+      <div className="min-[420px]:hidden px-4 pb-3"><button type="button" onClick={() => setPrompt('camera')} className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-[14px] font-semibold" style={{ background: '#EF4444', color: '#fff' }}><Video size={16} /> Film it with the teleprompter</button></div>
       {prompt && (
         <PromptStudio keep title={script.title} subtitle={prompt === 'camera' ? 'Talking to camera, saved to this device' : 'Voice, saved to this device'} parts={lineParts(script.say)} camera={prompt === 'camera'}
           onAll={(t) => { saveFile(t); setPrompt(null) }}
@@ -105,17 +105,17 @@ export default function TrybeFilmIt({ script, onClose }: { script: FilmScript; o
           <button type="button" aria-label="Previous line" onClick={back} className="absolute inset-y-0 left-0 w-1/3 cursor-w-resize" />
           <button type="button" aria-label="Next line" onClick={next} className="absolute inset-y-0 right-0 w-1/3 cursor-e-resize" />
           {at > 0 && <p className="text-[15px] sm:text-[18px] mb-6 max-w-[900px] leading-snug" style={{ color: '#5C6F71' }}>{lines[at - 1]}</p>}
-          <p className="font-bold max-w-[1000px]" style={{ fontFamily: 'var(--font-sora), var(--font-jakarta), system-ui, sans-serif', fontSize: 'clamp(30px, 6vw, 72px)', lineHeight: 1.12, letterSpacing: '-0.02em', textWrap: 'balance' as never }}>{line}</p>
+          <p className="font-semibold max-w-[1000px]" style={{ fontFamily: 'var(--font-sora), var(--font-jakarta), system-ui, sans-serif', fontSize: 'clamp(30px, 6vw, 72px)', lineHeight: 1.12, letterSpacing: '-0.02em', textWrap: 'balance' as never }}>{line}</p>
           {at === 0 && script.shot && <p className="text-[14px] sm:text-[16px] mt-6 max-w-[760px] inline-flex items-start gap-2 text-left" style={{ color: '#5EEAD4' }}><Camera size={16} className="mt-1 shrink-0" /> First 2 seconds: {script.shot}</p>}
           {/* THE HOOK IS THREE THINGS: the words, the picture, and the text on
               screen, which goes on in the edit. */}
-          {at === 0 && script.onScreen && <p className="text-[14px] sm:text-[16px] mt-3 max-w-[760px] inline-flex items-center gap-2 text-left" style={{ color: '#8FA3A5' }}><Type size={16} className="shrink-0" /> On screen: <span className="rounded-md px-2 py-0.5 font-extrabold" style={{ background: '#fff', color: '#0B1416' }}>{script.onScreen}</span></p>}
+          {at === 0 && script.onScreen && <p className="text-[14px] sm:text-[16px] mt-3 max-w-[760px] inline-flex items-center gap-2 text-left" style={{ color: '#8FA3A5' }}><Type size={16} className="shrink-0" /> On screen: <span className="rounded-md px-2 py-0.5 font-semibold" style={{ background: '#fff', color: '#0B1416' }}>{script.onScreen}</span></p>}
           {at < lines.length - 1 && <p className="text-[15px] sm:text-[18px] mt-6 max-w-[900px] leading-snug" style={{ color: '#5C6F71' }}>{lines[at + 1]}</p>}
         </div>
       ) : (
         <div className="flex-1 overflow-y-auto px-4 sm:px-8 py-8">
           <div className="max-w-[760px] mx-auto">
-            <p className="text-[22px] sm:text-[28px] font-bold" style={{ fontFamily: 'var(--font-sora), var(--font-jakarta), system-ui, sans-serif' }}>Now the B-roll</p>
+            <p className="text-[22px] sm:text-[28px] font-semibold" style={{ fontFamily: 'var(--font-sora), var(--font-jakarta), system-ui, sans-serif' }}>Now the B-roll</p>
             <p className="text-[14px] mt-1" style={{ color: '#8FA3A5' }}>Film each shot on its own, a few seconds each. Tick it when it is in the can.</p>
             <ul className="mt-6 flex flex-col gap-2.5">
               {script.broll.map((b, i) => {
@@ -141,8 +141,8 @@ export default function TrybeFilmIt({ script, onClose }: { script: FilmScript; o
         <button type="button" onClick={back} disabled={at === 0} className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-[14px] font-semibold disabled:opacity-30" style={{ background: 'rgba(255,255,255,0.08)' }}><ChevronLeft size={16} /> Back</button>
         <span className="text-[12px] hidden sm:inline" style={{ color: '#5C6F71' }}>Arrow keys or a tap on either side move through it</span>
         {at < steps - 1
-          ? <button type="button" onClick={next} className="inline-flex items-center gap-1.5 rounded-xl px-5 py-2.5 text-[14px] font-bold" style={{ background: '#2DD4BF', color: '#0B1213' }}>{at === lines.length - 1 && script.broll.length ? 'B-roll' : 'Next line'} <ChevronRight size={16} /></button>
-          : <button type="button" onClick={onClose} className="inline-flex items-center gap-1.5 rounded-xl px-5 py-2.5 text-[14px] font-bold" style={{ background: '#2DD4BF', color: '#0B1213' }}><Check size={16} /> Done</button>}
+          ? <button type="button" onClick={next} className="inline-flex items-center gap-1.5 rounded-xl px-5 py-2.5 text-[14px] font-semibold" style={{ background: '#2DD4BF', color: '#0B1213' }}>{at === lines.length - 1 && script.broll.length ? 'B-roll' : 'Next line'} <ChevronRight size={16} /></button>
+          : <button type="button" onClick={onClose} className="inline-flex items-center gap-1.5 rounded-xl px-5 py-2.5 text-[14px] font-semibold" style={{ background: '#2DD4BF', color: '#0B1213' }}><Check size={16} /> Done</button>}
       </div>
     </div>,
     document.body,

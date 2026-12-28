@@ -51,7 +51,7 @@ const GREEN = '#15803D'
 const soft = { color: 'var(--text-3)' }
 const card = 'rounded-2xl border p-4'
 const cardStyle = { borderColor: 'var(--border)', background: 'var(--surface)' }
-const bigBtn = 'w-full inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-[16px] font-bold disabled:opacity-60'
+const bigBtn = 'w-full inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-[16px] font-semibold disabled:opacity-60'
 
 /** A clip's length and shape, read by the phone's own player (an upright phone video reads taller than wide). */
 /** "2 hooks, 1 body, 1 ending". */
@@ -116,7 +116,7 @@ export default function TrybePhone({ onFull }: { onFull: () => void }) {
       {set ? <SetView key={set.id} set={set} onBack={() => setSet(null)} /> : starting ? <PhoneNewSet onBack={() => setStarting(false)} onMade={(s) => { setStarting(false); setSet(s) }} /> : (
         <>
           <section className={card} style={cardStyle}>
-            <h1 className="text-[22px] font-extrabold leading-tight">TRYBE on your phone</h1>
+            <h1 className="text-[22px] font-semibold leading-tight">TRYBE on your phone</h1>
             <p className="text-[15px] mt-1.5" style={{ color: 'var(--text-2, var(--text))' }}>
               Start a video, get a script, and record it with the teleprompter: your voice, or you on camera. Then film the B-roll. {appSend ? 'Send a finished video to a brand below, right from this app.' : 'Sending to brands happens on your computer, where SCOUT runs.'}
             </p>
@@ -151,11 +151,11 @@ function Deadlines() {
   const urgent = items.filter((x) => x.days <= 3).length
   return (
     <section className={card} style={{ ...cardStyle, borderColor: urgent ? '#DC2626' : 'var(--border)', borderWidth: urgent ? 2 : 1 }} aria-label="Deadlines">
-      <h2 className="text-[18px] font-extrabold" style={{ color: urgent ? '#DC2626' : 'var(--text)' }}>Deadlines: {urgent ? `${urgent} late or due within 3 days` : `${items.length} due this week`}</h2>
+      <h2 className="text-[18px] font-semibold" style={{ color: urgent ? '#DC2626' : 'var(--text)' }}>Deadlines: {urgent ? `${urgent} late or due within 3 days` : `${items.length} due this week`}</h2>
       <ul className="mt-2.5 grid gap-2">
         {items.slice(0, 6).map((x) => (
           <li key={x.key} className="flex items-center gap-3 rounded-xl border px-3 py-2.5" style={{ borderColor: x.days <= 3 ? BUCKET_COLOR[x.bucket] : 'var(--border)' }}>
-            <span className="shrink-0 rounded-lg px-2 py-1 text-[13px] font-extrabold text-center min-w-[6.2rem]" style={{ background: BUCKET_COLOR[x.bucket], color: '#fff' }}>{countdownWords(x.days)}</span>
+            <span className="shrink-0 rounded-lg px-2 py-1 text-[13px] font-semibold text-center min-w-[6.2rem]" style={{ background: BUCKET_COLOR[x.bucket], color: '#fff' }}>{countdownWords(x.days)}</span>
             <span className="min-w-0 flex-1">
               <span className="block text-[15px] font-semibold truncate">{x.product}</span>
               <span className="block text-[13px]" style={soft}>{x.brand}</span>
@@ -193,7 +193,7 @@ function Waiting() {
   )
   return (
     <section className={card} style={cardStyle} aria-label="Waiting for you">
-      <h2 className="text-[18px] font-bold">Waiting for you</h2>
+      <h2 className="text-[18px] font-semibold">Waiting for you</h2>
       {err && <p className="text-[14px] mt-2 inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={15} className="mt-0.5 shrink-0" /> MVP could not read what is waiting: {err}</p>}
       {!a && !err && <p className="text-[14px] mt-2 inline-flex items-center gap-1.5" style={soft}><Loader2 size={14} className="animate-spin" /> Reading...</p>}
       {a && (
@@ -234,7 +234,7 @@ function Film({ onOpen, onNew }: { onOpen: (s: PhoneSet) => void; onNew: () => v
   }, [])
   return (
     <section className={card} style={cardStyle} aria-label="Film">
-      <h2 className="text-[18px] font-bold inline-flex items-center gap-2"><Clapperboard size={18} style={{ color: ACCENT }} /> Film</h2>
+      <h2 className="text-[18px] font-semibold inline-flex items-center gap-2"><Clapperboard size={18} style={{ color: ACCENT }} /> Film</h2>
       {locked && (
         <div className="mt-2 space-y-3">
           <p className="text-[15px]">The Video Builder writes your scripts, then cuts your recordings into finished videos. It comes with {TRYBE_PLAN_NAME} and MVP Pro.</p>
@@ -437,14 +437,14 @@ function SetView({ set, onBack }: { set: PhoneSet; onBack: () => void }) {
     ...s.ctas.map((c) => ({ id: c.id, kind: 'Ending', say: c.say })),
   ] : []
   const chip = (done: boolean, text: string) => (
-    <span className="shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12.5px] font-semibold" style={done ? { background: 'rgb(var(--brand-rgb) / 0.12)', color: ACCENT } : { background: 'var(--surface-2, rgba(0,0,0,.05))', color: 'var(--text-3)' }}>
+    <span className="shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[13px] font-semibold" style={done ? { background: 'rgb(var(--brand-rgb) / 0.12)', color: ACCENT } : { background: 'var(--surface-2, rgba(0,0,0,.05))', color: 'var(--text-3)' }}>
       {done && <Check size={13} />} {text}
     </span>
   )
   const step = (n: number, title: string, status: React.ReactNode) => (
     <div className="flex items-center gap-3">
-      <span className="w-8 h-8 shrink-0 rounded-full inline-flex items-center justify-center text-[15px] font-extrabold" style={{ background: ACCENT, color: '#fff' }} aria-hidden>{n}</span>
-      <h2 className="text-[19px] font-extrabold leading-tight flex-1 min-w-0">{title}</h2>
+      <span className="w-8 h-8 shrink-0 rounded-full inline-flex items-center justify-center text-[15px] font-semibold" style={{ background: ACCENT, color: '#fff' }} aria-hidden>{n}</span>
+      <h2 className="text-[19px] font-semibold leading-tight flex-1 min-w-0">{title}</h2>
       {status}
     </div>
   )
@@ -463,8 +463,8 @@ function SetView({ set, onBack }: { set: PhoneSet; onBack: () => void }) {
       <div className="flex items-center gap-2">
         <button onClick={onBack} aria-label="All sets" className="w-11 h-11 -ml-2 shrink-0 inline-flex items-center justify-center rounded-full" style={{ color: ACCENT }}><ArrowLeft size={22} /></button>
         <div className="min-w-0">
-          <h1 className="text-[20px] font-extrabold leading-tight truncate">{set.brandName || 'A brand'}: {set.product}</h1>
-          <p className="text-[13.5px]" style={soft}>{voice ? 'Voiceover video' : 'Talking to camera, vertical'}</p>
+          <h1 className="text-[20px] font-semibold leading-tight truncate">{set.brandName || 'A brand'}: {set.product}</h1>
+          <p className="text-[13px]" style={soft}>{voice ? 'Voiceover video' : 'Talking to camera, vertical'}</p>
         </div>
       </div>
       <div className="flex flex-wrap gap-1.5" aria-label="Progress">
@@ -482,21 +482,21 @@ function SetView({ set, onBack }: { set: PhoneSet; onBack: () => void }) {
             edited where it is, or a whole new script with a new B-roll list. */}
         {lines.length > 0 && !newScript && (
           <details className="mt-3 rounded-xl" style={{ background: 'rgb(var(--brand-rgb) / 0.05)' }}>
-            <summary className="cursor-pointer px-3.5 py-3 text-[15px] font-bold" style={{ color: ACCENT }}>The script ({lines.length} parts): read it or change it</summary>
+            <summary className="cursor-pointer px-3.5 py-3 text-[15px] font-semibold" style={{ color: ACCENT }}>The script ({lines.length} parts): read it or change it</summary>
             <ol className="px-3.5 pb-3.5 grid gap-3">
               {lines.map((l) => (
                 <li key={l.id}>
                   <div className="flex items-center gap-2">
-                    <p className="text-[12px] font-bold uppercase tracking-wider flex-1" style={{ color: ACCENT }}>{l.id} · {l.kind}</p>
+                    <p className="text-[12px] font-semibold flex-1" style={{ color: ACCENT }}>{l.id} · {l.kind}</p>
                     {editing !== l.id && <button onClick={() => { setEditing(l.id); setDraft(l.say); setEditNote(null) }} disabled={!!editBusy} className="inline-flex items-center gap-1 rounded-full border px-3 min-h-[34px] text-[13px] font-semibold" style={{ borderColor: 'var(--border)', color: ACCENT }}><Pencil size={13} /> Edit</button>}
                   </div>
                   {editing === l.id ? (
                     <div className="mt-1.5 grid gap-2">
                       <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={l.kind === 'Body' ? 6 : 3} className="w-full rounded-xl border px-3 py-2.5 text-[16px] leading-snug bg-transparent" style={{ borderColor: ACCENT }} autoFocus />
-                      {l.kind === 'Body' && <p className="text-[12.5px]" style={soft}>One line per line: each is read on its own.</p>}
+                      {l.kind === 'Body' && <p className="text-[13px]" style={soft}>One line per line: each is read on its own.</p>}
                       <div className="grid grid-cols-2 gap-2">
                         <button onClick={() => { setEditing(null); setEditNote(null) }} disabled={!!editBusy} className="rounded-xl border min-h-[46px] text-[15px] font-semibold" style={{ borderColor: 'var(--border)' }}>Cancel</button>
-                        <button onClick={() => void saveEdit(l.id)} disabled={!!editBusy || !draft.trim()} className="rounded-xl min-h-[46px] text-[15px] font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-50" style={{ background: ACCENT, color: '#fff' }}>{editBusy ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />} Save</button>
+                        <button onClick={() => void saveEdit(l.id)} disabled={!!editBusy || !draft.trim()} className="rounded-xl min-h-[46px] text-[15px] font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50" style={{ background: ACCENT, color: '#fff' }}>{editBusy ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />} Save</button>
                       </div>
                     </div>
                   ) : <p className="text-[17px] leading-snug whitespace-pre-line">{l.say}</p>}
@@ -509,7 +509,7 @@ function SetView({ set, onBack }: { set: PhoneSet; onBack: () => void }) {
         {/* WHAT THE SCRIPT FOLLOWED: the brand's brief and chat, or that MVP had none. */}
         {s && !newScript && followed && (() => {
           const w = directionWords(followed, set.brandName || 'the brand')
-          return <p className="text-[13.5px] mt-2 flex items-start gap-1.5" style={{ color: w.tone === 'ok' ? GREEN : AMBER }}>{w.tone === 'ok' ? <MessageCircle size={15} className="mt-0.5 shrink-0" /> : <AlertTriangle size={15} className="mt-0.5 shrink-0" />} <span>{w.text}</span></p>
+          return <p className="text-[13px] mt-2 flex items-start gap-1.5" style={{ color: w.tone === 'ok' ? GREEN : AMBER }}>{w.tone === 'ok' ? <MessageCircle size={15} className="mt-0.5 shrink-0" /> : <AlertTriangle size={15} className="mt-0.5 shrink-0" />} <span>{w.text}</span></p>
         })()}
         {s && !newScript && (
           <button onClick={() => { setNewScript(true); setEditing(null) }} className="mt-2 w-full inline-flex items-center justify-center gap-2 min-h-[44px] text-[15px] font-semibold" style={{ color: ACCENT }}><Wand2 size={16} /> New script, and new B-roll to film</button>
@@ -519,7 +519,7 @@ function SetView({ set, onBack }: { set: PhoneSet; onBack: () => void }) {
         <button onClick={() => { setSaid(null); setStudio(true) }} disabled={!!busy} className={`${bigBtn} mt-3 min-h-[58px] text-[17px]`} style={{ background: RED, color: '#fff' }}>
           {voice ? <Mic size={20} /> : <Video size={20} />} {voice ? 'Record with the teleprompter' : 'Film with the teleprompter'}
         </button>
-        <p className="text-[13.5px] mt-2 text-center" style={soft}>{s ? 'The script scrolls at your pace while you record' : 'No script: each card says what to say, in your words'}. One part at a time, or every part in one go.</p>
+        <p className="text-[13px] mt-2 text-center" style={soft}>{s ? 'The script scrolls at your pace while you record' : 'No script: each card says what to say, in your words'}. One part at a time, or every part in one go.</p>
         {!voice && (
           <label className="mt-2 w-full inline-flex items-center justify-center gap-2 min-h-[44px] text-[15px] font-semibold cursor-pointer" style={{ color: ACCENT, opacity: busy ? 0.6 : 1 }}>
             <Camera size={16} /> Or film with your camera app
@@ -535,8 +535,8 @@ function SetView({ set, onBack }: { set: PhoneSet; onBack: () => void }) {
         {/* A take that was not sent stays here: sent again, or saved to the phone. */}
         {unsent && !busy && (
           <div className="mt-2 grid grid-cols-2 gap-2">
-            <button onClick={() => void sendAll(unsent)} className="rounded-xl min-h-[48px] text-[15px] font-bold inline-flex items-center justify-center gap-1.5" style={{ background: ACCENT, color: '#fff' }}><RotateCcw size={16} /> Send it again</button>
-            <a href={unsent.url} download={unsent.file.name} className="rounded-xl min-h-[48px] text-[15px] font-bold inline-flex items-center justify-center gap-1.5 border" style={{ borderColor: 'var(--border)', color: ACCENT }}><Download size={16} /> Keep a copy</a>
+            <button onClick={() => void sendAll(unsent)} className="rounded-xl min-h-[48px] text-[15px] font-semibold inline-flex items-center justify-center gap-1.5" style={{ background: ACCENT, color: '#fff' }}><RotateCcw size={16} /> Send it again</button>
+            <a href={unsent.url} download={unsent.file.name} className="rounded-xl min-h-[48px] text-[15px] font-semibold inline-flex items-center justify-center gap-1.5 border" style={{ borderColor: 'var(--border)', color: ACCENT }}><Download size={16} /> Keep a copy</a>
           </div>
         )}
         {nextRoll && !busy && (
@@ -605,10 +605,10 @@ function SetView({ set, onBack }: { set: PhoneSet; onBack: () => void }) {
             })}
           </ul>
         )}
-        <p className="text-[13.5px] mt-3" style={soft}>Download keeps a copy on this phone: a clip filmed from the browser is not always saved to your camera roll.</p>
+        <p className="text-[13px] mt-3" style={soft}>Download keeps a copy on this phone: a clip filmed from the browser is not always saved to your camera roll.</p>
         <div className="mt-3 rounded-xl px-3.5 py-3 flex items-start gap-2.5" style={{ background: 'rgb(var(--brand-rgb) / 0.06)' }}>
           <Monitor size={18} className="mt-0.5 shrink-0" style={{ color: ACCENT }} />
-          <p className="text-[14.5px]"><b>Then, on your computer:</b> open <b>Videos, Current edits</b>. This set is there with what you sent, and <b>Make the videos</b> opens it ready to make.</p>
+          <p className="text-[14px]"><b>Then, on your computer:</b> open <b>Videos, Current edits</b>. This set is there with what you sent, and <b>Make the videos</b> opens it ready to make.</p>
         </div>
       </section>
     </>
@@ -707,7 +707,7 @@ function GetScripts({ set, onScripts, fresh = false, counts: startCounts, onCanc
       <span className="text-[15px] font-semibold">{label}</span>
       <span className="inline-flex items-center gap-1">
         <button type="button" onClick={() => setCounts((c) => ({ ...c, [k]: Math.max(lo, c[k] - 1) }))} disabled={counts[k] <= lo || !!busy} className="w-10 h-10 rounded-full border inline-flex items-center justify-center disabled:opacity-40" style={{ borderColor: 'var(--border)' }} aria-label={`Fewer ${label.toLowerCase()}`}><Minus size={16} /></button>
-        <span className="w-7 text-center text-[16px] font-bold tabular-nums">{counts[k]}</span>
+        <span className="w-7 text-center text-[16px] font-semibold tabular-nums">{counts[k]}</span>
         <button type="button" onClick={() => setCounts((c) => ({ ...c, [k]: Math.min(6, c[k] + 1) }))} disabled={counts[k] >= 6 || !!busy} className="w-10 h-10 rounded-full border inline-flex items-center justify-center disabled:opacity-40" style={{ borderColor: 'var(--border)' }} aria-label={`More ${label.toLowerCase()}`}><Plus size={16} /></button>
       </span>
     </div>
@@ -715,7 +715,7 @@ function GetScripts({ set, onScripts, fresh = false, counts: startCounts, onCanc
 
   return (
     <div className="mt-3 rounded-xl p-3.5" style={{ background: 'rgb(var(--brand-rgb) / 0.06)' }}>
-      <p className="text-[16px] font-bold inline-flex items-center gap-2"><ScrollText size={18} style={{ color: ACCENT }} /> {fresh ? 'A new script' : 'Want a script?'}</p>
+      <p className="text-[16px] font-semibold inline-flex items-center gap-2"><ScrollText size={18} style={{ color: ACCENT }} /> {fresh ? 'A new script' : 'Want a script?'}</p>
       <p className="text-[14px] mt-1" style={{ color: 'var(--text-2, var(--text))' }}>
         {fresh ? 'MVP writes new hooks, bodies and CTAs, none of them like the ones this set has, and a new list of B-roll to film. It replaces the script on this set, on your computer too. Parts you already sent stay in the set.'
           : rules == null ? 'Checking what MVP knows about this brand...'
@@ -726,7 +726,7 @@ function GetScripts({ set, onScripts, fresh = false, counts: startCounts, onCanc
       {/* WHAT IT WILL FOLLOW (lib/brand-direction; Seb, 2026-12-02: the brief "always", the chat's latest hooks and ideas): the phone cannot read TRYBE, so how fresh it is is said. */}
       {(rules || inMemory) && follows && (() => {
         const w = directionWords(follows, brand, true)
-        return <p className="text-[13.5px] mt-2 flex items-start gap-1.5" style={{ color: w.tone === 'ok' ? GREEN : AMBER }}>{w.tone === 'ok' ? <MessageCircle size={15} className="mt-0.5 shrink-0" /> : <AlertTriangle size={15} className="mt-0.5 shrink-0" />} <span>{w.text}{w.tone === 'ok' ? ' Saved to memory from your computer: if they sent something newer, press Save brand info to memory on TRYBE\u2019s Today page there first.' : ''}</span></p>
+        return <p className="text-[13px] mt-2 flex items-start gap-1.5" style={{ color: w.tone === 'ok' ? GREEN : AMBER }}>{w.tone === 'ok' ? <MessageCircle size={15} className="mt-0.5 shrink-0" /> : <AlertTriangle size={15} className="mt-0.5 shrink-0" />} <span>{w.text}{w.tone === 'ok' ? ' Saved to memory from your computer: if they sent something newer, press Save brand info to memory on TRYBE\u2019s Today page there first.' : ''}</span></p>
       })()}
       {/* SCRIPTS ALREADY WRITTEN IN SCRIPT WRITER, ready to take in (Seb, 2026-12-02). */}
       <div className="mt-3"><StudioFromWriter<{ scripts: ModularScripts | null }> big hideEmpty projectId={set.id} brandName={brand} product={set.product} videoType={set.videoType} onProject={(p) => { if (p.scripts) onScripts(p.scripts, null) }} /></div>
@@ -783,7 +783,7 @@ function Winning() {
   return (
     <section className="space-y-3" aria-label="What is winning on TRYBE">
       <div className={card} style={cardStyle}>
-        <h2 className="text-[18px] font-bold inline-flex items-center gap-2"><Trophy size={18} style={{ color: ACCENT }} /> The Top 100 today</h2>
+        <h2 className="text-[18px] font-semibold inline-flex items-center gap-2"><Trophy size={18} style={{ color: ACCENT }} /> The Top 100 today</h2>
         {err && <p className="text-[14px] mt-2" style={soft}>{err}</p>}
         {!rows && !err && <p className="text-[14px] mt-2 inline-flex items-center gap-1.5" style={soft}><Loader2 size={14} className="animate-spin" /> Reading the Top 100...</p>}
         {rows && rows.length === 0 && <p className="text-[14px] mt-2" style={soft}>No Top 100 saved yet.</p>}
@@ -793,7 +793,7 @@ function Winning() {
             <ol className="mt-2">
               {rows.map((b) => (
                 <li key={b.id} className="flex items-baseline gap-3 py-2 border-t first:border-t-0" style={{ borderColor: 'var(--border)' }}>
-                  <span className="w-9 shrink-0 text-[15px] font-bold tabular-nums" style={{ color: ACCENT }}>#{b.today}</span>
+                  <span className="w-9 shrink-0 text-[15px] font-semibold tabular-nums" style={{ color: ACCENT }}>#{b.today}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-[16px] font-semibold truncate">{b.name}</span>
                     <span className="block text-[13px]" style={soft}>{b.runNow > 1 ? `${b.runNow} days in a row` : b.move != null ? 'Back in today' : 'New today'}{b.runNow > 1 && b.move ? ` · ${b.move > 0 ? `up ${b.move}` : `down ${-b.move}`} this week` : ''}</span>
@@ -813,14 +813,14 @@ function Winning() {
 function OnComputer({ onFull }: { onFull: () => void }) {
   return (
     <section className={card} style={cardStyle} aria-label="On your computer">
-      <h2 className="text-[18px] font-bold inline-flex items-center gap-2"><Monitor size={18} style={{ color: ACCENT }} /> On your computer, in Chrome</h2>
+      <h2 className="text-[18px] font-semibold inline-flex items-center gap-2"><Monitor size={18} style={{ color: ACCENT }} /> On your computer, in Chrome</h2>
       <ul className="mt-2 grid gap-1.5 text-[15px] list-disc pl-5">
         <li>Finding brands and sending your requests</li>
         <li>Answering brands in your chats</li>
         <li>Uploading finished videos to TRYBE, samples and earnings</li>
         <li>Making videos from your recordings and sending them to the brand</li>
       </ul>
-      <p className="text-[13.5px] mt-2" style={soft}>They run through SCOUT, MVP&rsquo;s free Chrome extension, in your own TRYBE account. Phones cannot add Chrome extensions.</p>
+      <p className="text-[13px] mt-2" style={soft}>They run through SCOUT, MVP&rsquo;s free Chrome extension, in your own TRYBE account. Phones cannot add Chrome extensions.</p>
       <button onClick={onFull} className="mt-3 text-[14px] font-semibold underline" style={{ color: ACCENT }}>Open the full TRYBE page here anyway</button>
     </section>
   )
@@ -833,8 +833,8 @@ function OnComputer({ onFull }: { onFull: () => void }) {
 function AppSend() {
   return (
     <section className={card} style={cardStyle} aria-label="Send to a brand">
-      <h2 className="text-[18px] font-bold inline-flex items-center gap-2"><Upload size={18} style={{ color: ACCENT }} /> Send to a brand</h2>
-      <p className="text-[13.5px] mt-1 mb-3" style={soft}>Pick a finished video, choose the brand, and send it to TRYBE from this phone. The first time, the app asks you to sign in to TRYBE.</p>
+      <h2 className="text-[18px] font-semibold inline-flex items-center gap-2"><Upload size={18} style={{ color: ACCENT }} /> Send to a brand</h2>
+      <p className="text-[13px] mt-1 mb-3" style={soft}>Pick a finished video, choose the brand, and send it to TRYBE from this phone. The first time, the app asks you to sign in to TRYBE.</p>
       <TrybeUpload />
     </section>
   )

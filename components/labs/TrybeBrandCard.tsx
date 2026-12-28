@@ -114,7 +114,7 @@ export default function TrybeBrandCard({ chatName, chatRaw, directory, canStats,
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {card?.logo && <img src={card.logo} alt="" className="w-7 h-7 rounded-full object-cover bg-white" />}
         <BrandName id={brand.id} name={card?.name || brand.name} className="text-[13px] font-semibold" />
-        {card?.pay && <span className="text-[11.5px] rounded-full px-2 py-0.5" style={{ background: 'rgba(22,163,74,0.12)', color: '#15803d' }}>{card.pay}</span>}
+        {card?.pay && <span className="text-[12px] rounded-full px-2 py-0.5" style={{ background: 'rgba(22,163,74,0.12)', color: '#15803d' }}>{card.pay}</span>}
         <span className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1">
           <a href={page} target="_blank" rel="noopener noreferrer" className={link} style={{ color: PURPLE }}
             title="The brand's own page on TRYBE: Request Sample, Creative Brief, Commission Program, Create Content">
@@ -122,7 +122,7 @@ export default function TrybeBrandCard({ chatName, chatRaw, directory, canStats,
           </a>
           {website
             ? <a href={website} target="_blank" rel="noopener noreferrer" className={link} style={{ color: PURPLE }}><Globe size={12} /> Website <ExternalLink size={10} /></a>
-            : cardRead !== 'reading' && <span className="text-[11.5px]" style={{ color: 'var(--text-2)' }}>No website on TRYBE</span>}
+            : cardRead !== 'reading' && <span className="text-[12px]" style={{ color: 'var(--text-2)' }}>No website on TRYBE</span>}
           {/* The same Meta ads link as on Find brands (Seb, 2026-10-17: "next
               to the website link we should again have the meta ads link"). */}
           <a href={adLibraryUrl(card?.name || brand.name)} target="_blank" rel="noopener noreferrer" className={link} style={{ color: PURPLE }}
@@ -133,11 +133,11 @@ export default function TrybeBrandCard({ chatName, chatRaw, directory, canStats,
       </div>
       <AmazonLine amazon={amz.brand(brand.id)} />
       <AmazonFilmedList products={amz.brand(brand.id)?.products} title={`Your Amazon videos of ${brand.name}`} />
-      <p className="text-[11.5px] mt-1.5" style={{ color: 'var(--text-2)' }}>
+      <p className="text-[12px] mt-1.5" style={{ color: 'var(--text-2)' }}>
         Request a sample, read the creative brief and see the commission program on the brand page.
         {brand.source !== 'chat' && <> Matched by name{brand.source === 'joined' ? ' to a brand you joined' : ' to MVP’s brand list'}; if it is the wrong brand, use the search on TRYBE.</>}
       </p>
-      {cardRead === 'reading' && <p className="text-[11.5px] mt-1 inline-flex items-center gap-1" style={{ color: 'var(--text-2)' }}><Loader2 size={11} className="animate-spin" /> Reading the brand&rsquo;s details on TRYBE</p>}
+      {cardRead === 'reading' && <p className="text-[12px] mt-1 inline-flex items-center gap-1" style={{ color: 'var(--text-2)' }}><Loader2 size={11} className="animate-spin" /> Reading the brand&rsquo;s details on TRYBE</p>}
       {(card?.brief || card?.briefUrl) && (
         <div className="mt-2">
           {card.briefUrl && <a href={card.briefUrl} target="_blank" rel="noopener noreferrer" className={link} style={{ color: PURPLE }}><FileText size={12} /> Open the creative brief <ExternalLink size={10} /></a>}
@@ -145,7 +145,7 @@ export default function TrybeBrandCard({ chatName, chatRaw, directory, canStats,
             <button onClick={() => setBriefOpen((v) => !v)} className={`${link} ${card.briefUrl ? 'ml-3' : ''}`} style={{ color: PURPLE }}>
               <FileText size={12} /> {briefOpen ? 'Hide the brief' : 'Read the brief here'} <ChevronDown size={12} className={briefOpen ? 'rotate-180' : ''} />
             </button>
-            {briefOpen && <p className="mt-1.5 text-[12.5px] whitespace-pre-line max-h-60 overflow-y-auto break-words [overflow-wrap:anywhere]">{card.brief}</p>}
+            {briefOpen && <p className="mt-1.5 text-[13px] whitespace-pre-line max-h-60 overflow-y-auto break-words [overflow-wrap:anywhere]">{card.brief}</p>}
           </>)}
         </div>
       )}

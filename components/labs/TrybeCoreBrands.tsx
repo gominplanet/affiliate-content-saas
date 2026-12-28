@@ -47,10 +47,10 @@ export default function TrybeCoreBrands({ canRead }: { canRead: boolean }) {
   const soft = { color: 'var(--text-soft)' }
   const row = (r: CoreRow, kind: 'core' | 'rising' | 'quiet') => (
     <li key={r.id} className="py-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5">
-      <BrandName id={r.id} name={r.name} className="text-[13.5px] font-semibold min-w-[8rem] flex-1" />
+      <BrandName id={r.id} name={r.name} className="text-[13px] font-semibold min-w-[8rem] flex-1" />
       {kind !== 'quiet'
-        ? <span className="text-[12.5px] tabular-nums font-semibold" style={{ color: GREEN }}>{usd(r.month)} in the last 30 days{r.share != null ? ` (${Math.round(r.share * 100)}%)` : ''}</span>
-        : <span className="text-[12.5px] tabular-nums" style={{ color: AMBER }}>Nothing in the last 30 days</span>}
+        ? <span className="text-[13px] tabular-nums font-semibold" style={{ color: GREEN }}>{usd(r.month)} in the last 30 days{r.share != null ? ` (${Math.round(r.share * 100)}%)` : ''}</span>
+        : <span className="text-[13px] tabular-nums" style={{ color: AMBER }}>Nothing in the last 30 days</span>}
       <span className="text-[12px] tabular-nums" style={soft}>{r.before > 0 ? `${usd(r.before)} before` : 'Nothing before'}</span>
     </li>
   )
@@ -61,31 +61,31 @@ export default function TrybeCoreBrands({ canRead }: { canRead: boolean }) {
         <p className="text-[15px] font-semibold flex-1">Your core brands{read ? `: ${read.core.length} of ${goal}` : ''}</p>
         <label data-tour="cb-goal" className="text-[12px] inline-flex items-center gap-1.5" style={soft}>
           Goal
-          <select value={goal} onChange={(e) => choose(Number(e.target.value))} className="rounded-lg border px-2 py-1 text-[12.5px] bg-transparent" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>
+          <select value={goal} onChange={(e) => choose(Number(e.target.value))} className="rounded-lg border px-2 py-1 text-[13px] bg-transparent" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>
             {CORE_GOALS.map((n) => <option key={n} value={n}>{n} brands</option>)}
           </select>
         </label>
         {canRead && <button type="button" onClick={() => void load()} disabled={loading} aria-label="Read again from TRYBE" className="rounded-lg border p-1.5 disabled:opacity-50" style={{ borderColor: 'var(--border)' }}>{loading ? <Loader2 size={13} className="animate-spin" /> : <RotateCcw size={13} />}</button>}
       </div>
-      <p className="text-[12.5px] mb-2 max-w-[75ch]" style={soft}>A steady TRYBE income comes from a few brands that pay you every month. A core brand paid you at least {usd(CORE_MIN)} in the last 30 days and at least {usd(CORE_MIN)} before them, from your own TRYBE numbers.</p>
+      <p className="text-[13px] mb-2 max-w-[75ch]" style={soft}>A steady TRYBE income comes from a few brands that pay you every month. A core brand paid you at least {usd(CORE_MIN)} in the last 30 days and at least {usd(CORE_MIN)} before them, from your own TRYBE numbers.</p>
       {!canRead ? <p className="text-[13px]" style={soft}>Allow SCOUT on TRYBE and MVP reads what each brand paid you.</p>
         : error ? <p className="text-[13px]" style={{ color: AMBER }}>{error}</p>
           : !read ? <p className="text-[13px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> Reading what your brands paid you on TRYBE...</p>
             : (
               <>
                 <p className="text-[13px] font-semibold mb-1" style={{ color: read.core.length >= goal ? GREEN : 'var(--text)' }}>{coreWords(read, goal)}</p>
-                {coreShareWords(read) && <p className="text-[12.5px] mb-1" style={soft}>{coreShareWords(read)}</p>}
+                {coreShareWords(read) && <p className="text-[13px] mb-1" style={soft}>{coreShareWords(read)}</p>}
                 {read.core.length > 0 && <ul data-tour="cb-list" className="divide-y" style={{ borderColor: 'var(--border)' }}>{read.core.map((r) => row(r, 'core'))}</ul>}
                 {read.rising.length > 0 && (
                   <>
-                    <p className="text-[12px] font-bold uppercase mt-3 mb-0.5 inline-flex items-center gap-1" style={{ ...soft, letterSpacing: '0.08em' }}><TrendingUp size={12} /> Could become core</p>
+                    <p className="text-[12px] font-semibold mt-3 mb-0.5 inline-flex items-center gap-1" style={{ ...soft }}><TrendingUp size={12} /> Could become core</p>
                     <p className="text-[12px] mb-0.5" style={soft}>Paid you in the last 30 days for the first time.</p>
                     <ul className="divide-y" style={{ borderColor: 'var(--border)' }}>{read.rising.slice(0, 6).map((r) => row(r, 'rising'))}</ul>
                   </>
                 )}
                 {read.quiet.length > 0 && (
                   <>
-                    <p className="text-[12px] font-bold uppercase mt-3 mb-0.5 inline-flex items-center gap-1" style={{ ...soft, letterSpacing: '0.08em' }}><Moon size={12} /> Went quiet</p>
+                    <p className="text-[12px] font-semibold mt-3 mb-0.5 inline-flex items-center gap-1" style={{ ...soft }}><Moon size={12} /> Went quiet</p>
                     <p className="text-[12px] mb-0.5" style={soft}>Paid you before, nothing in the last 30 days: a new batch of videos, or a message to the brand, may bring it back.</p>
                     <ul className="divide-y" style={{ borderColor: 'var(--border)' }}>{read.quiet.slice(0, 6).map((r) => row(r, 'quiet'))}</ul>
                   </>

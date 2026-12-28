@@ -114,26 +114,26 @@ export default function TrybeBrandMemory({ canRead }: { canRead: boolean }) {
       <div className="flex flex-wrap items-start gap-3">
         <span className="w-10 h-10 shrink-0 rounded-xl inline-flex items-center justify-center" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: ACCENT }}><Brain size={20} /></span>
         <div className="flex-1 min-w-[14rem]">
-          <h3 className="text-[16px] font-bold">Brand info in memory</h3>
+          <h3 className="text-[16px] font-semibold">Brand info in memory</h3>
           <p className="text-[13px]" style={soft}>One press reads every brand you work with: its brief on TRYBE, its chat with you and the documents they sent. MVP keeps it, so your phone and every script writer use it later, even without SCOUT.</p>
-          {last && !busy && !results && <p className="text-[12.5px] mt-1" style={soft}>Last saved from this computer {when(last.at)}, {last.brands} {last.brands === 1 ? 'brand' : 'brands'}. Save again after a brand sends something new.</p>}
+          {last && !busy && !results && <p className="text-[13px] mt-1" style={soft}>Last saved from this computer {when(last.at)}, {last.brands} {last.brands === 1 ? 'brand' : 'brands'}. Save again after a brand sends something new.</p>}
         </div>
         <div className="flex items-center gap-2">
           {busy && <button onClick={() => { stop.current = true }} className="inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-[13px] font-semibold" style={{ borderColor: 'var(--border)' }}><Square size={13} /> Stop</button>}
-          <button onClick={() => void save()} disabled={!!busy || !canRead} className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-[14px] font-bold disabled:opacity-50" style={{ background: ACCENT, color: '#fff' }}>
+          <button onClick={() => void save()} disabled={!!busy || !canRead} className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-[14px] font-semibold disabled:opacity-50" style={{ background: ACCENT, color: '#fff' }}>
             {busy ? <Loader2 size={15} className="animate-spin" /> : <Brain size={15} />} Save brand info to memory
           </button>
         </div>
       </div>
-      {!canRead && <p className="text-[12.5px] mt-2 inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={13} className="mt-0.5 shrink-0" /> This needs SCOUT on this computer with TRYBE open: MVP reads each brand through it.</p>}
+      {!canRead && <p className="text-[13px] mt-2 inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={13} className="mt-0.5 shrink-0" /> This needs SCOUT on this computer with TRYBE open: MVP reads each brand through it.</p>}
       {busy && <p className="text-[13px] mt-2 inline-flex items-center gap-1.5" style={soft}><Loader2 size={13} className="animate-spin" /> {busy}...</p>}
       {err && <p className="text-[13px] mt-2 inline-flex items-start gap-1.5" style={{ color: RED }}><AlertTriangle size={14} className="mt-0.5 shrink-0" /> Nothing more was saved: {err}</p>}
-      {sum && !busy && <p className="text-[13.5px] mt-2 font-semibold inline-flex items-start gap-1.5" style={{ color: TONE[sum.tone] }}>{sum.tone === 'ok' ? <Check size={15} className="mt-0.5 shrink-0" /> : <AlertTriangle size={15} className="mt-0.5 shrink-0" />} {sum.text}</p>}
+      {sum && !busy && <p className="text-[13px] mt-2 font-semibold inline-flex items-start gap-1.5" style={{ color: TONE[sum.tone] }}>{sum.tone === 'ok' ? <Check size={15} className="mt-0.5 shrink-0" /> : <AlertTriangle size={15} className="mt-0.5 shrink-0" />} {sum.text}</p>}
       {results && results.length > 0 && (
         <ul className="mt-2 grid gap-1">
           {results.map((r) => {
             const l = memoryLine(r)
-            return <li key={r.id} className="text-[12.5px] flex items-start gap-1.5"><span className="mt-1 w-2 h-2 shrink-0 rounded-full" style={{ background: TONE[l.tone] }} aria-hidden /><span><b>{r.name}:</b> <span style={{ color: l.tone === 'ok' ? 'var(--text)' : TONE[l.tone] }}>{l.text}</span></span></li>
+            return <li key={r.id} className="text-[13px] flex items-start gap-1.5"><span className="mt-1 w-2 h-2 shrink-0 rounded-full" style={{ background: TONE[l.tone] }} aria-hidden /><span><b>{r.name}:</b> <span style={{ color: l.tone === 'ok' ? 'var(--text)' : TONE[l.tone] }}>{l.text}</span></span></li>
           })}
         </ul>
       )}

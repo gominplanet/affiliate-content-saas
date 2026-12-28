@@ -202,7 +202,7 @@ check('a voiceover set gets the mixer in its voiceover mode, its own state', /<S
   check('voiceover: the mixer takes voice files for the parts and needs B-roll', /if \(voiceover && part !== 'broll'\)/.test(MIX) && /\(voiceCount === 0 \|\| clips\.broll\.length > 0\)/.test(MIX) && /\.\.\.\(voiceover \? \{ voiceover: true \} : \{\}\)/.test(MIX))
   const SV = read('ingest-service/server.js')
   check('the video server takes voiceovers at their own address and says it mixes music', /app\.post\(\['\/render-edit', '\/render-voiceover'\]/.test(SV) && /music: true, voiceover: true/.test(SV) && /music: built\.music \? 'mixed' : musicSaid \|\| 'left out'/.test(SV))
-  check('a finished card says what was made, amber when the music was left out', /e\.status === 'done' && e\.note && <p className="text-\[12\.5px\]" style=\{\{ color: e\.placed\?\.music\?\.missed \? AMBER/.test(VID))
+  check('a finished card says what was made, amber when the music was left out', /e\.status === 'done' && e\.note && <p className="text-\[13px\]" style=\{\{ color: e\.placed\?\.music\?\.missed \? AMBER/.test(VID))
 }
 check('the options and music are kept with the set', /action: 'options', projectId: project\.id/.test(VID))
 check('the shoot sheet prints, its words escaped', /function printSheet/.test(read('components/labs/TrybeStudioScripts.tsx')) && /const esc = /.test(read('components/labs/TrybeStudioScripts.tsx')))

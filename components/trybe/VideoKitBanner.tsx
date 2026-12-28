@@ -37,13 +37,13 @@ export default function VideoKitBanner({ phone = false, kit = VERTICAL_KIT }: { 
         <span className="w-8 h-8 rounded-lg grid place-items-center shrink-0 text-white" style={{ background: 'var(--accent)' }}><Clapperboard size={16} aria-hidden="true" /></span>
         <p className="flex-1 min-w-[14rem] text-[14px] font-semibold leading-snug">
           {kit.smallLine}
-          {phone && <span className="block text-[12.5px] font-normal mt-0.5" style={soft}>Download it on your Mac or PC; it runs there.</span>}
+          {phone && <span className="block text-[13px] font-normal mt-0.5" style={soft}>Download it on your Mac or PC; it runs there.</span>}
         </p>
-        <a href={kit.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-[13.5px] font-bold underline" style={{ color: 'var(--accent-text, var(--accent))' }}>
+        <a href={kit.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-[13px] font-semibold underline" style={{ color: 'var(--accent-text, var(--accent))' }}>
           {phone ? `See the ${kit.name} on GitHub` : kit.shortLinkText} <ExternalLink size={13} aria-hidden="true" />
         </a>
         {!phone && (
-          <button type="button" onClick={() => fold(false)} className="inline-flex items-center gap-1 text-[12.5px] font-semibold rounded-lg px-2 py-1 hover:bg-[var(--surface-2,var(--surface-hover))]" style={soft}>
+          <button type="button" onClick={() => fold(false)} className="inline-flex items-center gap-1 text-[13px] font-semibold rounded-lg px-2 py-1 hover:bg-[var(--surface-2,var(--surface-hover))]" style={soft}>
             What it is <ChevronDown size={13} aria-hidden="true" />
           </button>
         )}
@@ -53,19 +53,19 @@ export default function VideoKitBanner({ phone = false, kit = VERTICAL_KIT }: { 
 
   return (
     <section aria-labelledby={`${kit.key}-kit-title`} className="rounded-2xl border overflow-hidden"
-      style={{ borderColor: 'rgb(var(--brand-rgb) / 0.4)', background: 'linear-gradient(135deg, rgb(var(--brand-rgb) / 0.12), rgb(var(--brand-rgb) / 0.03) 60%), var(--surface)', color: 'var(--text)' }}>
+      style={{ borderColor: 'var(--border)', background: 'var(--surface)', color: 'var(--text)' }}>
       <div className="px-4 sm:px-6 pt-5 pb-5 sm:pb-6">
         <div className="flex items-start gap-3 sm:gap-4">
           <span className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl grid place-items-center shrink-0 text-white shadow-sm" style={{ background: 'var(--accent)' }}>
             <Clapperboard size={22} aria-hidden="true" />
           </span>
           <div className="flex-1 min-w-0">
-            <p className="text-[11.5px] font-bold uppercase" style={{ ...faint, letterSpacing: '0.09em' }}>{kit.name} &middot; {kit.tag}</p>
-            <h2 id={`${kit.key}-kit-title`} className="text-[20px] sm:text-[23px] font-extrabold leading-tight mt-1" style={{ fontFamily: 'var(--font-sora), sans-serif', textWrap: 'balance' }}>{kit.title}</h2>
-            <p className="text-[14.5px] leading-relaxed mt-1.5 max-w-[72ch]" style={soft}>{kit.line}</p>
+            <p className="text-[12px] font-semibold" style={{ ...faint }}>{kit.name} &middot; {kit.tag}</p>
+            <h2 id={`${kit.key}-kit-title`} className="text-[20px] sm:text-[23px] font-semibold leading-tight mt-1" style={{ fontFamily: 'var(--font-sora), sans-serif', textWrap: 'balance' }}>{kit.title}</h2>
+            <p className="text-[14px] leading-relaxed mt-1.5 max-w-[72ch]" style={soft}>{kit.line}</p>
           </div>
           <button type="button" onClick={() => fold(true)} aria-label={`Fold the ${kit.name} banner to one line`}
-            className="shrink-0 inline-flex items-center gap-1 text-[12.5px] font-semibold rounded-lg px-2 py-1 hover:bg-[var(--surface-2,var(--surface-hover))]" style={soft}>
+            className="shrink-0 inline-flex items-center gap-1 text-[13px] font-semibold rounded-lg px-2 py-1 hover:bg-[var(--surface-2,var(--surface-hover))]" style={soft}>
             <span className="hidden sm:inline">Show less</span> <ChevronUp size={14} aria-hidden="true" />
           </button>
         </div>
@@ -77,8 +77,8 @@ export default function VideoKitBanner({ phone = false, kit = VERTICAL_KIT }: { 
               <li key={f.key} className="rounded-xl px-3 py-2.5 flex items-start gap-2.5" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
                 <Icon size={16} className="mt-0.5 shrink-0" style={{ color: 'var(--accent-text, var(--accent))' }} aria-hidden="true" />
                 <span className="min-w-0">
-                  <span className="block text-[13.5px] font-bold leading-tight">{f.title}</span>
-                  <span className="block text-[12.5px] leading-snug mt-0.5" style={soft}>{f.line}</span>
+                  <span className="block text-[13px] font-semibold leading-tight">{f.title}</span>
+                  <span className="block text-[13px] leading-snug mt-0.5" style={soft}>{f.line}</span>
                 </span>
               </li>
             )
@@ -87,11 +87,11 @@ export default function VideoKitBanner({ phone = false, kit = VERTICAL_KIT }: { 
 
         <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
           <a href={kit.url} target="_blank" rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 rounded-xl px-4 py-2 min-h-[44px] text-[14.5px] font-extrabold text-white shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+            className="inline-flex items-center gap-2 rounded-xl px-4 py-2 min-h-[44px] text-[14px] font-semibold text-white shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
             style={{ background: 'var(--accent)' }}>
             <Github size={17} aria-hidden="true" /> {kit.linkText} <ExternalLink size={14} aria-hidden="true" />
           </a>
-          <p className="text-[12.5px] leading-snug flex-1 min-w-[16rem] max-w-[60ch]" style={faint}>{kit.downloadHint}</p>
+          <p className="text-[13px] leading-snug flex-1 min-w-[16rem] max-w-[60ch]" style={faint}>{kit.downloadHint}</p>
         </div>
       </div>
     </section>

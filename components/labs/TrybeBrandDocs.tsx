@@ -58,16 +58,16 @@ export default function TrybeBrandDocs({ brandId, brandName, accent }: { brandId
   const readCount = docs.filter((l) => l.ok).length
   return (
     <div>
-      <p className="text-[11px] font-bold uppercase tracking-wider inline-flex items-center gap-1" style={soft}><FileText size={11} /> What {brandName} sent you</p>
+      <p className="text-[11px] font-semibold inline-flex items-center gap-1" style={soft}><FileText size={11} /> What {brandName} sent you</p>
       {docs.length === 0 ? (
-        <p className="mt-1 text-[12.5px]" style={soft}>{canAdd
+        <p className="mt-1 text-[13px]" style={soft}>{canAdd
           ? <>If {brandName} sent a PDF with instructions for its videos, add it here. MVP reads every page, pictures included, and the scripts follow it.</>
           // Never "part of MVP Pro" here: TRYBE MVP Free sees this too, and
           // nothing Pro is offered to it in the TRYBE-only app (overnight
           // audit, 2026-12-20). The scripts still follow the brand's brief.
           : <>On your plan MVP does not read PDFs {brandName} sent you in chat. The scripts follow its brief on TRYBE.</>}</p>
       ) : (
-        <ul className="mt-1 space-y-1 text-[12.5px]">
+        <ul className="mt-1 space-y-1 text-[13px]">
           {docs.map((l) => (
             <li key={l.url} className="flex items-start gap-1.5">
               {l.ok ? <Check size={13} className="mt-0.5 shrink-0" style={{ color: l.cut ? AMBER : GREEN }} /> : <AlertTriangle size={12} className="mt-0.5 shrink-0" style={{ color: AMBER }} />}
@@ -77,7 +77,7 @@ export default function TrybeBrandDocs({ brandId, brandName, accent }: { brandId
                   ? l.cut ? `: read, but it is longer than MVP can copy out, so only its first ${l.text.length.toLocaleString()} characters are used.` : `: read in full (${l.text.length.toLocaleString()} characters).`
                   : `: ${l.why || 'not read.'}`}
               </span>
-              {canAdd && <button type="button" onClick={() => void drop(l.url)} disabled={!!stage} className="shrink-0 inline-flex items-center gap-0.5 text-[11.5px] font-semibold disabled:opacity-50" style={soft} aria-label={`Remove ${l.title || 'this document'}`}>
+              {canAdd && <button type="button" onClick={() => void drop(l.url)} disabled={!!stage} className="shrink-0 inline-flex items-center gap-0.5 text-[12px] font-semibold disabled:opacity-50" style={soft} aria-label={`Remove ${l.title || 'this document'}`}>
                 <X size={11} /> Remove
               </button>}
             </li>
@@ -86,11 +86,11 @@ export default function TrybeBrandDocs({ brandId, brandName, accent }: { brandId
       )}
       {digest?.tldr && (
         <div className="mt-1.5">
-          <button type="button" onClick={() => setOpen((o) => !o)} className="inline-flex items-center gap-1 text-[12.5px] font-semibold" style={{ color: accent }} aria-expanded={open}>
+          <button type="button" onClick={() => setOpen((o) => !o)} className="inline-flex items-center gap-1 text-[13px] font-semibold" style={{ color: accent }} aria-expanded={open}>
             {open ? <ChevronUp size={13} /> : <ChevronDown size={13} />} {open ? 'Hide' : 'Show'} what they ask for, in short
           </button>
           {open && (
-            <div className="mt-1 text-[12.5px] space-y-1.5">
+            <div className="mt-1 text-[13px] space-y-1.5">
               <ul className="list-disc pl-5 space-y-0.5">{digest.tldr.points.map((p, i) => <li key={i}>{p}</li>)}</ul>
               {digest.tldr.say.length > 0 && <><p className="font-semibold" style={{ color: GREEN }}>Say or show</p><ul className="list-disc pl-5 space-y-0.5">{digest.tldr.say.map((p, i) => <li key={i}>{p}</li>)}</ul></>}
               {digest.tldr.avoid.length > 0 && <><p className="font-semibold" style={{ color: AMBER }}>Avoid</p><ul className="list-disc pl-5 space-y-0.5">{digest.tldr.avoid.map((p, i) => <li key={i}>{p}</li>)}</ul></>}
@@ -98,7 +98,7 @@ export default function TrybeBrandDocs({ brandId, brandName, accent }: { brandId
           )}
         </div>
       )}
-      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px]">
+      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
         {canAdd && <>
           <button type="button" onClick={() => fileRef.current?.click()} disabled={!!stage} className="inline-flex items-center gap-1 font-semibold disabled:opacity-60" style={{ color: accent }}>
             {stage ? <Loader2 size={12} className="animate-spin" /> : <Upload size={12} />} {docs.some(isAddedFile) ? 'Add another PDF' : `Add ${brandName}’s PDF`}
@@ -110,7 +110,7 @@ export default function TrybeBrandDocs({ brandId, brandName, accent }: { brandId
         {stage === 'removing' && <span style={soft}>Taking it off and writing the summary again...</span>}
         {!stage && readCount > 0 && <span style={{ color: GREEN }}>The scripts follow {readCount === 1 ? 'this' : `these ${readCount}`}.</span>}
       </div>
-      {err && <p className="mt-1 text-[12.5px] inline-flex items-start gap-1" style={{ color: AMBER }}><AlertTriangle size={12} className="mt-0.5 shrink-0" /> {err}</p>}
+      {err && <p className="mt-1 text-[13px] inline-flex items-start gap-1" style={{ color: AMBER }}><AlertTriangle size={12} className="mt-0.5 shrink-0" /> {err}</p>}
     </div>
   )
 }

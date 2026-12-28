@@ -239,7 +239,7 @@ export default function TrybePaidLink({ metaOf, onScan, scanning, onLinks }: {
   }
 
   return (
-    <div className="text-[12.5px]">
+    <div className="text-[13px]">
       <p className="rounded-lg px-3 py-2 mb-2 inline-flex items-start gap-1.5" style={{ background: 'rgb(var(--brand-rgb) / 0.08)', color: 'var(--text)' }}>
         <Info size={14} className="mt-0.5 shrink-0" style={{ color: PURPLE }} /><span>{TRYBE_PAY_RULE} <span style={soft}>{TRYBE_PAY_RULE_FROM}</span></span>
       </p>
@@ -278,7 +278,7 @@ export default function TrybePaidLink({ metaOf, onScan, scanning, onLinks }: {
           {ownRun.state === 'empty' && (
             <div className="rounded-lg px-3 py-2 mb-2" style={{ background: 'rgb(180 83 9 / 0.08)', color: AMBER }}>
               <p>TRYBE answered for each video&rsquo;s own page, but with no link clicks, orders or tracking MVP reads, so only the list&rsquo;s numbers are used below.</p>
-              {ownRun.shape && <p className="mt-1 text-[11.5px] break-words" style={soft}>What TRYBE sends for one video&rsquo;s page (field names only): {ownRun.shape}</p>}
+              {ownRun.shape && <p className="mt-1 text-[12px] break-words" style={soft}>What TRYBE sends for one video&rsquo;s page (field names only): {ownRun.shape}</p>}
             </div>
           )}
           {(ownRun.state === 'done' || ownRun.state === 'stopped') && ownRun.done > 0 && (
@@ -289,7 +289,7 @@ export default function TrybePaidLink({ metaOf, onScan, scanning, onLinks }: {
           )}
           {/* What did not come is said, with the names that did, so it can be read next (Seb's read: orders and tracking came for 0). */}
           {(ownRun.state === 'done' || ownRun.state === 'stopped') && ownRun.done > 0 && (ownRun.orders === 0 || ownRun.tracked === 0) && ownRun.shape && (
-            <p className="mb-2 text-[11.5px] break-words" style={soft}>{ownRun.orders === 0 && ownRun.tracked === 0 ? 'Orders and Trybe tracking' : ownRun.orders === 0 ? 'Orders' : 'Trybe tracking'} did not come under any name MVP reads. What TRYBE sends for one video&rsquo;s page (field names only): {ownRun.shape}</p>
+            <p className="mb-2 text-[12px] break-words" style={soft}>{ownRun.orders === 0 && ownRun.tracked === 0 ? 'Orders and Trybe tracking' : ownRun.orders === 0 ? 'Orders' : 'Trybe tracking'} did not come under any name MVP reads. What TRYBE sends for one video&rsquo;s page (field names only): {ownRun.shape}</p>
           )}
           {/* TRYBE's own words for tracking, as sent, beside MVP's count of what it could read as yes or no. */}
           {(ownRun.state === 'done' || ownRun.state === 'stopped' || ownRun.state === 'empty') && trackingWordsLine(ownRun.words) && (
@@ -300,14 +300,14 @@ export default function TrybePaidLink({ metaOf, onScan, scanning, onLinks }: {
             <p className="mb-2" style={pageLinkLine({ read: ownRun.done, links: ownRun.links, agree: ownRun.agree })!.ok ? soft : { color: AMBER }}>{pageLinkLine({ read: ownRun.done, links: ownRun.links, agree: ownRun.agree })!.text}</p>
           )}
           {(ownRun.state === 'done' || ownRun.state === 'stopped' || ownRun.state === 'empty') && ownRun.done > 0 && ownRun.deep && (ownRun.orders === 0 || ownRun.tracked === 0 || ownRun.links === 0) && (
-            <p className="mb-2 text-[11.5px] break-words" style={soft}>Inside one video&rsquo;s page (field names and kinds, never values): {ownRun.deep}</p>
+            <p className="mb-2 text-[12px] break-words" style={soft}>Inside one video&rsquo;s page (field names and kinds, never values): {ownRun.deep}</p>
           )}
 
           {noClicks && !reading && (
             <div className="rounded-lg px-3 py-2 mb-2" style={{ background: 'rgb(180 83 9 / 0.08)', color: AMBER }}>
               <p className="font-semibold">No link clicks came from TRYBE, so no brand could be checked by its clicks.</p>
               <p className="mt-0.5">TRYBE&rsquo;s list of your videos sends what each earned and its click rate, but not how many link clicks. So the videos that earned nothing are split below by what TRYBE does send: clicked (a click rate above 0), no clicks, no ad platform listed, or sent under 7 days ago. Clicked with nothing earned is the one to look at: people reached the brand from your video and no order paid you.</p>
-              {base?.shape && <p className="mt-1 text-[11.5px] break-words" style={soft}>What TRYBE sends for each video (field names only): {base.shape}</p>}
+              {base?.shape && <p className="mt-1 text-[12px] break-words" style={soft}>What TRYBE sends for each video (field names only): {base.shape}</p>}
             </div>
           )}
 
@@ -325,10 +325,10 @@ export default function TrybePaidLink({ metaOf, onScan, scanning, onLinks }: {
             <div className="rounded-lg border p-2.5 mb-3" style={{ borderColor: 'var(--border-2)' }}>
               <p className="font-semibold mb-1">The note TRYBE support asked for</p>
               <p className="mb-1.5" style={soft}>TRYBE wrote that it checks a brand&rsquo;s ad tracking when you send the brand name and approximate dates. The dates are the days whose clicks have had their whole 7 days ({settledWindow(new Date())}). You send it; MVP never does.</p>
-              <textarea readOnly value={note} rows={Math.min(14, note.split('\n').length + 1)} className="w-full rounded-lg border p-2 text-[12.5px] font-mono" style={{ borderColor: 'var(--border-2)', background: 'var(--surface-2)', color: 'var(--text)' }} aria-label="Note to TRYBE support" />
+              <textarea readOnly value={note} rows={Math.min(14, note.split('\n').length + 1)} className="w-full rounded-lg border p-2 text-[13px] font-mono" style={{ borderColor: 'var(--border-2)', background: 'var(--surface-2)', color: 'var(--text)' }} aria-label="Note to TRYBE support" />
               <div className="flex flex-wrap items-center gap-2 mt-1.5">
-                <button onClick={() => void copy()} className="text-[12.5px] font-semibold px-3 py-1.5 rounded-lg text-white inline-flex items-center gap-1.5" style={{ background: PURPLE }}><Copy size={13} /> Copy the note</button>
-                <a href={TRYBE_SUPPORT_URL} target="_blank" rel="noopener noreferrer" className="text-[12.5px] font-semibold px-3 py-1.5 rounded-lg border inline-flex items-center gap-1.5" style={{ borderColor: 'var(--border-2)', color: PURPLE }}><ExternalLink size={13} /> Open TRYBE Settings to contact support</a>
+                <button onClick={() => void copy()} className="text-[13px] font-semibold px-3 py-1.5 rounded-lg text-white inline-flex items-center gap-1.5" style={{ background: PURPLE }}><Copy size={13} /> Copy the note</button>
+                <a href={TRYBE_SUPPORT_URL} target="_blank" rel="noopener noreferrer" className="text-[13px] font-semibold px-3 py-1.5 rounded-lg border inline-flex items-center gap-1.5" style={{ borderColor: 'var(--border-2)', color: PURPLE }}><ExternalLink size={13} /> Open TRYBE Settings to contact support</a>
               </div>
               <p className="mt-1.5" style={soft}>{TRYBE_SUPPORT_STEPS}</p>
             </div>
@@ -347,9 +347,9 @@ export default function TrybePaidLink({ metaOf, onScan, scanning, onLinks }: {
           {check.videos.length > 0 && (
             <>
               <h4 className="text-[13px] font-semibold mt-3 mb-1.5">Every video</h4>
-              {!noClicks && check.videos.some((v) => !v.ownRead && v.clicks == null) && <p className="mb-1.5 text-[11.5px]" style={soft}>TRYBE&rsquo;s list sends no link clicks, so they come from each video&rsquo;s own page on TRYBE, which MVP reads only for videos that earned nothing. A video that earned is paying through your link already, so its clicks say Not read.</p>}
+              {!noClicks && check.videos.some((v) => !v.ownRead && v.clicks == null) && <p className="mb-1.5 text-[12px]" style={soft}>TRYBE&rsquo;s list sends no link clicks, so they come from each video&rsquo;s own page on TRYBE, which MVP reads only for videos that earned nothing. A video that earned is paying through your link already, so its clicks say Not read.</p>}
               <div className="overflow-x-auto">
-                <table className="w-full text-[12.5px]">
+                <table className="w-full text-[13px]">
                   <thead><tr className="text-left" style={soft}>{['Video', 'Brand', ...(anyCtr ? ['Click rate'] : []), ...(noClicks ? [] : [`Link clicks (${PAID_READ_DAYS} days)`, 'Under 7 days old']), ...(anyOrders ? ['Orders'] : []), `Earned (${PAID_READ_DAYS} days)`, 'What it means'].map((h) => <th key={h} className="font-semibold py-1 pr-3 whitespace-nowrap">{h}</th>)}</tr></thead>
                   <tbody>{check.videos.map((v) => (
                     <tr key={v.id} className="border-t align-top" style={{ borderColor: 'var(--border-2)' }}>
@@ -360,7 +360,7 @@ export default function TrybePaidLink({ metaOf, onScan, scanning, onLinks }: {
                           <span>
                             {v.title && <span className="block">{v.title}</span>}
                             <span className="block" style={soft}>{v.createdAt ? `Sent ${dayOf(v.createdAt)}` : v.title ? '' : 'No title or date sent'}</span>
-                            {v.platforms && v.platforms.length > 0 && <span className="block text-[11.5px]" style={soft}>{v.platforms.map(platformName).join(', ')}</span>}
+                            {v.platforms && v.platforms.length > 0 && <span className="block text-[12px]" style={soft}>{v.platforms.map(platformName).join(', ')}</span>}
                           </span>
                         </div>
                       </td>

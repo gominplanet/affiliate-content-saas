@@ -49,7 +49,7 @@ export default function TrybeOffDiscover({ scoutOpens }: { scoutOpens: boolean }
   const mine = useMemo(() => (data?.brands || []).filter((b) => b.status && b.status !== 'removed'), [data])
   const shown = useMemo(() => (data?.brands || []).filter((b) => show === 'all' || (show === 'mine' ? !!b.status && b.status !== 'removed' : b.reason === show)), [data, show])
   const soft = { color: 'var(--text-soft)' }
-  const chip = (on: boolean) => ({ className: 'rounded-full px-3 py-1 text-[12.5px] font-semibold border', style: on ? { background: 'rgb(var(--brand-rgb) / 0.10)', color: PURPLE, borderColor: 'transparent' } : { borderColor: 'var(--border)', color: 'var(--text)' } })
+  const chip = (on: boolean) => ({ className: 'rounded-full px-3 py-1 text-[13px] font-semibold border', style: on ? { background: 'rgb(var(--brand-rgb) / 0.10)', color: PURPLE, borderColor: 'transparent' } : { borderColor: 'var(--border)', color: 'var(--text)' } })
 
   if (error) return <p className="text-[13px] inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={14} className="mt-0.5 shrink-0" /> {error}</p>
   if (!data) return <p className="text-[13px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={13} className="animate-spin" /> Reading the brands off TRYBE&rsquo;s Discover list...</p>
@@ -59,7 +59,7 @@ export default function TrybeOffDiscover({ scoutOpens }: { scoutOpens: boolean }
   return (
     <section className="space-y-3" aria-label="Not on TRYBE's Discover list">
       <div className="flex flex-wrap items-baseline gap-2">
-        <h3 className="text-[20px] font-bold tracking-tight inline-flex items-center gap-2"><EyeOff size={18} style={{ color: PURPLE }} /> Not on TRYBE&rsquo;s Discover list</h3>
+        <h3 className="text-[20px] font-semibold tracking-tight inline-flex items-center gap-2"><EyeOff size={18} style={{ color: PURPLE }} /> Not on TRYBE&rsquo;s Discover list</h3>
         {data.lastCollectedAt && <span className="ml-auto text-[12px]" style={soft}>MVP&rsquo;s last whole read of TRYBE: {new Date(data.lastCollectedAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span>}
       </div>
       <p className="text-[13px]" style={soft}>
@@ -87,9 +87,9 @@ export default function TrybeOffDiscover({ scoutOpens }: { scoutOpens: boolean }
             <li key={b.brand_id} className="px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1" style={{ borderColor: 'var(--border)' }}>
               <BrandMark name={b.name} website={b.website} size={32} />
               <span className="min-w-0 flex-1">
-                <span className="text-[13.5px] font-semibold">{b.name}</span>
-                {b.status && STATUS_WORDS[b.status] && <span className="ml-2 text-[10.5px] font-bold rounded-full px-1.5 py-0.5 align-middle" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: PURPLE }}>{STATUS_WORDS[b.status]}</span>}
-                <span className="block text-[12.5px]" style={{ color: b.reason === 'left' ? RED : AMBER }}>
+                <span className="text-[13px] font-semibold">{b.name}</span>
+                {b.status && STATUS_WORDS[b.status] && <span className="ml-2 text-[11px] font-semibold rounded-full px-1.5 py-0.5 align-middle" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: PURPLE }}>{STATUS_WORDS[b.status]}</span>}
+                <span className="block text-[13px]" style={{ color: b.reason === 'left' ? RED : AMBER }}>
                   {b.reason === 'left' ? `Gone from TRYBE's list since ${when(b.left_at)}` : 'TRYBE marks it as not listed on Discover'}
                   <span style={soft}>{[b.pay_text, b.categories?.slice(0, 2).join(', ')].filter(Boolean).map((x) => ` · ${x}`).join('')}</span>
                 </span>
@@ -108,8 +108,8 @@ function Tile({ label, n, sub, tone }: { label: string; n: number | null; sub: s
   return (
     <div className="rounded-2xl border px-4 py-3" style={{ borderColor: 'var(--border)', background: 'var(--surface)', borderTopWidth: 3, borderTopColor: tone }}>
       <p className="text-[12px] font-semibold" style={{ color: 'var(--text-soft)' }}>{label}</p>
-      <p className="text-[26px] font-bold leading-tight tabular-nums" style={{ color: n ? tone : 'var(--text-soft)' }}>{n == null ? 'Not read' : n.toLocaleString()}</p>
-      <p className="text-[11.5px]" style={{ color: 'var(--text-soft)' }}>{sub}</p>
+      <p className="text-[26px] font-semibold leading-tight tabular-nums" style={{ color: n ? tone : 'var(--text-soft)' }}>{n == null ? 'Not read' : n.toLocaleString()}</p>
+      <p className="text-[12px]" style={{ color: 'var(--text-soft)' }}>{sub}</p>
     </div>
   )
 }

@@ -116,11 +116,11 @@ export default function TrybeBatchEdits({ c, scripts, onEdits }: { c: Campaign; 
     <section className="rounded-2xl border p-4 space-y-3" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }} aria-label="Film and edit">
       <div className="flex flex-wrap items-start gap-2">
         <div className="flex-1 min-w-[16rem]">
-          <h3 className="text-[16px] font-bold inline-flex items-center gap-1.5"><Film size={16} style={{ color: ACCENT }} /> Film and edit</h3>
-          <p className="text-[12.5px]" style={soft}>Drop the takes you filmed, any names. MVP matches each one to its script by what you say, edits it as a TRYBE ad, and checks the finished video against the brief.</p>
+          <h3 className="text-[16px] font-semibold inline-flex items-center gap-1.5"><Film size={16} style={{ color: ACCENT }} /> Film and edit</h3>
+          <p className="text-[13px]" style={soft}>Drop the takes you filmed, any names. MVP matches each one to its script by what you say, edits it as a TRYBE ad, and checks the finished video against the brief.</p>
         </div>
         {allowance && (
-          <span className="rounded-full px-3 py-1 text-[12px] font-bold" style={allowance.left === 0 ? { background: 'rgb(220 38 38 / 0.10)', color: RED } : { background: 'rgb(var(--brand-rgb) / 0.10)', color: ACCENT }}>
+          <span className="rounded-full px-3 py-1 text-[12px] font-semibold" style={allowance.left === 0 ? { background: 'rgb(220 38 38 / 0.10)', color: RED } : { background: 'rgb(var(--brand-rgb) / 0.10)', color: ACCENT }}>
             {allowance.limit === null ? `${allowance.used} TRYBE ads edited this month` : allowance.left === 0 ? `All ${allowance.limit} TRYBE ad edits used${allowance.resetLabel ? `, more on ${allowance.resetLabel}` : ''}` : `${allowance.used} of ${allowance.limit} TRYBE ad edits this month`}
           </span>
         )}
@@ -148,7 +148,7 @@ export default function TrybeBatchEdits({ c, scripts, onEdits }: { c: Campaign; 
       {edits && edits.length === 0 && <p className="text-[13px]" style={soft}>No videos yet. Film a few scripts, then drop the takes here.</p>}
       {edits && edits.length > 0 && (
         <>
-          <p className="text-[12.5px]" style={soft}>{counts.all} {counts.all === 1 ? 'video' : 'videos'}: {counts.ready} ready to submit, {counts.look} to look at, {counts.working} being edited.</p>
+          <p className="text-[13px]" style={soft}>{counts.all} {counts.all === 1 ? 'video' : 'videos'}: {counts.ready} ready to submit, {counts.look} to look at, {counts.working} being edited.</p>
           <ul className="space-y-2">
             {edits.map((e) => {
               const st = editStage(e)
@@ -158,19 +158,19 @@ export default function TrybeBatchEdits({ c, scripts, onEdits }: { c: Campaign; 
                 <li key={e.id} className="rounded-xl border px-3 py-2.5 space-y-1.5" style={{ borderColor: st.tone === 'bad' ? RED : 'var(--border)' }}>
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="text-[14px] font-semibold">{idx ? `Script ${idx}: ${titleOf.get(idx) || 'not in the batch any more'}` : e.name || 'A take'}</span>
-                    <span className="text-[11.5px] font-bold rounded-full px-2 py-0.5" style={{ background: 'var(--surface-2)', color: TONE[st.tone] }}>{st.word}</span>
+                    <span className="text-[12px] font-semibold rounded-full px-2 py-0.5" style={{ background: 'var(--surface-2)', color: TONE[st.tone] }}>{st.word}</span>
                     {out && <span className="text-[12px] tabular-nums" style={soft}>{Math.round(out.seconds)}s</span>}
                     <span className="ml-auto inline-flex items-center gap-3">
-                      {out && <a href={out.url} target="_blank" rel="noopener noreferrer" className="text-[12.5px] font-semibold inline-flex items-center gap-1" style={{ color: ACCENT }}><Film size={12} /> Watch</a>}
-                      {out && <a href={out.url} download className="text-[12.5px] font-semibold inline-flex items-center gap-1" style={{ color: ACCENT }}><Download size={12} /> Download</a>}
-                      {!VIDEO_EDITING_OFF && <a href="/review-editor" className="text-[12.5px] font-semibold" style={{ color: ACCENT }}>Change it in the Review Editor</a>}
+                      {out && <a href={out.url} target="_blank" rel="noopener noreferrer" className="text-[13px] font-semibold inline-flex items-center gap-1" style={{ color: ACCENT }}><Film size={12} /> Watch</a>}
+                      {out && <a href={out.url} download className="text-[13px] font-semibold inline-flex items-center gap-1" style={{ color: ACCENT }}><Download size={12} /> Download</a>}
+                      {!VIDEO_EDITING_OFF && <a href="/review-editor" className="text-[13px] font-semibold" style={{ color: ACCENT }}>Change it in the Review Editor</a>}
                     </span>
                   </div>
-                  {e.status !== 'done' && e.note && <p className="text-[12.5px] inline-flex items-center gap-1.5" style={{ color: e.status === 'failed' ? RED : 'var(--text-3)' }}>{e.status !== 'failed' && <Loader2 size={12} className="animate-spin" />} {e.note}</p>}
+                  {e.status !== 'done' && e.note && <p className="text-[13px] inline-flex items-center gap-1.5" style={{ color: e.status === 'failed' ? RED : 'var(--text-3)' }}>{e.status !== 'failed' && <Loader2 size={12} className="animate-spin" />} {e.note}</p>}
                   {!idx && e.status !== 'queued' && e.status !== 'reading' && (
-                    <label className="flex flex-wrap items-center gap-2 text-[12.5px]">
+                    <label className="flex flex-wrap items-center gap-2 text-[13px]">
                       <span style={{ color: AMBER }}>MVP could not tell which script this take is.</span>
-                      <select disabled={picking === e.id} defaultValue="" onChange={(ev) => { const v = Number(ev.target.value); if (v) void pickScript(e.id, v) }} className="rounded-lg border bg-transparent px-2 py-1 text-[12.5px]" style={{ borderColor: 'var(--border)' }}>
+                      <select disabled={picking === e.id} defaultValue="" onChange={(ev) => { const v = Number(ev.target.value); if (v) void pickScript(e.id, v) }} className="rounded-lg border bg-transparent px-2 py-1 text-[13px]" style={{ borderColor: 'var(--border)' }}>
                         <option value="" disabled>Pick its script</option>
                         {scripts.map((s) => <option key={s.idx} value={s.idx}>#{s.idx} {s.title}</option>)}
                       </select>
@@ -180,7 +180,7 @@ export default function TrybeBatchEdits({ c, scripts, onEdits }: { c: Campaign; 
                   {e.trybe?.check && (
                     <ul className="flex flex-wrap gap-x-4 gap-y-1">
                       {e.trybe.check.items.map((i) => (
-                        <li key={i.text} className="text-[12.5px] inline-flex items-start gap-1" style={{ color: i.tone === 'ok' ? GREEN : i.tone === 'bad' ? RED : AMBER }}>
+                        <li key={i.text} className="text-[13px] inline-flex items-start gap-1" style={{ color: i.tone === 'ok' ? GREEN : i.tone === 'bad' ? RED : AMBER }}>
                           {i.tone === 'ok' ? <Check size={12} className="mt-0.5 shrink-0" /> : <AlertTriangle size={12} className="mt-0.5 shrink-0" />} {i.text}
                         </li>
                       ))}

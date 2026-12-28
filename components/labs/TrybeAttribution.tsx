@@ -189,17 +189,17 @@ function SalesTracking() {
       </div>
 
       {/* WHAT TRYBE SUPPORT SAYS PAYS (2026-12-15): kept beside the questions, so a brand's "your ad made sales" is read against it. */}
-      <p className="text-[12.5px] mb-3 rounded-lg px-3 py-2 inline-flex items-start gap-1.5" style={{ background: 'rgb(var(--brand-rgb) / 0.08)', color: 'var(--text)' }}>
+      <p className="text-[13px] mb-3 rounded-lg px-3 py-2 inline-flex items-start gap-1.5" style={{ background: 'rgb(var(--brand-rgb) / 0.08)', color: 'var(--text)' }}>
         <Info size={14} className="mt-0.5 shrink-0" style={{ color: PURPLE }} /><span>{TRYBE_PAY_RULE} <span style={soft}>{TRYBE_PAY_RULE_FROM} When a brand mentions sales you do not see in your earnings, ask it whether its ads send people through your Trybe link.</span></span>
       </p>
-      {error && <p className="text-[12.5px] mb-3 rounded-lg px-3 py-2" style={{ background: 'rgb(220 38 38 / 0.08)', color: RED }}>{error}</p>}
+      {error && <p className="text-[13px] mb-3 rounded-lg px-3 py-2" style={{ background: 'rgb(220 38 38 / 0.08)', color: RED }}>{error}</p>}
       {note && <p className="text-[12px] mb-3 rounded-lg px-3 py-2" style={{ background: 'rgb(180 83 9 / 0.08)', color: AMBER }}>{note}</p>}
-      {loading && !data && <p className="text-[12.5px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> Reading your brands…</p>}
+      {loading && !data && <p className="text-[13px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> Reading your brands…</p>}
 
       {data && (
         <>
           <h3 className="text-[13px] font-semibold mb-1.5">To do</h3>
-          {followUps.length === 0 && asks.length === 0 && <p className="text-[12.5px] mb-3" style={soft}>Nothing to ask right now. Every brand you work with has answered, or has a question waiting for a reply.</p>}
+          {followUps.length === 0 && asks.length === 0 && <p className="text-[13px] mb-3" style={soft}>Nothing to ask right now. Every brand you work with has answered, or has a question waiting for a reply.</p>}
           <ul className="space-y-2 mb-4">
             {followUps.map((r) => <li key={`f-${r.v.programId}`}><FollowUpTask row={r.v} req={r.last!} p={r.p} which={r.waiting?.state === 'follow_up_due' ? r.waiting.which : 1} days={r.waiting && 'days' in r.waiting ? r.waiting.days : 0} onDone={load} /></li>)}
             {shownAsks.map((r) => <li key={`a-${r.v.programId}`}><AskTask row={r.v} p={r.p} ask={r.ask!} onDone={load} open={focus === r.v.brandKey} /></li>)}
@@ -209,7 +209,7 @@ function SalesTracking() {
           <h3 className="text-[13px] font-semibold mb-1">Your own ad set, and retainers</h3>
           <p className="text-[12px] mb-1.5" style={soft}>Brands run creator ads in ABO (a budget for each ad set, so your own ad set keeps its own spend) or CBO (one budget for the campaign, which Meta moves to the ad sets doing best). MVP offers the ask once a brand has approved {AD_SET_FROM} of your videos, or when you near a number the brand gave you or other members, and asks about monthly retainers without ever naming an amount.</p>
           {!data.dealsReady && <p className="text-[12px] mb-2 rounded-lg px-3 py-2" style={{ background: 'rgb(180 83 9 / 0.08)', color: AMBER }}>Saving a brand&rsquo;s answer about ad sets and retainers needs a database update first (migration 496). The messages still work.</p>}
-          {dealFollowUps.length === 0 && dealAsks.length === 0 && <p className="text-[12.5px] mb-3" style={soft}>{rows.some((r) => r.v.approved != null) ? 'Nothing to ask right now. MVP offers these once a brand has approved a few of your videos.' : 'MVP offers these from how many of your videos each brand approved, which it reads from Trybe through SCOUT. Open Trybe in this browser and reload.'}</p>}
+          {dealFollowUps.length === 0 && dealAsks.length === 0 && <p className="text-[13px] mb-3" style={soft}>{rows.some((r) => r.v.approved != null) ? 'Nothing to ask right now. MVP offers these once a brand has approved a few of your videos.' : 'MVP offers these from how many of your videos each brand approved, which it reads from Trybe through SCOUT. Open Trybe in this browser and reload.'}</p>}
           <ul className="space-y-2 mb-4">
             {dealFollowUps.map((r) => <li key={`df-${r.v.programId}`}><DealFollowUpTask row={r.v} req={r.dealLast!} which={r.dealWaiting?.state === 'follow_up_due' ? r.dealWaiting.which : 1} days={r.dealWaiting && 'days' in r.dealWaiting ? r.dealWaiting.days : 0} onDone={load} /></li>)}
             {shownDeals.map((r) => <li key={`d-${r.v.programId}`}><DealTask row={r.v} ask={r.deal!} onDone={load} offered /></li>)}
@@ -217,12 +217,12 @@ function SalesTracking() {
           {dealAsks.length > 6 && <button onClick={() => setShowAllDeals((x) => !x)} className="text-[12px] font-semibold mb-4 underline" style={{ color: PURPLE }}>{showAllDeals ? 'Show fewer' : `Show all ${n(dealAsks.length)} brands`}</button>}
 
           {/* RETAINERS HAS ITS OWN PAGE (Seb, 2026-12-17): the retainer message for every brand, sent on Trybe from MVP. */}
-          <p className="text-[12.5px] mb-4 rounded-lg px-3 py-2 inline-flex items-center gap-1.5" style={{ background: 'rgb(var(--brand-rgb) / 0.08)' }}>
+          <p className="text-[13px] mb-4 rounded-lg px-3 py-2 inline-flex items-center gap-1.5" style={{ background: 'rgb(var(--brand-rgb) / 0.08)' }}>
             <Handshake size={14} style={{ color: PURPLE }} /><span>Your retainers, and the retainer or own ad set message for every brand, which MVP sends on Trybe when you press Send, are in <a href="/trybe?tab=retainers" className="font-semibold underline" style={{ color: PURPLE }}>Retainers</a>.</span>
           </p>
 
           <h3 className="text-[13px] font-semibold mb-1.5">Your brands</h3>
-          {rows.length === 0 && <p className="text-[12.5px]" style={soft}>No brands yet. Join a brand on Trybe, or scan your ads in Ad Watch.</p>}
+          {rows.length === 0 && <p className="text-[13px]" style={soft}>No brands yet. Join a brand on Trybe, or scan your ads in Ad Watch.</p>}
           <ul className="space-y-2">
             {rows.map((r) => <li key={r.v.programId} id={`attr-${r.v.brandKey}`}><ProgramCard r={r as Row} now={now} onDone={load} open={focus === r.v.brandKey} /></li>)}
           </ul>
@@ -277,7 +277,7 @@ function ProgramCard({ r, now, onDone, open }: { r: Row; now: number; onDone: ()
   const chip = statusChip(r)
   const program = v.programName && v.programName.toLowerCase() !== v.brandName.toLowerCase() ? v.programName : null
   return (
-    <div className="rounded-lg border p-2.5 text-[12.5px]" style={{ ...box, outline: open ? `2px solid ${PURPLE}` : undefined }}>
+    <div className="rounded-lg border p-2.5 text-[13px]" style={{ ...box, outline: open ? `2px solid ${PURPLE}` : undefined }}>
       <div className="flex flex-wrap items-center gap-2">
         <p className="font-semibold text-[13px] flex-1 min-w-[10rem]">{v.brandName}{program ? <span className="font-normal" style={soft}> · {program}</span> : null}</p>
         <Chip {...chip} />
@@ -311,7 +311,7 @@ function ProgramCard({ r, now, onDone, open }: { r: Row; now: number; onDone: ()
             <div className="rounded px-2 py-1.5" style={{ background: 'var(--surface-2)' }}>
               <p className="font-semibold">For your videos: {advice.title}</p>
               <ul className="list-disc ml-5">{advice.points.map((t, i) => <li key={i}>{t}</li>)}</ul>
-              <p className="text-[11.5px] mt-0.5" style={soft}>Guidance, not a promise of earnings.</p>
+              <p className="text-[12px] mt-0.5" style={soft}>Guidance, not a promise of earnings.</p>
             </div>
           )}
           {answer?.quote && <p style={soft}>{v.brandName} said: &ldquo;{answer.quote}&rdquo;</p>}
@@ -364,7 +364,7 @@ function AskTask({ row, p, ask, onDone, open }: { row: ProgramView; p: ProgramIn
     onDone()
   }
   return (
-    <div className="rounded-lg border p-2.5 text-[12.5px]" style={box}>
+    <div className="rounded-lg border p-2.5 text-[13px]" style={box}>
       <button onClick={() => setExpanded((x) => !x)} className="w-full text-left" aria-expanded={expanded}>
         <p className="font-semibold text-[13px] inline-flex items-center gap-1.5"><MessageSquareText size={13} style={{ color: PURPLE }} /> {title}</p>
         <p className="ml-5" style={soft}>{ask.why}</p>
@@ -372,20 +372,20 @@ function AskTask({ row, p, ask, onDone, open }: { row: ProgramView; p: ProgramIn
       {expanded && (
         <div className="mt-2 ml-5 space-y-2">
           <div className="flex flex-wrap gap-2">
-            <label className="inline-flex flex-col text-[11.5px]" style={soft}>Contact&rsquo;s first name (optional)
-              <input value={contact} onChange={(e) => { setContact(e.target.value); setEdited(null) }} placeholder="Rachael" className="rounded border px-2 py-1 text-[12.5px]" style={input} />
+            <label className="inline-flex flex-col text-[12px]" style={soft}>Contact&rsquo;s first name (optional)
+              <input value={contact} onChange={(e) => { setContact(e.target.value); setEdited(null) }} placeholder="Rachael" className="rounded border px-2 py-1 text-[13px]" style={input} />
             </label>
             {ask.kind === 'gap' && <>
-              <label className="inline-flex flex-col text-[11.5px]" style={soft}>Sales Trybe credits you (optional, from Trybe)
-                <input value={sales} onChange={(e) => { setSales(e.target.value); setEdited(null) }} placeholder="$754" className="rounded border px-2 py-1 text-[12.5px] w-32" style={input} />
+              <label className="inline-flex flex-col text-[12px]" style={soft}>Sales Trybe credits you (optional, from Trybe)
+                <input value={sales} onChange={(e) => { setSales(e.target.value); setEdited(null) }} placeholder="$754" className="rounded border px-2 py-1 text-[13px] w-32" style={input} />
               </label>
-              <label className="inline-flex flex-col text-[11.5px]" style={soft}>Over how many weeks
-                <input value={weeks} onChange={(e) => { setWeeks(e.target.value); setEdited(null) }} placeholder="6" className="rounded border px-2 py-1 text-[12.5px] w-20" style={input} />
+              <label className="inline-flex flex-col text-[12px]" style={soft}>Over how many weeks
+                <input value={weeks} onChange={(e) => { setWeeks(e.target.value); setEdited(null) }} placeholder="6" className="rounded border px-2 py-1 text-[13px] w-20" style={input} />
               </label>
             </>}
           </div>
-          {ask.kind === 'gap' && <p className="text-[11.5px]" style={soft}>The message says only what MVP knows: the ads Ad Watch counted{facts.otherPages?.length ? ', the other pages it saw' : ''}, and the sales only if you fill them in.</p>}
-          <textarea value={text} onChange={(e) => setEdited(e.target.value)} rows={5} className="w-full rounded border px-2 py-1.5 text-[12.5px] leading-snug" style={input} aria-label="The message to send" />
+          {ask.kind === 'gap' && <p className="text-[12px]" style={soft}>The message says only what MVP knows: the ads Ad Watch counted{facts.otherPages?.length ? ', the other pages it saw' : ''}, and the sales only if you fill them in.</p>}
+          <textarea value={text} onChange={(e) => setEdited(e.target.value)} rows={5} className="w-full rounded border px-2 py-1.5 text-[13px] leading-snug" style={input} aria-label="The message to send" />
           <div className="flex flex-wrap items-center gap-2">
             <button onClick={() => void copyText(text)} className="text-[12px] font-semibold px-2.5 py-1 rounded-lg text-white inline-flex items-center gap-1.5" style={{ background: PURPLE }}><Copy size={12} /> Copy</button>
             <a href={trybeBrandUrl(row.brandId)} target="_blank" rel="noopener noreferrer" className="text-[12px] font-semibold px-2.5 py-1 rounded-lg border inline-flex items-center gap-1.5" style={{ ...box, color: 'var(--text)' }}><ExternalLink size={12} /> Open {row.brandName} on Trybe</a>
@@ -394,7 +394,7 @@ function AskTask({ row, p, ask, onDone, open }: { row: ProgramView; p: ProgramIn
             </label>
             <button disabled={busy} onClick={() => void sent()} className="text-[12px] font-semibold px-2.5 py-1 rounded-lg border inline-flex items-center gap-1.5" style={box}>{busy ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} I sent it</button>
           </div>
-          <p className="text-[11.5px]" style={soft}>MVP does not send this. Copy it, send it to {row.brandName} yourself, then press &ldquo;I sent it&rdquo; so MVP can remind you to follow up.</p>
+          <p className="text-[12px]" style={soft}>MVP does not send this. Copy it, send it to {row.brandName} yourself, then press &ldquo;I sent it&rdquo; so MVP can remind you to follow up.</p>
         </div>
       )}
     </div>
@@ -414,10 +414,10 @@ function FollowUpTask({ row, req, p, which, days, onDone }: { row: ProgramView; 
     onDone()
   }
   return (
-    <div className="rounded-lg border p-2.5 text-[12.5px]" style={{ ...box, background: 'rgb(180 83 9 / 0.05)' }}>
+    <div className="rounded-lg border p-2.5 text-[13px]" style={{ ...box, background: 'rgb(180 83 9 / 0.05)' }}>
       <p className="font-semibold text-[13px]">Follow up with {row.brandName} (asked {days} {days === 1 ? 'day' : 'days'} ago{which === 2 ? ', second follow-up' : ''})</p>
       <div className="mt-1.5 space-y-2">
-        <input value={contact} onChange={(e) => setContact(e.target.value)} placeholder="Contact's first name (optional)" className="rounded border px-2 py-1 text-[12.5px]" style={input} />
+        <input value={contact} onChange={(e) => setContact(e.target.value)} placeholder="Contact's first name (optional)" className="rounded border px-2 py-1 text-[13px]" style={input} />
         <p className="rounded border px-2 py-1.5" style={box}>{text}</p>
         <div className="flex flex-wrap gap-2">
           <button onClick={() => void copyText(text)} className="text-[12px] font-semibold px-2.5 py-1 rounded-lg text-white inline-flex items-center gap-1.5" style={{ background: PURPLE }}><Copy size={12} /> Copy</button>
@@ -465,31 +465,31 @@ function ReplyBox({ v, onDone }: { v: ProgramView; onDone: () => void }) {
   }
   return (
     <div className="mt-2 rounded border p-2 space-y-2" style={box}>
-      <textarea value={text} onChange={(e) => setText(e.target.value)} rows={4} placeholder={`Paste what ${v.brandName} answered`} className="w-full rounded border px-2 py-1.5 text-[12.5px]" style={input} />
+      <textarea value={text} onChange={(e) => setText(e.target.value)} rows={4} placeholder={`Paste what ${v.brandName} answered`} className="w-full rounded border px-2 py-1.5 text-[13px]" style={input} />
       {plan === 'free' && <PlusCapNote line={PLUS_LOCKS.salesReads.line} />}
       <button disabled={busy || text.trim().length < 2} onClick={() => void doRead()} className="text-[12px] font-semibold px-2.5 py-1 rounded-lg text-white inline-flex items-center gap-1.5" style={{ background: PURPLE }}>{busy && !read ? <Loader2 size={12} className="animate-spin" /> : null} Read the reply</button>
       {read && (
         <div className="space-y-1.5">
-          {how && <p className="text-[11.5px]" style={{ color: how.startsWith('Read by AI') ? 'var(--text-2)' : AMBER }}>{how}</p>}
+          {how && <p className="text-[12px]" style={{ color: how.startsWith('Read by AI') ? 'var(--text-2)' : AMBER }}>{how}</p>}
           {read.unclear && <p className="text-[12px]" style={{ color: AMBER }}>{read.unclear}</p>}
           <div className="flex flex-wrap gap-2 items-end">
-            <label className="inline-flex flex-col text-[11.5px]" style={soft}>How {v.brandName} counts sales
-              <select value={model} onChange={(e) => setModel(e.target.value as Model)} className="rounded border px-1.5 py-1 text-[12.5px]" style={input}>
+            <label className="inline-flex flex-col text-[12px]" style={soft}>How {v.brandName} counts sales
+              <select value={model} onChange={(e) => setModel(e.target.value as Model)} className="rounded border px-1.5 py-1 text-[13px]" style={input}>
                 {(['trybe', 'platform', 'not_applicable', 'unknown', 'no_clear_answer'] as Model[]).map((m) => <option key={m} value={m}>{MODEL_WORDS[m]}</option>)}
               </select>
             </label>
             {model === 'platform' && <>
-              <label className="inline-flex flex-col text-[11.5px]" style={soft}>Click days<input value={click} onChange={(e) => setClick(e.target.value.replace(/\D/g, ''))} className="rounded border px-2 py-1 text-[12.5px] w-16" style={input} /></label>
-              <label className="inline-flex flex-col text-[11.5px]" style={soft}>View days<input value={view} onChange={(e) => setView(e.target.value.replace(/\D/g, ''))} className="rounded border px-2 py-1 text-[12.5px] w-16" style={input} /></label>
+              <label className="inline-flex flex-col text-[12px]" style={soft}>Click days<input value={click} onChange={(e) => setClick(e.target.value.replace(/\D/g, ''))} className="rounded border px-2 py-1 text-[13px] w-16" style={input} /></label>
+              <label className="inline-flex flex-col text-[12px]" style={soft}>View days<input value={view} onChange={(e) => setView(e.target.value.replace(/\D/g, ''))} className="rounded border px-2 py-1 text-[13px] w-16" style={input} /></label>
             </>}
-            <label className="inline-flex flex-col text-[11.5px]" style={soft}>Pays on
-              <select value={basis} onChange={(e) => setBasis(e.target.value as PayBasis | '')} className="rounded border px-1.5 py-1 text-[12.5px]" style={input}>
+            <label className="inline-flex flex-col text-[12px]" style={soft}>Pays on
+              <select value={basis} onChange={(e) => setBasis(e.target.value as PayBasis | '')} className="rounded border px-1.5 py-1 text-[13px]" style={input}>
                 <option value="">As Trybe lists it</option>
                 {(['pct_of_sales_or_gmv', 'ad_spend', 'per_submission', 'per_click', 'flat_fee', 'mixed'] as PayBasis[]).map((b) => <option key={b} value={b}>{BASIS_WORDS[b]}</option>)}
               </select>
             </label>
-            <label className="inline-flex flex-col text-[11.5px]" style={soft}>Answered by
-              <select value={channel} onChange={(e) => setChannel(e.target.value)} className="rounded border px-1.5 py-1 text-[12.5px]" style={input}>{Object.entries(CHANNEL_WORDS).map(([k, w]) => <option key={k} value={k}>{w}</option>)}</select>
+            <label className="inline-flex flex-col text-[12px]" style={soft}>Answered by
+              <select value={channel} onChange={(e) => setChannel(e.target.value)} className="rounded border px-1.5 py-1 text-[13px]" style={input}>{Object.entries(CHANNEL_WORDS).map(([k, w]) => <option key={k} value={k}>{w}</option>)}</select>
             </label>
           </div>
           {model === 'platform' && click === '' && view === '' && <p className="text-[12px]" style={{ color: AMBER }}>No window in the reply. After you save, MVP drafts the question that asks for it.</p>}
@@ -507,7 +507,7 @@ function ReplyBox({ v, onDone }: { v: ProgramView; onDone: () => void }) {
             <button onClick={() => { const d = addDomain.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, ''); if (/^[a-z0-9.-]+\.[a-z]{2,}$/.test(d) && !stores.some((x) => x.domain === d)) { setStores((xs) => [...xs, { domain: d, connected: 'unknown', note: null }]); setAddDomain('') } }} className="px-2 py-0.5 rounded border" style={box}>Add store</button>
           </div>
           <button disabled={busy} onClick={() => void save()} className="text-[12px] font-semibold px-2.5 py-1 rounded-lg border inline-flex items-center gap-1.5" style={box}>{busy ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} Save the answer</button>
-          <p className="text-[11.5px]" style={soft}>Saved with today&rsquo;s date and {v.brandName}&rsquo;s own words. An earlier answer is kept and marked as replaced, never overwritten.</p>
+          <p className="text-[12px]" style={soft}>Saved with today&rsquo;s date and {v.brandName}&rsquo;s own words. An earlier answer is kept and marked as replaced, never overwritten.</p>
         </div>
       )}
     </div>
@@ -542,7 +542,7 @@ function DealTask({ row, ask, onDone, offered }: { row: ProgramView; ask: DealAs
     onDone()
   }
   return (
-    <div className="rounded-lg border p-2.5 text-[12.5px]" style={box}>
+    <div className="rounded-lg border p-2.5 text-[13px]" style={box}>
       <button onClick={() => setExpanded((x) => !x)} className="w-full text-left" aria-expanded={expanded}>
         <p className="font-semibold text-[13px] inline-flex items-center gap-1.5"><Handshake size={13} style={{ color: PURPLE }} /> {DEAL_TITLE[ask.stage](row.brandName)}</p>
         <p className="ml-5" style={soft}>{ask.why}</p>
@@ -550,19 +550,19 @@ function DealTask({ row, ask, onDone, offered }: { row: ProgramView; ask: DealAs
       {expanded && (
         <div className="mt-2 ml-5 space-y-2">
           <div className="flex flex-wrap gap-2">
-            <label className="inline-flex flex-col text-[11.5px]" style={soft}>Contact&rsquo;s first name (optional)
-              <input value={contact} onChange={(e) => { setContact(e.target.value); setEdited(null) }} placeholder="Rachael" className="rounded border px-2 py-1 text-[12.5px]" style={input} />
+            <label className="inline-flex flex-col text-[12px]" style={soft}>Contact&rsquo;s first name (optional)
+              <input value={contact} onChange={(e) => { setContact(e.target.value); setEdited(null) }} placeholder="Rachael" className="rounded border px-2 py-1 text-[13px]" style={input} />
             </label>
             {ask.kind === 'retainer' && (
-              <label className="inline-flex flex-col text-[11.5px]" style={soft}>Videos a month you could commit to (optional)
-                <input value={commit} onChange={(e) => { setCommit(e.target.value.replace(/\D/g, '').slice(0, 3)); setEdited(null) }} placeholder="8" className="rounded border px-2 py-1 text-[12.5px] w-24" style={input} />
+              <label className="inline-flex flex-col text-[12px]" style={soft}>Videos a month you could commit to (optional)
+                <input value={commit} onChange={(e) => { setCommit(e.target.value.replace(/\D/g, '').slice(0, 3)); setEdited(null) }} placeholder="8" className="rounded border px-2 py-1 text-[13px] w-24" style={input} />
               </label>
             )}
           </div>
-          <p className="text-[11.5px]" style={soft}>{ask.kind === 'retainer'
+          <p className="text-[12px]" style={soft}>{ask.kind === 'retainer'
             ? 'The message names no amount: the brand says its terms. It says only what Trybe shows (how many of your videos it approved) and the number you type.'
             : `The message says only what Trybe shows: ${row.approved != null ? `${n(row.approved)} of your videos approved` : 'nothing, as Trybe was not read'}${ask.stage === 'ad-set-reached' ? ', and the number of videos the brand gave you' : ''}.`}</p>
-          <textarea value={text} onChange={(e) => setEdited(e.target.value)} rows={5} className="w-full rounded border px-2 py-1.5 text-[12.5px] leading-snug" style={input} aria-label="The message to send" />
+          <textarea value={text} onChange={(e) => setEdited(e.target.value)} rows={5} className="w-full rounded border px-2 py-1.5 text-[13px] leading-snug" style={input} aria-label="The message to send" />
           <div className="flex flex-wrap items-center gap-2">
             <button onClick={() => void copyText(text)} className="text-[12px] font-semibold px-2.5 py-1 rounded-lg text-white inline-flex items-center gap-1.5" style={{ background: PURPLE }}><Copy size={12} /> Copy</button>
             <a href={trybeBrandUrl(row.brandId)} target="_blank" rel="noopener noreferrer" className="text-[12px] font-semibold px-2.5 py-1 rounded-lg border inline-flex items-center gap-1.5" style={{ ...box, color: 'var(--text)' }}><ExternalLink size={12} /> Open {row.brandName} on Trybe</a>
@@ -572,7 +572,7 @@ function DealTask({ row, ask, onDone, offered }: { row: ProgramView; ask: DealAs
             <button disabled={busy} onClick={() => void sent()} className="text-[12px] font-semibold px-2.5 py-1 rounded-lg border inline-flex items-center gap-1.5" style={box}>{busy ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} I sent it</button>
             {offered && <button disabled={busy} onClick={() => void notNow()} className="text-[12px] px-2.5 py-1 rounded-lg border" style={box}>Not now</button>}
           </div>
-          <p className="text-[11.5px]" style={soft}>MVP does not send this. Copy it, send it to {row.brandName} yourself, then press &ldquo;I sent it&rdquo; so MVP can remind you to follow up.</p>
+          <p className="text-[12px]" style={soft}>MVP does not send this. Copy it, send it to {row.brandName} yourself, then press &ldquo;I sent it&rdquo; so MVP can remind you to follow up.</p>
         </div>
       )}
     </div>
@@ -593,10 +593,10 @@ function DealFollowUpTask({ row, req, which, days, onDone }: { row: ProgramView;
     onDone()
   }
   return (
-    <div className="rounded-lg border p-2.5 text-[12.5px]" style={{ ...box, background: 'rgb(180 83 9 / 0.05)' }}>
+    <div className="rounded-lg border p-2.5 text-[13px]" style={{ ...box, background: 'rgb(180 83 9 / 0.05)' }}>
       <p className="font-semibold text-[13px]">Follow up with {row.brandName} about {kind === 'retainer' ? 'a monthly retainer' : 'your own ad set'} (asked {days} {days === 1 ? 'day' : 'days'} ago{which === 2 ? ', second follow-up' : ''})</p>
       <div className="mt-1.5 space-y-2">
-        <input value={contact} onChange={(e) => setContact(e.target.value)} placeholder="Contact's first name (optional)" className="rounded border px-2 py-1 text-[12.5px]" style={input} />
+        <input value={contact} onChange={(e) => setContact(e.target.value)} placeholder="Contact's first name (optional)" className="rounded border px-2 py-1 text-[13px]" style={input} />
         <p className="rounded border px-2 py-1.5" style={box}>{text}</p>
         <div className="flex flex-wrap gap-2">
           <button onClick={() => void copyText(text)} className="text-[12px] font-semibold px-2.5 py-1 rounded-lg text-white inline-flex items-center gap-1.5" style={{ background: PURPLE }}><Copy size={12} /> Copy</button>
@@ -648,41 +648,41 @@ function DealReplyBox({ v, kind: first, onDone }: { v: ProgramView; kind: DealKi
           <option value="ad_set">your own ad set (ABO or CBO)</option><option value="retainer">a monthly retainer</option>
         </select>
       </label>
-      <textarea value={text} onChange={(e) => { setText(e.target.value); setRead(false) }} rows={4} placeholder={`Paste what ${v.brandName} answered`} className="w-full rounded border px-2 py-1.5 text-[12.5px]" style={input} />
+      <textarea value={text} onChange={(e) => { setText(e.target.value); setRead(false) }} rows={4} placeholder={`Paste what ${v.brandName} answered`} className="w-full rounded border px-2 py-1.5 text-[13px]" style={input} />
       <button disabled={text.trim().length < 2} onClick={doRead} className="text-[12px] font-semibold px-2.5 py-1 rounded-lg text-white" style={{ background: PURPLE }}>Read the reply</button>
       {read && (
         <div className="space-y-1.5">
-          <p className="text-[11.5px]" style={{ color: AMBER }}>Read by MVP&rsquo;s simple rules. Check each field before you save.</p>
+          <p className="text-[12px]" style={{ color: AMBER }}>Read by MVP&rsquo;s simple rules. Check each field before you save.</p>
           <div className="flex flex-wrap gap-2 items-end">
             {kind === 'ad_set' ? <>
-              <label className="inline-flex flex-col text-[11.5px]" style={soft}>Campaigns
-                <select value={campaign} onChange={(e) => setCampaign(e.target.value as Campaign)} className="rounded border px-1.5 py-1 text-[12.5px]" style={input}>
+              <label className="inline-flex flex-col text-[12px]" style={soft}>Campaigns
+                <select value={campaign} onChange={(e) => setCampaign(e.target.value as Campaign)} className="rounded border px-1.5 py-1 text-[13px]" style={input}>
                   {(['abo', 'cbo', 'both', 'unknown'] as Campaign[]).map((c) => <option key={c} value={c}>{CAMPAIGN_WORDS[c]}</option>)}
                 </select>
               </label>
-              <label className="inline-flex flex-col text-[11.5px]" style={soft}>Your own ad set
-                <select value={own} onChange={(e) => setOwn(e.target.value as OwnAdSet)} className="rounded border px-1.5 py-1 text-[12.5px]" style={input}>
+              <label className="inline-flex flex-col text-[12px]" style={soft}>Your own ad set
+                <select value={own} onChange={(e) => setOwn(e.target.value as OwnAdSet)} className="rounded border px-1.5 py-1 text-[13px]" style={input}>
                   {(['yes', 'later', 'no', 'unknown'] as OwnAdSet[]).map((o) => <option key={o} value={o}>{OWN_WORDS[o]}</option>)}
                 </select>
               </label>
-              <label className="inline-flex flex-col text-[11.5px]" style={soft}>Videos needed, from<input value={lo} onChange={(e) => setLo(e.target.value.replace(/\D/g, '').slice(0, 3))} className="rounded border px-2 py-1 text-[12.5px] w-16" style={input} /></label>
-              <label className="inline-flex flex-col text-[11.5px]" style={soft}>to (optional)<input value={hi} onChange={(e) => setHi(e.target.value.replace(/\D/g, '').slice(0, 3))} className="rounded border px-2 py-1 text-[12.5px] w-16" style={input} /></label>
+              <label className="inline-flex flex-col text-[12px]" style={soft}>Videos needed, from<input value={lo} onChange={(e) => setLo(e.target.value.replace(/\D/g, '').slice(0, 3))} className="rounded border px-2 py-1 text-[13px] w-16" style={input} /></label>
+              <label className="inline-flex flex-col text-[12px]" style={soft}>to (optional)<input value={hi} onChange={(e) => setHi(e.target.value.replace(/\D/g, '').slice(0, 3))} className="rounded border px-2 py-1 text-[13px] w-16" style={input} /></label>
             </> : <>
-              <label className="inline-flex flex-col text-[11.5px]" style={soft}>Monthly retainer
-                <select value={retainer} onChange={(e) => setRetainer(e.target.value as RetainerSaid)} className="rounded border px-1.5 py-1 text-[12.5px]" style={input}>
+              <label className="inline-flex flex-col text-[12px]" style={soft}>Monthly retainer
+                <select value={retainer} onChange={(e) => setRetainer(e.target.value as RetainerSaid)} className="rounded border px-1.5 py-1 text-[13px]" style={input}>
                   {(['yes', 'maybe', 'no', 'unknown'] as RetainerSaid[]).map((x) => <option key={x} value={x}>{RETAINER_WORDS[x]}</option>)}
                 </select>
               </label>
-              <label className="inline-flex flex-col text-[11.5px]" style={soft}>Videos a month<input value={perMonth} onChange={(e) => setPerMonth(e.target.value.replace(/\D/g, '').slice(0, 3))} className="rounded border px-2 py-1 text-[12.5px] w-16" style={input} /></label>
+              <label className="inline-flex flex-col text-[12px]" style={soft}>Videos a month<input value={perMonth} onChange={(e) => setPerMonth(e.target.value.replace(/\D/g, '').slice(0, 3))} className="rounded border px-2 py-1 text-[13px] w-16" style={input} /></label>
             </>}
-            <label className="inline-flex flex-col text-[11.5px]" style={soft}>Answered by
-              <select value={channel} onChange={(e) => setChannel(e.target.value)} className="rounded border px-1.5 py-1 text-[12.5px]" style={input}>{Object.entries(CHANNEL_WORDS).map(([k, w]) => <option key={k} value={k}>{w}</option>)}</select>
+            <label className="inline-flex flex-col text-[12px]" style={soft}>Answered by
+              <select value={channel} onChange={(e) => setChannel(e.target.value)} className="rounded border px-1.5 py-1 text-[13px]" style={input}>{Object.entries(CHANNEL_WORDS).map(([k, w]) => <option key={k} value={k}>{w}</option>)}</select>
             </label>
           </div>
           {kind === 'ad_set' && own === 'later' && !bar && <p className="text-[12px]" style={{ color: AMBER }}>Add the number of videos {v.brandName} named, so MVP can tell you when you reach it.</p>}
           {kind === 'ad_set' && own === 'later' && bar && v.approved != null && <p className="text-[12px]" style={soft}>{v.approved >= Number(lo) ? `You have ${n(v.approved)} approved already: after you save, MVP drafts the message asking ${v.brandName} to set it up.` : `You have ${n(v.approved)} approved; MVP drafts the message to ${v.brandName} when you reach ${n(Number(lo))}.`}</p>}
           <button disabled={busy} onClick={() => void save()} className="text-[12px] font-semibold px-2.5 py-1 rounded-lg border inline-flex items-center gap-1.5" style={box}>{busy ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} Save the answer</button>
-          <p className="text-[11.5px]" style={soft}>Saved with today&rsquo;s date and {v.brandName}&rsquo;s own words, kept to you. {kind === 'ad_set' ? 'With sharing on, other members see only the campaign type, the own ad set and the number of videos, never your words or who asked.' : 'A retainer answer is never shared: its terms are yours.'}</p>
+          <p className="text-[12px]" style={soft}>Saved with today&rsquo;s date and {v.brandName}&rsquo;s own words, kept to you. {kind === 'ad_set' ? 'With sharing on, other members see only the campaign type, the own ad set and the number of videos, never your words or who asked.' : 'A retainer answer is never shared: its terms are yours.'}</p>
         </div>
       )}
     </div>

@@ -43,8 +43,8 @@ export default function TrybeSubList({ state, filter, setFilter, query, brandId,
   return (
     <div className="rounded-lg border p-3 mb-3" style={{ borderColor: 'var(--border-2)' }} aria-label="Your videos">
       <div className="flex flex-wrap items-center gap-2 mb-2">
-        <p className="text-[13px] font-bold">Your videos{brandName ? `, ${brandName}` : ''}</p>
-        <span className="text-[11.5px]" style={soft}>{days ? `last ${days} days` : 'all time'}</span>
+        <p className="text-[13px] font-semibold">Your videos{brandName ? `, ${brandName}` : ''}</p>
+        <span className="text-[12px]" style={soft}>{days ? `last ${days} days` : 'all time'}</span>
         {onClose && <button type="button" onClick={onClose} className="ml-auto inline-flex items-center gap-1 text-[12px]" style={soft}><X size={12} /> Close</button>}
       </div>
       <div className="flex flex-wrap gap-1.5 mb-2" role="group" aria-label="Status">
@@ -71,7 +71,7 @@ export default function TrybeSubList({ state, filter, setFilter, query, brandId,
       )}
 
       {!state?.loading && shown.length === 0 && (
-        <p className="text-[12.5px] py-2" style={soft}>
+        <p className="text-[13px] py-2" style={soft}>
           {state?.error ? null : state && state.of === 0
             ? (days ? `No videos sent in the last ${days} days.` : 'TRYBE lists no videos you sent to a brand.')
             : `No ${word}videos${brandName ? ` for ${brandName}` : ''}${days ? ` in the last ${days} days` : ''}${q ? ` match “${q}”` : ''}.`}

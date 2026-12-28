@@ -47,12 +47,12 @@ export default function TrybeTemplates({ startOpen = false }: { startOpen?: bool
       </button>
       {open && (
         <div className="px-4 pb-4">
-          {loading && <p className="text-[12.5px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> Reading the templates...</p>}
-          {error && <p className="text-[12.5px]" style={{ color: '#B45309' }}>MVP could not load the templates: {error} <button type="button" onClick={() => void load()} className="underline font-semibold">Try again</button></p>}
-          {!loading && !error && data && !t && <p className="text-[12.5px]" style={soft}>Not worked out yet. They come from the MVP team&rsquo;s Refresh everything, once enough Top 100 videos have their words in.</p>}
+          {loading && <p className="text-[13px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> Reading the templates...</p>}
+          {error && <p className="text-[13px]" style={{ color: '#B45309' }}>MVP could not load the templates: {error} <button type="button" onClick={() => void load()} className="underline font-semibold">Try again</button></p>}
+          {!loading && !error && data && !t && <p className="text-[13px]" style={soft}>Not worked out yet. They come from the MVP team&rsquo;s Refresh everything, once enough Top 100 videos have their words in.</p>}
           {t && (
             <>
-              <p className="text-[12.5px]" style={soft}>From the whole words of {t.scripts} Top 100 videos, worked out {ago(t.at)}{data && !data.fresh ? '. These are over 10 days old, so script writers no longer use them until the next refresh' : ''}. Script writers write a few scripts on these, keeping the skeleton and never the words.</p>
+              <p className="text-[13px]" style={soft}>From the whole words of {t.scripts} Top 100 videos, worked out {ago(t.at)}{data && !data.fresh ? '. These are over 10 days old, so script writers no longer use them until the next refresh' : ''}. Script writers write a few scripts on these, keeping the skeleton and never the words.</p>
               {t.summary && <p className="text-[13px] mt-2" style={{ color: 'var(--text)' }}>{t.summary}</p>}
               <ol className="mt-3 grid gap-2.5">
                 {t.templates.map((x, i) => (
@@ -61,10 +61,10 @@ export default function TrybeTemplates({ startOpen = false }: { startOpen?: bool
                       <span className="text-[14px] font-semibold" style={{ color: 'var(--text)' }}>{x.name}</span>
                       <span className="text-[12px]" style={soft}>Used by {x.count} of {t.scripts}{x.fits.length ? ` · ${x.fits.join(', ')}` : ''}</span>
                     </div>
-                    {x.why && <p className="text-[12.5px] mt-1" style={{ color: 'var(--text-2, var(--text))' }}>{x.why}</p>}
+                    {x.why && <p className="text-[13px] mt-1" style={{ color: 'var(--text-2, var(--text))' }}>{x.why}</p>}
                     <p className="text-[12px] mt-1.5" style={soft}>Opening: {x.opening}</p>
                     <ol className="mt-1.5 flex flex-wrap gap-1.5">
-                      {x.beats.map((b, j) => <li key={j} className="text-[11.5px] rounded-full px-2 py-0.5" style={{ background: 'var(--surface-2, rgba(0,0,0,0.04))', color: 'var(--text)' }}><b>{b.part}</b>{b.when ? ` (${b.when})` : ''}: {b.what}</li>)}
+                      {x.beats.map((b, j) => <li key={j} className="text-[12px] rounded-full px-2 py-0.5" style={{ background: 'var(--surface-2, rgba(0,0,0,0.04))', color: 'var(--text)' }}><b>{b.part}</b>{b.when ? ` (${b.when})` : ''}: {b.what}</li>)}
                     </ol>
                   </li>
                 ))}

@@ -49,7 +49,7 @@ export function RowAction({ id, name, actions, color = PURPLE, showWhere = true 
   if (canWriteTo(status)) {
     // Asked on TRYBE itself: say so instead of offering a request MVP would refuse.
     const no = noRequestWhy(actions, id, name)
-    if (no) return <span className="text-[11.5px] font-semibold" style={{ color: no.color }} title={no.why}>{no.label}</span>
+    if (no) return <span className="text-[12px] font-semibold" style={{ color: no.color }} title={no.why}>{no.label}</span>
     return (
       <button type="button" onClick={() => void run('message')} disabled={actions.busy || !!doing} className={btn} style={{ border: `1px solid ${color}`, color }}
         title={actions.busy ? BUSY : `Write ${name} a message from your core message, into Ready to send. Nothing goes to TRYBE until you send it.`}>
@@ -60,13 +60,13 @@ export function RowAction({ id, name, actions, color = PURPLE, showWhere = true 
   if (status === 'drafted' || status === 'failed') {
     return (
       <span className="inline-flex flex-wrap items-center gap-1.5">
-        {showWhere && where && <span className="text-[11.5px] font-semibold" style={{ color: where.color }}>{where.text}</span>}
+        {showWhere && where && <span className="text-[12px] font-semibold" style={{ color: where.color }}>{where.text}</span>}
         <button type="button" onClick={() => void run('send')} disabled={actions.busy || !!doing || !!actions.sendBlocked} className={btn} style={{ background: color, color: '#fff' }}
           title={actions.sendBlocked || (actions.busy ? BUSY : `SCOUT sends this request to ${name} on TRYBE now. It counts toward your daily sends.`)}>
           {doing === 'send' ? <Loader2 size={12} className="animate-spin" /> : <Send size={12} />} Send now
         </button>
         {status === 'drafted' && <button type="button" onClick={() => actions.openList('queue')} className="inline-flex items-center gap-0.5 text-[12px] font-semibold" style={{ color }}>Edit <ArrowRight size={11} /></button>}
-        {actions.sendBlocked && <span className="text-[11.5px]" style={{ color: AMBER }}>{actions.sendBlocked}</span>}
+        {actions.sendBlocked && <span className="text-[12px]" style={{ color: AMBER }}>{actions.sendBlocked}</span>}
       </span>
     )
   }
@@ -75,7 +75,7 @@ export function RowAction({ id, name, actions, color = PURPLE, showWhere = true 
   if (!showWhere && !seeIt) return null
   return (
     <span className="inline-flex items-center gap-1.5">
-      {showWhere && <span className="text-[11.5px] font-semibold" style={{ color: where.color }}>{where.text}</span>}
+      {showWhere && <span className="text-[12px] font-semibold" style={{ color: where.color }}>{where.text}</span>}
       {seeIt && <button type="button" onClick={() => actions.openList('sent')} className="inline-flex items-center gap-0.5 text-[12px] font-semibold" style={{ color }}>See it <ArrowRight size={11} /></button>}
     </span>
   )

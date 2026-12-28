@@ -61,7 +61,7 @@ const TILES: Tile[] = [
 const DELIVERY_CHIP: Partial<Record<Delivery, { word: string; color: string }>> = { shelved: { word: 'Barely running your videos', color: RED }, light: { word: 'Running them less', color: AMBER }, running: { word: 'Running them', color: GREEN } }
 const ZERO_CHIP: Partial<Record<ZeroRead, { word: string; color: string }>> = { too_early: { word: 'Too early to judge', color: 'var(--text-3)' }, not_converting: { word: 'Clicks not buying', color: RED }, not_run: { word: 'No clicks yet', color: 'var(--text-3)' } }
 function Chip({ word, color }: { word: string; color: string }) {
-  return <span className="text-[10.5px] font-semibold rounded-full px-1.5 py-0.5 border whitespace-nowrap" style={{ borderColor: color, color }}>{word}</span>
+  return <span className="text-[11px] font-semibold rounded-full px-1.5 py-0.5 border whitespace-nowrap" style={{ borderColor: color, color }}>{word}</span>
 }
 
 const SUB_ROWS = [
@@ -159,7 +159,7 @@ export default function TrybeAds({ canRead, isAdmin, onPlan }: { canRead: boolea
       <div className="flex flex-wrap items-center gap-2 mb-3">
         <span className="w-8 h-8 shrink-0 rounded-lg inline-flex items-center justify-center" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: PURPLE }}><Megaphone size={16} /></span>
         <div className="min-w-[12rem] flex-1">
-          <p className="text-[14.5px] font-bold leading-tight">Analytics</p>
+          <p className="text-[14px] font-semibold leading-tight">Analytics</p>
           <p className="text-[12px]" style={soft}>Your submissions and how your videos do as ads, the same numbers as TRYBE&rsquo;s Analytics. Read from your TRYBE just now; MVP keeps none of it.</p>
         </div>
         <div data-tour="ern-period" className="flex rounded-lg border overflow-hidden" style={{ borderColor: 'var(--border-2)' }} role="group" aria-label="Period">
@@ -179,7 +179,7 @@ export default function TrybeAds({ canRead, isAdmin, onPlan }: { canRead: boolea
             const on = (b.id ?? null) === (brand?.id ?? null)
             return (
               <button key={b.id ?? 'all'} onClick={() => setBrandId(b.id)} aria-pressed={on}
-                className="shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[12.5px] font-semibold"
+                className="shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[13px] font-semibold"
                 style={on ? { borderColor: PURPLE, background: 'rgb(var(--brand-rgb) / 0.10)', color: PURPLE } : { borderColor: 'var(--border-2)', color: 'var(--text-2)' }}>
                 {b.logo && <img src={b.logo} alt="" className="w-4 h-4 rounded-full object-cover" referrerPolicy="no-referrer" />}
                 {b.name}
@@ -202,7 +202,7 @@ export default function TrybeAds({ canRead, isAdmin, onPlan }: { canRead: boolea
 
       {/* TOTAL SUBMISSIONS, as TRYBE splits them, with its approval rate. */}
       <div data-tour="ern-subs" className="rounded-2xl px-4 py-4 mb-3" style={{ background: 'var(--surface-2)' }}>
-        <p className="text-[15px] font-bold">Total submissions{brand ? `, ${brand.name}` : ''}</p>
+        <p className="text-[15px] font-semibold">Total submissions{brand ? `, ${brand.name}` : ''}</p>
         {subs.read && !oneUnread ? (
           // THE GAUGE, AS TRYBE'S NEW ANALYTICS DRAWS IT: each status its
           // share of the half circle, the total inside, the approval rate under it.
@@ -223,7 +223,7 @@ export default function TrybeAds({ canRead, isAdmin, onPlan }: { canRead: boolea
                 </li>
               ))}
               {counts.other > 0 && <li className="text-[12px] px-2" style={soft}>{counts.other} with a status MVP could not place</li>}
-              {rate != null && <li className="text-[11.5px] px-2 pt-1" style={soft}>Approval rate (approved out of the videos brands decided, as TRYBE counts it){counts.pending > 0 ? `; ${counts.pending} still in review are not in it yet` : ''}.</li>}
+              {rate != null && <li className="text-[12px] px-2 pt-1" style={soft}>Approval rate (approved out of the videos brands decided, as TRYBE counts it){counts.pending > 0 ? `; ${counts.pending} still in review are not in it yet` : ''}.</li>}
             </ul>
           </div>
         ) : <p className="text-[13px] font-semibold mt-1" style={soft}>{subs.loading ? 'Reading...' : 'not read'}</p>}
@@ -239,7 +239,7 @@ export default function TrybeAds({ canRead, isAdmin, onPlan }: { canRead: boolea
             <div className="relative flex-1 min-w-[12rem] max-w-sm">
               <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2" style={soft} />
               <input type="search" value={subQuery} onChange={(e) => setSubQuery(e.target.value)} placeholder="Search your videos: product, brand, or what the brand wrote"
-                className="w-full rounded-lg border pl-8 pr-3 py-1.5 text-[12.5px] bg-transparent" style={{ borderColor: 'var(--border)', color: 'var(--text)' }} />
+                className="w-full rounded-lg border pl-8 pr-3 py-1.5 text-[13px] bg-transparent" style={{ borderColor: 'var(--border)', color: 'var(--text)' }} />
             </div>
             {!listOpen && <button type="button" onClick={() => setSubFilter('all')} className="text-[12px] font-semibold underline" style={{ color: PURPLE }}>See all your videos</button>}
           </div>
@@ -256,8 +256,8 @@ export default function TrybeAds({ canRead, isAdmin, onPlan }: { canRead: boolea
         <div className="grid lg:grid-cols-2 gap-3 mb-3">
           {ex.spendShare.length > 0 && (
             <div className="rounded-2xl px-4 py-4" style={{ background: 'var(--surface-2)' }}>
-              <p className="text-[15px] font-bold">Where your ads ran</p>
-              <p className="text-[12.5px]" style={soft}>{ex.spendTitle || 'Share of ad spend'}</p>
+              <p className="text-[15px] font-semibold">Where your ads ran</p>
+              <p className="text-[13px]" style={soft}>{ex.spendTitle || 'Share of ad spend'}</p>
               <div className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-3">
                 <SegmentGauge size={190} label={ex.spendShare.map((s) => `${s.label} ${s.percent}%`).join(', ')}
                   parts={ex.spendShare.map((s, i) => ({ key: s.platform || s.label, value: s.percent, color: spendColor(s.platform, i) }))}
@@ -276,8 +276,8 @@ export default function TrybeAds({ canRead, isAdmin, onPlan }: { canRead: boolea
           )}
           {ex.retention.length > 2 && (
             <div className="rounded-2xl px-4 py-4" style={{ background: 'var(--surface-2)' }}>
-              <p className="text-[15px] font-bold">How far people watch</p>
-              <p className="text-[12.5px]" style={soft}>Viewers still watching at each point of your videos, from TRYBE</p>
+              <p className="text-[15px] font-semibold">How far people watch</p>
+              <p className="text-[13px]" style={soft}>Viewers still watching at each point of your videos, from TRYBE</p>
               <div className="mt-2"><RetentionChart points={ex.retention} /></div>
               {ret && <p className="text-[13px] mt-2 rounded-xl px-3 py-2" style={{ background: 'rgb(var(--brand-rgb) / 0.09)', color: 'var(--text)' }}><b>Where they leave: </b>{ret.text}</p>}
             </div>
@@ -311,8 +311,8 @@ export default function TrybeAds({ canRead, isAdmin, onPlan }: { canRead: boolea
             const sub = x.sub?.(t)
             return (
               <div key={x.key} className="rounded-lg px-2.5 py-2" style={{ background: 'var(--surface-2)' }} title={x.says}>
-                <p className="text-[10.5px] font-bold uppercase tracking-wider" style={soft}>{x.label}</p>
-                <p className="text-[18px] font-extrabold tabular-nums leading-tight" style={v == null ? { color: 'var(--text-3)', fontSize: 13, fontWeight: 600 } : undefined}>{v ?? 'not sent'}</p>
+                <p className="text-[11px] font-semibold" style={soft}>{x.label}</p>
+                <p className="text-[18px] font-semibold tabular-nums leading-tight" style={v == null ? { color: 'var(--text-3)', fontSize: 13, fontWeight: 600 } : undefined}>{v ?? 'not sent'}</p>
                 {x.key === 'earned' && pace && (
                   <p className="text-[11px] font-semibold inline-flex items-center gap-1" style={{ color: pace.dir === 'up' ? GREEN : pace.dir === 'down' ? RED : 'var(--text-3)' }}
                     title="Earned a day in the last 7 days, against a day in the last 30.">
@@ -348,11 +348,11 @@ export default function TrybeAds({ canRead, isAdmin, onPlan }: { canRead: boolea
           what it paid, every verdict in its own numbers. */}
       {(conc || payRows.length > 0) && (
         <div data-tour="ern-pays" className="mb-3 rounded-lg border p-3" style={{ borderColor: 'var(--border-2)' }} aria-label="Who actually pays you">
-          <p className="text-[13.5px] font-bold">Who actually pays you</p>
+          <p className="text-[13px] font-semibold">Who actually pays you</p>
           {conc && <p className="text-[13px] mt-1 font-semibold" style={{ color: 'var(--text)' }}>{concentrationWords(conc)}</p>}
           {payRows.length > 0 && (
             <div className="overflow-x-auto mt-2">
-              <table className="w-full text-[12.5px] tabular-nums">
+              <table className="w-full text-[13px] tabular-nums">
                 <thead>
                   <tr className="text-left" style={soft}>
                     <th className="font-semibold py-1 pr-3">Brand</th>
@@ -380,16 +380,16 @@ export default function TrybeAds({ canRead, isAdmin, onPlan }: { canRead: boolea
               </table>
             </div>
           )}
-          <p className="text-[11.5px] mt-2" style={soft}>Per video divides what TRYBE says each brand paid you in {PERIOD_LABEL[period]} by its approved videos when TRYBE gave the count, else by your videos with ad results. Impressions per ad and every verdict compare with your own typical brand, never a fixed number.</p>
+          <p className="text-[12px] mt-2" style={soft}>Per video divides what TRYBE says each brand paid you in {PERIOD_LABEL[period]} by its approved videos when TRYBE gave the count, else by your videos with ad results. Impressions per ad and every verdict compare with your own typical brand, never a fixed number.</p>
         </div>
       )}
 
       {winners.length > 0 && (
         <div className="mt-3">
-          <p className="text-[12px] font-bold mb-1">Winning on ads: double down here</p>
+          <p className="text-[12px] font-semibold mb-1">Winning on ads: double down here</p>
           <ul className="space-y-1">
             {winners.map((w) => (
-              <li key={w.brand} className="text-[12.5px] flex flex-wrap items-baseline gap-x-2">
+              <li key={w.brand} className="text-[13px] flex flex-wrap items-baseline gap-x-2">
                 <span className="font-semibold" style={{ color: GREEN }}>{w.brand}</span><span style={soft}>{w.why}</span>
               </li>
             ))}
@@ -400,16 +400,16 @@ export default function TrybeAds({ canRead, isAdmin, onPlan }: { canRead: boolea
 
       {stalled.length > 0 && (
         <div className="mt-3 rounded-lg px-2.5 py-2" style={{ background: 'rgba(180,83,9,0.08)' }}>
-          <p className="text-[12px] font-bold mb-1" style={{ color: AMBER }}>Didn&rsquo;t run? Move on</p>
+          <p className="text-[12px] font-semibold mb-1" style={{ color: AMBER }}>Didn&rsquo;t run? Move on</p>
           <ul className="space-y-0.5">
-            {stalled.slice(0, 4).map((x) => <li key={x.brand} className="text-[12.5px]" style={{ color: 'var(--text-2)' }}>{x.says}</li>)}
+            {stalled.slice(0, 4).map((x) => <li key={x.brand} className="text-[13px]" style={{ color: 'var(--text-2)' }}>{x.says}</li>)}
           </ul>
         </div>
       )}
 
       {best.length > 0 && (
         <div data-tour="ern-best" className="mt-3">
-          <p className="text-[12px] font-bold mb-1.5">Top earning{brand ? `, ${brand.name}` : ''}: make more like these</p>
+          <p className="text-[12px] font-semibold mb-1.5">Top earning{brand ? `, ${brand.name}` : ''}: make more like these</p>
           <div className="space-y-1.5">
             {best.map((v) => (
               <div key={v.id} className="flex items-center gap-2.5">
@@ -417,8 +417,8 @@ export default function TrybeAds({ canRead, isAdmin, onPlan }: { canRead: boolea
                   ? <img src={v.thumbnail} alt="" className="w-9 h-12 rounded object-cover shrink-0" loading="lazy" referrerPolicy="no-referrer" />
                   : <span className="w-9 h-12 rounded shrink-0 inline-flex items-center justify-center" style={{ background: 'var(--surface-2)', color: 'var(--text-3)' }}><PlayCircle size={14} /></span>}
                 <div className="min-w-0 flex-1">
-                  <p className="text-[12.5px] font-semibold truncate">{v.title || 'A video'}{v.brand ? <span className="font-normal" style={soft}> · {v.brand}</span> : null}</p>
-                  <p className="text-[11.5px] tabular-nums flex flex-wrap gap-x-2.5" style={{ color: 'var(--text-2)' }}>
+                  <p className="text-[13px] font-semibold truncate">{v.title || 'A video'}{v.brand ? <span className="font-normal" style={soft}> · {v.brand}</span> : null}</p>
+                  <p className="text-[12px] tabular-nums flex flex-wrap gap-x-2.5" style={{ color: 'var(--text-2)' }}>
                     {v.earned != null && <span>{money(v.earned)} earned</span>}
                     {v.hookRate != null && <span>hook {v.hookRate.toFixed(1)}%</span>}
                     {v.ctr != null && <span>CTR {v.ctr.toFixed(2)}%</span>}
@@ -430,7 +430,7 @@ export default function TrybeAds({ canRead, isAdmin, onPlan }: { canRead: boolea
                     if (!dg) return null
                     const w = DIAGNOSIS_WORDS[dg]
                     const tone = dg === 'winner' ? GREEN : dg === 'early' ? 'var(--text-3)' : AMBER
-                    return <p className="text-[11.5px]" title={w.fix}><span className="font-semibold" style={{ color: tone }}>{w.label}.</span> <span style={soft}>{w.fix}</span></p>
+                    return <p className="text-[12px]" title={w.fix}><span className="font-semibold" style={{ color: tone }}>{w.label}.</span> <span style={soft}>{w.fix}</span></p>
                   })()}
                 </div>
               </div>
@@ -440,16 +440,16 @@ export default function TrybeAds({ canRead, isAdmin, onPlan }: { canRead: boolea
       )}
 
       {remix && (
-        <p className="text-[12.5px] mt-2 rounded-lg px-2.5 py-1.5" style={{ background: 'rgb(var(--brand-rgb) / 0.07)' }}>
+        <p className="text-[13px] mt-2 rounded-lg px-2.5 py-1.5" style={{ background: 'rgb(var(--brand-rgb) / 0.07)' }}>
           <b style={{ color: PURPLE }}>Try this remix.</b> {remix.says.replace(/^Remix: /, '')}
         </p>
       )}
 
       {read?.source === 'earnings' && read.videos.length > 0 && (
         <div className="mt-3">
-          <p className="text-[12px] font-bold mb-1">Earned by brand, last {days} days</p>
+          <p className="text-[12px] font-semibold mb-1">Earned by brand, last {days} days</p>
           <ul className="space-y-0.5">
-            {read.videos.slice(0, 8).map((v) => <li key={v.id} className="text-[12.5px] tabular-nums"><span className="font-semibold">{v.brand}</span> <span style={soft}>{money(v.earned ?? 0)}</span></li>)}
+            {read.videos.slice(0, 8).map((v) => <li key={v.id} className="text-[13px] tabular-nums"><span className="font-semibold">{v.brand}</span> <span style={soft}>{money(v.earned ?? 0)}</span></li>)}
           </ul>
         </div>
       )}

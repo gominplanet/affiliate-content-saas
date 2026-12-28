@@ -14,7 +14,7 @@
 // Nothing here is drawn while Plus is not on sale.
 
 import Link from 'next/link'
-import { Lock, Sparkles, Check, ArrowRight } from 'lucide-react'
+import { Lock, Check, ArrowRight } from 'lucide-react'
 import { useTrybeFrame } from '@/components/layout/TrybeFrame'
 import TrybePlanButton from '@/components/trybe/TrybePlanButton'
 import { TRYBE_PLAN_NAME } from '@/lib/trybe-plan'
@@ -42,7 +42,7 @@ export function PlusCapNote({ line, className = '' }: { line: string; className?
   if (!PLUS_OFFERED) return null
   return (
     <div className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] ${className}`} data-plus-cap="">
-      <span className="inline-flex items-start gap-1.5 font-semibold min-w-0" style={{ color: 'var(--text)' }}><Sparkles size={14} className="mt-0.5 shrink-0" style={{ color: ACCENT }} aria-hidden="true" /> {line}</span>
+      <span className="inline-flex items-start gap-1.5 font-semibold min-w-0" style={{ color: 'var(--text)' }}>{line}</span>
       <SeePlus why={line} />
     </div>
   )
@@ -69,9 +69,9 @@ export function PlusLocked({ k, intro, onBack, backLabel = 'Back' }: { k: PlusLo
   const lock = PLUS_LOCKS[k]
   return (
     <section aria-label={lockTitle(k)} data-plus-lock={k} className="rounded-2xl border p-5" style={{ borderColor: 'var(--border-2, var(--border))', background: 'var(--surface)', color: 'var(--text)' }}>
-      <p className="text-[16px] font-bold flex items-center gap-2"><Lock size={16} className="shrink-0" style={{ color: ACCENT }} aria-hidden="true" /> {lockTitle(k)}</p>
-      {intro && <p className="text-[13.5px] mt-1" style={{ color: 'var(--text-2, var(--text-soft))' }}>{intro}</p>}
-      <p className="text-[12px] font-bold uppercase mt-4" style={{ letterSpacing: '0.08em', color: 'var(--text-3, var(--text-faint))' }}>On {TRYBE_PLAN_NAME} you would see</p>
+      <p className="text-[16px] font-semibold flex items-center gap-2"><Lock size={16} className="shrink-0" style={{ color: ACCENT }} aria-hidden="true" /> {lockTitle(k)}</p>
+      {intro && <p className="text-[13px] mt-1" style={{ color: 'var(--text-2, var(--text-soft))' }}>{intro}</p>}
+      <p className="text-[12px] font-semibold mt-4" style={{ color: 'var(--text-3, var(--text-faint))' }}>On {TRYBE_PLAN_NAME} you would see</p>
       <ul className="mt-2 space-y-1.5 max-w-[68ch]">
         {lock.shows.map((s) => <li key={s} className="flex items-start gap-2 text-[14px]"><Check size={15} className="mt-0.5 shrink-0" style={{ color: ACCENT }} aria-hidden="true" /> {s}</li>)}
       </ul>

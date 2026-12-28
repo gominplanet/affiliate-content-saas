@@ -148,7 +148,7 @@ export default function TrybeForYou({ brands, picked, onRequest, onUnrequest, on
       <div className="flex flex-wrap items-center gap-2 mb-2">
         <p className="text-[13px] font-semibold flex-1">For you{niche ? `: ${niche}` : ''}</p>
         <span className="text-[12px] tabular-nums" style={soft}>{Math.min(at + 1, deck.length)} of {deck.length}{asked ? `, ${asked} picked` : ''}</span>
-        <button type="button" onClick={() => void undo()} disabled={!done.length || !!locked} className="inline-flex items-center gap-1 text-[12.5px] font-semibold disabled:opacity-40" style={{ color: PURPLE }}><Undo2 size={13} /> Undo</button>
+        <button type="button" onClick={() => void undo()} disabled={!done.length || !!locked} className="inline-flex items-center gap-1 text-[13px] font-semibold disabled:opacity-40" style={{ color: PURPLE }}><Undo2 size={13} /> Undo</button>
       </div>
       {!card ? (
         <div className="rounded-2xl border p-5 text-center" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
@@ -167,7 +167,7 @@ export default function TrybeForYou({ brands, picked, onRequest, onUnrequest, on
           <div className="flex items-start gap-3">
             <BrandMark name={card.name} website={card.website} size={48} />
             <div className="min-w-0 flex-1">
-              <BrandName id={card.brand_id} name={card.name} className="text-[17px] font-bold block" />
+              <BrandName id={card.brand_id} name={card.name} className="text-[17px] font-semibold block" />
               <p className="text-[12px] truncate" style={soft}>{card.categories.slice(0, 3).join(', ') || 'No category on TRYBE'}</p>
               {card.website && <a href={card.website} target="_blank" rel="noopener noreferrer" className="text-[12px] inline-flex items-center gap-0.5" style={soft}>Its website <ExternalLink size={10} /></a>}
             </div>
@@ -182,19 +182,19 @@ export default function TrybeForYou({ brands, picked, onRequest, onUnrequest, on
           {(card.pick_reasons || []).length > 0 && (
             <ul className="mt-3 space-y-1">
               {(card.pick_reasons || []).slice(0, 5).map((r) => (
-                <li key={r.text} className="text-[12.5px] flex gap-1.5" style={{ color: r.tone === 'good' ? GREEN : r.tone === 'bad' ? RED : 'var(--text-2)' }}><span aria-hidden>{r.tone === 'good' ? '+' : r.tone === 'bad' ? '−' : '·'}</span>{r.text}</li>
+                <li key={r.text} className="text-[13px] flex gap-1.5" style={{ color: r.tone === 'good' ? GREEN : r.tone === 'bad' ? RED : 'var(--text-2)' }}><span aria-hidden>{r.tone === 'good' ? '+' : r.tone === 'bad' ? '−' : '·'}</span>{r.text}</li>
               ))}
             </ul>
           )}
-          {card.about && <p className="text-[12.5px] mt-3 line-clamp-3" style={soft}>{card.about}</p>}
+          {card.about && <p className="text-[13px] mt-3 line-clamp-3" style={soft}>{card.about}</p>}
           {card.products.length > 0 && <p className="text-[12px] mt-2 truncate" style={soft}>Sells: {card.products.slice(0, 4).join(', ')}</p>}
         </div>
       )}
       {card && (
         <div className="grid grid-cols-3 gap-2 mt-3">
-          <button type="button" onClick={() => void act('pass')} disabled={!!locked} className="rounded-xl border py-2.5 text-[13.5px] font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50" style={{ borderColor: 'var(--border)', color: RED }} aria-label={`Pass on ${card.name}`}><X size={15} /> Pass</button>
-          <button type="button" onClick={() => void act('star')} disabled={!!locked} className="rounded-xl border py-2.5 text-[13.5px] font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50" style={{ borderColor: 'var(--border)', color: AMBER }} aria-label={`Star ${card.name}`}><Star size={15} /> {card.starred ? 'Starred' : 'Star'}</button>
-          <button type="button" onClick={() => void act('request')} disabled={!!locked || !!cardBlocked} title={cardBlocked ?? undefined} className="rounded-xl py-2.5 text-[13.5px] font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50" style={{ background: PURPLE, color: '#fff' }} aria-label={`Pick ${card.name} for your requests`}><Send size={15} /> Request</button>
+          <button type="button" onClick={() => void act('pass')} disabled={!!locked} className="rounded-xl border py-2.5 text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50" style={{ borderColor: 'var(--border)', color: RED }} aria-label={`Pass on ${card.name}`}><X size={15} /> Pass</button>
+          <button type="button" onClick={() => void act('star')} disabled={!!locked} className="rounded-xl border py-2.5 text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50" style={{ borderColor: 'var(--border)', color: AMBER }} aria-label={`Star ${card.name}`}><Star size={15} /> {card.starred ? 'Starred' : 'Star'}</button>
+          <button type="button" onClick={() => void act('request')} disabled={!!locked || !!cardBlocked} title={cardBlocked ?? undefined} className="rounded-xl py-2.5 text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50" style={{ background: PURPLE, color: '#fff' }} aria-label={`Pick ${card.name} for your requests`}><Send size={15} /> Request</button>
         </div>
       )}
       {/* THE NEXT STEP, RIGHT UNDER THE BUTTONS (Seb, 2026-11-30: "we should have the count and the write message button right there lower so they don't have to look for it"): the brands picked are written to in one go. */}
@@ -206,9 +206,9 @@ export default function TrybeForYou({ brands, picked, onRequest, onUnrequest, on
           <p className="text-[12px] mt-1.5" style={{ color: writeWait ? AMBER : 'var(--text-soft)' }}>{writeWait || 'Each is written from your message and lands in your queue, where you check it before it is sent.'}</p>
         </div>
       )}
-      <p className="text-[11.5px] mt-2 text-center" style={soft}>Swipe right to request, left to pass, up to star. On a computer, the arrow keys do the same. A swipe needs {SWIPE_PX} pixels.</p>
-      {note && <p className="text-[12.5px] mt-2 text-center" style={{ color: note.tone === 'bad' ? RED : 'var(--text-2)' }}>{note.text}</p>}
-      {locked && !note && <p className="text-[12.5px] mt-2 text-center" style={{ color: AMBER }}>{locked}</p>}
+      <p className="text-[12px] mt-2 text-center" style={soft}>Swipe right to request, left to pass, up to star. On a computer, the arrow keys do the same. A swipe needs {SWIPE_PX} pixels.</p>
+      {note && <p className="text-[13px] mt-2 text-center" style={{ color: note.tone === 'bad' ? RED : 'var(--text-2)' }}>{note.text}</p>}
+      {locked && !note && <p className="text-[13px] mt-2 text-center" style={{ color: AMBER }}>{locked}</p>}
     </section>
   )
 }

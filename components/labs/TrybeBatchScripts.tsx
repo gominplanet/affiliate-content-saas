@@ -35,9 +35,9 @@ const RED = '#DC2626'
 const soft = { color: 'var(--text-soft)' }
 const card = 'rounded-2xl border p-5'
 const cardStyle = { borderColor: 'var(--border)', background: 'var(--surface)' }
-const input = 'w-full rounded-xl border bg-transparent px-3 py-2 text-[13.5px]'
+const input = 'w-full rounded-xl border bg-transparent px-3 py-2 text-[13px]'
 const inputStyle = { borderColor: 'var(--border)', color: 'var(--text)' }
-const btn = 'inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[13.5px] font-semibold disabled:opacity-50'
+const btn = 'inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[13px] font-semibold disabled:opacity-50'
 const btnMain = { background: ACCENT, color: 'white' }
 const btnSoft = { border: '1px solid var(--border)', color: 'var(--text)' }
 
@@ -76,7 +76,7 @@ const Label = ({ children, hint }: { children: React.ReactNode; hint?: string })
   <div className="mb-1"><p className="text-[13px] font-semibold">{children}</p>{hint && <p className="text-[12px]" style={soft}>{hint}</p>}</div>
 )
 const Toggle = ({ on, onChange, children }: { on: boolean; onChange: (v: boolean) => void; children: React.ReactNode }) => (
-  <label className="flex items-start gap-2 text-[13.5px] cursor-pointer"><input type="checkbox" className="mt-1" checked={on} onChange={(e) => onChange(e.target.checked)} /> <span>{children}</span></label>
+  <label className="flex items-start gap-2 text-[13px] cursor-pointer"><input type="checkbox" className="mt-1" checked={on} onChange={(e) => onChange(e.target.checked)} /> <span>{children}</span></label>
 )
 const FILTER_WORDS: Record<string, string> = { green: 'Passes every rule', amber: 'Has a warning', red: 'Breaks a rule', yes: 'Real stories only', no: 'Stories anyone can tell' }
 const statusLabel = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
@@ -167,7 +167,7 @@ export default function TrybeBatchScripts({ canRead = false }: { canRead?: boole
       <section className={card} style={cardStyle}>
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex-1 min-w-[220px]">
-            <p className="text-[16px] font-bold">Batch scripts for a challenge</p>
+            <p className="text-[16px] font-semibold">Batch scripts for a challenge</p>
             <p className="text-[13px]" style={soft}>When a brand needs many approved videos: pick the brand and product, and MVP reads the brief and writes 50 to {MAX_PER_CAMPAIGN} story-time scripts, each checked against it.</p>
           </div>
           <button className={btn} style={btnMain} onClick={() => setOpen(true)}>Open batch scripts</button>
@@ -180,8 +180,8 @@ export default function TrybeBatchScripts({ canRead = false }: { canRead?: boole
     <section className={card} style={cardStyle}>
       <div className="flex flex-wrap items-center gap-2 mb-4">
         {view !== 'list' && <button className={btn} style={btnSoft} onClick={() => { setView('list'); setC(null); setRead(null); void loadList() }}><ChevronLeft size={15} /> Campaigns</button>}
-        <p className="text-[18px] font-bold flex-1">{view === 'list' ? 'Batch scripts' : view === 'pick' ? 'New campaign' : c?.name}</p>
-        {allowance && <p className="text-[12.5px]" style={soft}>{allowance.limit === null ? `${allowance.used} written this month` : `${allowance.used} of ${allowance.limit} this month${allowance.resetLabel ? `, more on ${allowance.resetLabel}` : ''}`}</p>}
+        <p className="text-[18px] font-semibold flex-1">{view === 'list' ? 'Batch scripts' : view === 'pick' ? 'New campaign' : c?.name}</p>
+        {allowance && <p className="text-[13px]" style={soft}>{allowance.limit === null ? `${allowance.used} written this month` : `${allowance.used} of ${allowance.limit} this month${allowance.resetLabel ? `, more on ${allowance.resetLabel}` : ''}`}</p>}
       </div>
       {err && <p className="text-[13px] mb-3 inline-flex items-start gap-1.5" style={{ color: RED }}><AlertTriangle size={14} className="mt-0.5 shrink-0" /> {err}</p>}
 
@@ -194,7 +194,7 @@ export default function TrybeBatchScripts({ canRead = false }: { canRead?: boole
             <div key={x.id} className="flex items-center gap-3 rounded-xl border px-3 py-2.5" style={{ borderColor: 'var(--border)' }}>
               <button className="flex-1 text-left" onClick={() => void openCampaign(x.id)}>
                 <p className="text-[14px] font-semibold">{x.name}</p>
-                <p className="text-[12.5px]" style={soft}>{x.scripts} of {x.target} written, {x.accepted} accepted</p>
+                <p className="text-[13px]" style={soft}>{x.scripts} of {x.target} written, {x.accepted} accepted</p>
               </button>
               <button aria-label="Delete campaign" onClick={() => void remove(x.id, x.name)} style={soft}><Trash2 size={15} /></button>
             </div>
@@ -241,17 +241,17 @@ function Picker({ onPick, onByHand }: { onPick: (b: { id: string; name: string }
     return (
       <div>
         <div className="flex flex-wrap items-center gap-3 mb-3">
-          <p className="text-[16px] font-bold flex-1">Which brand is the challenge for?</p>
+          <p className="text-[16px] font-semibold flex-1">Which brand is the challenge for?</p>
           {(brands?.length ?? 0) > 8 && (
             <label className="relative">
               <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2" style={soft} />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a brand" className="rounded-xl border bg-transparent pl-8 pr-3 py-1.5 text-[13.5px]" style={inputStyle} />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a brand" className="rounded-xl border bg-transparent pl-8 pr-3 py-1.5 text-[13px]" style={inputStyle} />
             </label>
           )}
         </div>
-        {error ? <p className="text-[13.5px] inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={14} className="mt-0.5 shrink-0" /> {error}</p>
-          : !brands ? <p className="text-[13.5px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={14} className="animate-spin" /> Reading the brands you work with on TRYBE</p>
-          : brands.length === 0 ? <p className="text-[13.5px]" style={soft}>No brand has accepted you on TRYBE yet.</p>
+        {error ? <p className="text-[13px] inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={14} className="mt-0.5 shrink-0" /> {error}</p>
+          : !brands ? <p className="text-[13px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={14} className="animate-spin" /> Reading the brands you work with on TRYBE</p>
+          : brands.length === 0 ? <p className="text-[13px]" style={soft}>No brand has accepted you on TRYBE yet.</p>
           : (
             <div className="grid gap-2 grid-cols-[repeat(auto-fill,minmax(140px,1fr))]">
               {shown.map((b) => (
@@ -259,13 +259,13 @@ function Picker({ onPick, onByHand }: { onPick: (b: { id: string; name: string }
                   {b.logo
                     // eslint-disable-next-line @next/next/no-img-element
                     ? <img src={b.logo} alt="" className="w-9 h-9 rounded-lg object-contain border shrink-0 bg-white" style={{ borderColor: 'var(--border)' }} />
-                    : <span className="w-9 h-9 rounded-lg inline-flex items-center justify-center text-[15px] font-bold shrink-0" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: ACCENT }}>{b.name.slice(0, 1).toUpperCase()}</span>}
-                  <span className="text-[13.5px] font-semibold leading-tight">{b.name}</span>
+                    : <span className="w-9 h-9 rounded-lg inline-flex items-center justify-center text-[15px] font-semibold shrink-0" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: ACCENT }}>{b.name.slice(0, 1).toUpperCase()}</span>}
+                  <span className="text-[13px] font-semibold leading-tight">{b.name}</span>
                 </button>
               ))}
             </div>
           )}
-        <button className="mt-4 text-[12.5px] font-semibold" style={{ color: ACCENT }} onClick={onByHand}>The brand is not on TRYBE: set it up by hand</button>
+        <button className="mt-4 text-[13px] font-semibold" style={{ color: ACCENT }} onClick={onByHand}>The brand is not on TRYBE: set it up by hand</button>
       </div>
     )
   }
@@ -273,9 +273,9 @@ function Picker({ onPick, onByHand }: { onPick: (b: { id: string; name: string }
   return (
     <div>
       <button onClick={() => { picking.current = null; setBrand(null); setPage(null) }} className="mb-2 inline-flex items-center gap-1 text-[13px] font-semibold" style={{ color: ACCENT }}><ArrowLeft size={13} /> Another brand</button>
-      <p className="text-[16px] font-bold">Which {brand.name} product is the challenge for?</p>
+      <p className="text-[16px] font-semibold">Which {brand.name} product is the challenge for?</p>
       {loading ? (
-        <p className="mt-3 text-[13.5px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={14} className="animate-spin" /> Reading {brand.name}&rsquo;s page on TRYBE: its products and its creative brief</p>
+        <p className="mt-3 text-[13px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={14} className="animate-spin" /> Reading {brand.name}&rsquo;s page on TRYBE: its products and its creative brief</p>
       ) : (<>
         {page && page.products.length > 0 ? (
           <div className="mt-3 grid gap-2 grid-cols-[repeat(auto-fill,minmax(220px,1fr))]">
@@ -287,19 +287,19 @@ function Picker({ onPick, onByHand }: { onPick: (b: { id: string; name: string }
                   ? <img src={p.image} alt="" className="w-14 h-14 rounded-lg object-contain border shrink-0 bg-white" style={{ borderColor: 'var(--border)' }} />
                   : <span className="w-14 h-14 rounded-lg shrink-0" style={{ background: 'rgb(var(--brand-rgb) / 0.08)' }} />}
                 <span className="min-w-0">
-                  <span className="block text-[13.5px] font-semibold leading-snug">{p.name}</span>
-                  {p.sample && <span className="inline-block mt-1 text-[11px] font-bold rounded-full px-2 py-0.5" style={{ background: 'rgba(22,163,74,0.10)', color: GREEN }}>Your sample: {p.sample.status.replace(/_/g, ' ')}</span>}
-                  {!p.sample && p.promoted && <span className="inline-block mt-1 text-[11px] font-bold rounded-full px-2 py-0.5" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: ACCENT }}>TRYBE asks for this</span>}
+                  <span className="block text-[13px] font-semibold leading-snug">{p.name}</span>
+                  {p.sample && <span className="inline-block mt-1 text-[11px] font-semibold rounded-full px-2 py-0.5" style={{ background: 'rgba(22,163,74,0.10)', color: GREEN }}>Your sample: {p.sample.status.replace(/_/g, ' ')}</span>}
+                  {!p.sample && p.promoted && <span className="inline-block mt-1 text-[11px] font-semibold rounded-full px-2 py-0.5" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: ACCENT }}>TRYBE asks for this</span>}
                 </span>
               </button>
             ))}
           </div>
-        ) : <p className="mt-3 text-[13.5px]" style={soft}>{page ? `TRYBE lists no products for ${brand.name}.` : `MVP could not read ${brand.name}'s page on TRYBE.`} Type the product below.</p>}
+        ) : <p className="mt-3 text-[13px]" style={soft}>{page ? `TRYBE lists no products for ${brand.name}.` : `MVP could not read ${brand.name}'s page on TRYBE.`} Type the product below.</p>}
         <div className="mt-3 flex flex-wrap gap-2">
-          <input className="rounded-xl border bg-transparent px-3 py-2 text-[13.5px] flex-1 min-w-[200px]" style={inputStyle} placeholder="Or type the product, as the brand spells it" value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') go(typed) }} />
+          <input className="rounded-xl border bg-transparent px-3 py-2 text-[13px] flex-1 min-w-[200px]" style={inputStyle} placeholder="Or type the product, as the brand spells it" value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') go(typed) }} />
           <button className={btn} style={btnMain} disabled={!typed.trim()} onClick={() => go(typed)}>Use this product</button>
         </div>
-        {page && <p className="mt-3 text-[12.5px]" style={soft}>{page.state === 'text' ? `${brand.name} has a creative brief on TRYBE; MVP reads it next.` : page.state === 'link_only' ? `${brand.name}'s brief on TRYBE is a link MVP could not open${page.briefWhy ? ` (${page.briefWhy})` : ''}; you can add it as a PDF next.` : page.state === 'none' ? `${brand.name} has no creative brief on TRYBE; MVP reads what it sent you instead.` : ''}</p>}
+        {page && <p className="mt-3 text-[13px]" style={soft}>{page.state === 'text' ? `${brand.name} has a creative brief on TRYBE; MVP reads it next.` : page.state === 'link_only' ? `${brand.name}'s brief on TRYBE is a link MVP could not open${page.briefWhy ? ` (${page.briefWhy})` : ''}; you can add it as a PDF next.` : page.state === 'none' ? `${brand.name} has no creative brief on TRYBE; MVP reads what it sent you instead.` : ''}</p>}
       </>)}
     </div>
   )
@@ -376,7 +376,7 @@ export function Setup({ c, setC, step, setStep, save, busy, read, readRules, onW
     <div>
       <div className="flex flex-wrap gap-1.5 mb-4">
         {STEPS.map((s, i) => (
-          <button key={s} onClick={() => void go(i)} className="rounded-full px-3 py-1 text-[12.5px] font-semibold"
+          <button key={s} onClick={() => void go(i)} className="rounded-full px-3 py-1 text-[13px] font-semibold"
             style={i === step ? { background: ACCENT, color: 'white' } : { border: '1px solid var(--border)', color: 'var(--text-soft)' }}>{i + 1}. {s}</button>
         ))}
       </div>
@@ -385,9 +385,9 @@ export function Setup({ c, setC, step, setStep, save, busy, read, readRules, onW
         <div className="space-y-4 max-w-3xl">
           {read && <ReadReport read={read} brand={c.brandName || 'the brand'} />}
           <details open={needMore} className="rounded-xl border p-3" style={{ borderColor: 'var(--border)' }}>
-            <summary className="text-[13.5px] font-semibold cursor-pointer">{read ? 'Add more from the brief' : 'The brand’s brief'}</summary>
+            <summary className="text-[13px] font-semibold cursor-pointer">{read ? 'Add more from the brief' : 'The brand’s brief'}</summary>
             <div className="mt-2 space-y-2">
-              <p className="text-[12.5px]" style={soft}>Paste a brief the brand sent outside TRYBE, or add its PDF. MVP reads it with everything else and fills in the rules.</p>
+              <p className="text-[13px]" style={soft}>Paste a brief the brand sent outside TRYBE, or add its PDF. MVP reads it with everything else and fills in the rules.</p>
               <textarea rows={5} className={input} style={inputStyle} value={brief} onChange={(e) => setBrief(e.target.value)} placeholder="Paste the brief here" />
               <div className="flex flex-wrap gap-2">
                 <button className={btn} style={btnMain} disabled={!!reading} onClick={() => void readAgain()}>{reading ? <Loader2 size={15} className="animate-spin" /> : <Wand2 size={15} />} {reading || (read ? 'Read everything again' : 'Read the rules from the brief')}</button>
@@ -424,7 +424,7 @@ export function Setup({ c, setC, step, setStep, save, busy, read, readRules, onW
             <div><Label>Longest (seconds)</Label><input type="number" min={5} className={input} style={inputStyle} value={c.rules.targetLengthSec[1]} onChange={(e) => setRules({ targetLengthSec: [c.rules.targetLengthSec[0], Number(e.target.value) || 45] })} /></div>
           </div>
           <details className="rounded-xl border p-3" style={{ borderColor: 'var(--border)' }}>
-            <summary className="text-[13.5px] font-semibold cursor-pointer">More rules</summary>
+            <summary className="text-[13px] font-semibold cursor-pointer">More rules</summary>
             <div className="mt-3 space-y-3">
               <div className="grid sm:grid-cols-2 gap-3">
                 <div className="space-y-2">
@@ -460,7 +460,7 @@ export function Setup({ c, setC, step, setStep, save, busy, read, readRules, onW
               </div>
               <input className={input} style={inputStyle} placeholder="Access notes, e.g. before security only" value={l.accessNotes} onChange={(e) => setReality({ locations: c.reality.locations.map((y, j) => (j === i ? { ...y, accessNotes: e.target.value } : y)) })} />
               <Lines value={l.deny} rows={2} placeholder={'Not there, one a line, e.g. gate'} onChange={(v) => setReality({ locations: c.reality.locations.map((y, j) => (j === i ? { ...y, deny: v } : y)) })} />
-              {!l.deny.length && suggestDeny(l).length > 0 && <button className="text-[12.5px] font-semibold" style={{ color: ACCENT }} onClick={() => setReality({ locations: c.reality.locations.map((y, j) => (j === i ? { ...y, deny: suggestDeny(l) } : y)) })}>Add the usual: {suggestDeny(l).join(', ')}</button>}
+              {!l.deny.length && suggestDeny(l).length > 0 && <button className="text-[13px] font-semibold" style={{ color: ACCENT }} onClick={() => setReality({ locations: c.reality.locations.map((y, j) => (j === i ? { ...y, deny: suggestDeny(l) } : y)) })}>Add the usual: {suggestDeny(l).join(', ')}</button>}
             </div>
           ))}
           <button className={btn} style={btnSoft} onClick={() => setReality({ locations: [...c.reality.locations, { name: '', accessNotes: '', deny: [] }] })}><Plus size={14} /> Add a place</button>
@@ -486,7 +486,7 @@ export function Setup({ c, setC, step, setStep, save, busy, read, readRules, onW
         <div className="space-y-4 max-w-2xl">
           <p className="text-[13px]" style={soft}>Optional. MVP has good defaults here.</p>
           <div><Label hint="Scripts rotate through these evenly.">Story angles</Label><Lines value={c.angles} onChange={(v) => set({ angles: v.length ? v : DEFAULT_ANGLES })} rows={4} /></div>
-          <div><Label hint="Used sparingly: at most one script in four opens with one.">Signature hooks</Label><Lines value={c.hooks} onChange={(v) => set({ hooks: v })} rows={5} /><button className="text-[12.5px] font-semibold mt-1" style={{ color: ACCENT }} onClick={() => set({ hooks: DEFAULT_HOOKS })}>Use the ten proven openers</button></div>
+          <div><Label hint="Used sparingly: at most one script in four opens with one.">Signature hooks</Label><Lines value={c.hooks} onChange={(v) => set({ hooks: v })} rows={5} /><button className="text-[13px] font-semibold mt-1" style={{ color: ACCENT }} onClick={() => set({ hooks: DEFAULT_HOOKS })}>Use the ten proven openers</button></div>
           <div><Label hint="Style only; never copied.">The brand&rsquo;s own starter scripts</Label><textarea rows={4} className={input} style={inputStyle} value={c.references} onChange={(e) => set({ references: e.target.value })} /></div>
           <div><Label>Brand feedback</Label><input className={input} style={inputStyle} placeholder="e.g. less like an ad, more like story time" value={c.feedback} onChange={(e) => set({ feedback: e.target.value })} /></div>
         </div>
@@ -595,7 +595,7 @@ export function Scripts({ c, scripts, setScripts, setAllowance, onSetup, autoSta
   const reds = scripts.filter((s) => s.checks.state === 'red').length
   const options = (vals: string[]) => Array.from(new Set(vals)).filter(Boolean)
   const sel = (key: keyof typeof f, label: string, vals: string[]) => (
-    <select className="rounded-xl border bg-transparent px-2 py-1.5 text-[12.5px]" style={inputStyle} value={f[key]} onChange={(e) => setF({ ...f, [key]: e.target.value })}>
+    <select className="rounded-xl border bg-transparent px-2 py-1.5 text-[13px]" style={inputStyle} value={f[key]} onChange={(e) => setF({ ...f, [key]: e.target.value })}>
       <option value="">{label}</option>{vals.map((v) => <option key={v} value={v}>{FILTER_WORDS[v] && (key === 'state' || key === 'real') ? FILTER_WORDS[v] : key === 'status' ? statusLabel(v) : v}</option>)}
     </select>
   )
@@ -614,10 +614,10 @@ export function Scripts({ c, scripts, setScripts, setAllowance, onSetup, autoSta
           : null}
         <button className={btn} style={btnSoft} disabled={running || !!bulk || !scripts.length} onClick={() => void recheck()}><RefreshCw size={14} /> Check all again</button>
         {picked.size > 0 && <button className={btn} style={btnSoft} disabled={running || !!bulk} onClick={() => void rewritePicked()}><Wand2 size={14} /> Rewrite {picked.size} picked</button>}
-        {reds > 0 && <button className="text-[12.5px] font-semibold" style={{ color: ACCENT }} onClick={() => setPicked(new Set(scripts.filter((s) => s.checks.state === 'red').map((s) => s.idx)))}>{reds === 1 ? 'Pick the red one' : `Pick the ${reds} red`}</button>}
+        {reds > 0 && <button className="text-[13px] font-semibold" style={{ color: ACCENT }} onClick={() => setPicked(new Set(scripts.filter((s) => s.checks.state === 'red').map((s) => s.idx)))}>{reds === 1 ? 'Pick the red one' : `Pick the ${reds} red`}</button>}
       </div>
       {/* The batch door is closed: no more rounds, said where the writing button was. */}
-      {scripts.length < c.target && !running && <p className="text-[12.5px]" style={soft}>{BATCHES_CLOSED}</p>}
+      {scripts.length < c.target && !running && <p className="text-[13px]" style={soft}>{BATCHES_CLOSED}</p>}
       {(runNote || bulk) && <p className="text-[13px] inline-flex items-center gap-2" style={soft}><Loader2 size={14} className="animate-spin" /> {runNote || bulk}</p>}
       {runErr && <p className="text-[13px]" style={{ color: RED }}>{runErr}</p>}
       {canEdit && scripts.length > 0 && <TrybeBatchEdits c={c} scripts={scripts} onEdits={setEdits} />}
@@ -630,7 +630,7 @@ export function Scripts({ c, scripts, setScripts, setAllowance, onSetup, autoSta
           {sel('status', 'Every status', SCRIPT_STATUSES)}
           {sel('state', 'Every check', ['green', 'amber', 'red'])}
           {sel('real', 'Real stories or not', ['yes', 'no'])}
-          <p className="text-[12.5px] self-center" style={soft}>{shown.length} shown</p>
+          <p className="text-[13px] self-center" style={soft}>{shown.length} shown</p>
         </div>
       )}
       <div className="space-y-2">
@@ -674,25 +674,25 @@ function ScriptCard({ s, c, video = null, picked, onPick, rewrite, update, remov
         <span className="mt-1.5 h-2.5 w-2.5 rounded-full shrink-0" style={{ background: stateColour(s.checks.state) }} title={s.checks.state} />
         <button className="flex-1 text-left" onClick={() => setOpen(!open)}>
           <p className="text-[14px] font-semibold">#{s.idx} {s.title}</p>
-          <p className="text-[12.5px]" style={soft}>{s.angle} | {s.host} | {s.location} | about {s.estSeconds}s{s.realStory && <span style={{ color: '#E8604C' }}> | <Star size={11} className="inline -mt-0.5" /> Real story: shoot only if true</span>}</p>
-          {s.checks.state === 'red' && <p className="text-[12.5px] mt-0.5" style={{ color: RED }}>{s.checks.reasons.join(' ')}</p>}
+          <p className="text-[13px]" style={soft}>{s.angle} | {s.host} | {s.location} | about {s.estSeconds}s{s.realStory && <span style={{ color: '#E8604C' }}> | <Star size={11} className="inline -mt-0.5" /> Real story: shoot only if true</span>}</p>
+          {s.checks.state === 'red' && <p className="text-[13px] mt-0.5" style={{ color: RED }}>{s.checks.reasons.join(' ')}</p>}
           {video && (() => {
             const st = editStage(video)
             const bad = video.trybe?.check?.items.find((i) => i.tone === 'bad')
-            return <p className="text-[12.5px] mt-0.5 font-semibold" style={{ color: st.tone === 'ok' ? '#16A34A' : st.tone === 'bad' ? RED : st.tone === 'warn' ? AMBER : 'var(--text-3)' }}>Video: {st.word}{bad ? `. ${bad.text}` : ''}</p>
+            return <p className="text-[13px] mt-0.5 font-semibold" style={{ color: st.tone === 'ok' ? '#16A34A' : st.tone === 'bad' ? RED : st.tone === 'warn' ? AMBER : 'var(--text-3)' }}>Video: {st.word}{bad ? `. ${bad.text}` : ''}</p>
           })()}
         </button>
-        <select className="rounded-lg border bg-transparent px-2 py-1 text-[12.5px]" style={inputStyle} value={s.status} onChange={async (ev) => setE(await update(s.idx, { status: ev.target.value as ScriptStatus }))}>
+        <select className="rounded-lg border bg-transparent px-2 py-1 text-[13px]" style={inputStyle} value={s.status} onChange={async (ev) => setE(await update(s.idx, { status: ev.target.value as ScriptStatus }))}>
           {SCRIPT_STATUSES.map((x) => <option key={x} value={x}>{statusLabel(x)}</option>)}
         </select>
       </div>
       {open && (
         <div className="px-3 pb-3 space-y-2">
-          {s.checks.warnings.length > 0 && <p className="text-[12.5px]" style={{ color: AMBER }}>{s.checks.warnings.join(' ')}</p>}
+          {s.checks.warnings.length > 0 && <p className="text-[13px]" style={{ color: AMBER }}>{s.checks.warnings.join(' ')}</p>}
           {edit && <input className={input} style={inputStyle} value={edit.title} onChange={(ev) => setEdit({ ...edit, title: ev.target.value })} />}
-          <div className="hidden sm:grid sm:grid-cols-2 gap-x-4 px-2 text-[11px] font-bold uppercase tracking-wide" style={soft}><p>Say</p><p>Show</p></div>
+          <div className="hidden sm:grid sm:grid-cols-2 gap-x-4 px-2 text-[11px] font-semibold" style={soft}><p>Say</p><p>Show</p></div>
           {view.story.map((b, i) => beat(b, true, i, 'story'))}
-          {view.story.length > 0 && <p className="text-[11.5px] font-bold border-t pt-1 text-right" style={{ color: '#E8604C', borderColor: '#E8604C' }}>product enters at about {storySeconds(view.story)}s</p>}
+          {view.story.length > 0 && <p className="text-[12px] font-semibold border-t pt-1 text-right" style={{ color: '#E8604C', borderColor: '#E8604C' }}>product enters at about {storySeconds(view.story)}s</p>}
           {view.body.map((b, i) => beat(b, false, i, 'body'))}
           {s.body.some((b) => b.claimIds.length) && <p className="text-[12px]" style={soft}>Claims: {Array.from(new Set(s.body.flatMap((b) => b.claimIds))).map(claimText).join('; ')}</p>}
           {s.realityReason && <p className="text-[12px]" style={soft}>Why {s.host} is there: {s.realityReason}</p>}
@@ -707,7 +707,7 @@ function ScriptCard({ s, c, video = null, picked, onPick, rewrite, update, remov
           <div className="flex gap-2">
             <input className="rounded-xl border bg-transparent px-3 py-2 text-[13px] flex-1" style={inputStyle} placeholder="Submission link, once it is on TRYBE" value={link} onChange={(ev) => setLink(ev.target.value)} onBlur={() => { if (link !== (s.link || '')) void update(s.idx, { link }) }} />
           </div>
-          {e && <p className="text-[12.5px]" style={{ color: RED }}>{e}</p>}
+          {e && <p className="text-[13px]" style={{ color: RED }}>{e}</p>}
         </div>
       )}
     </div>
@@ -734,15 +734,15 @@ export function PlanCard({ c, read, scripts, onStart, onChange, onFix, onUsePlac
   const src = read && !('error' in read) ? sourcesRead(read, brand) : null
   const needPlaces = !c.reality.locations.length || !c.reality.cast.length
   const row = (label: string, body: React.ReactNode, warn = false) => (
-    <p className="text-[13.5px] leading-snug" style={warn ? { color: AMBER } : undefined}><span className="font-semibold" style={{ color: 'var(--text)' }}>{label}:</span> {body}</p>
+    <p className="text-[13px] leading-snug" style={warn ? { color: AMBER } : undefined}><span className="font-semibold" style={{ color: 'var(--text)' }}>{label}:</span> {body}</p>
   )
   return (
     <div className="flex gap-3 items-start">
-      <span className="w-9 h-9 rounded-full inline-flex items-center justify-center text-[11px] font-bold shrink-0" style={{ background: ACCENT, color: 'white' }}>MVP</span>
+      <span className="w-9 h-9 rounded-full inline-flex items-center justify-center text-[11px] font-semibold shrink-0" style={{ background: ACCENT, color: 'white' }}>MVP</span>
       <div className="flex-1 min-w-0 space-y-2">
-        <p className="text-[14.5px]">{scripts.length ? `Here is my plan for the next ${p.left}.` : 'Here is my plan before I write anything.'}</p>
+        <p className="text-[14px]">{scripts.length ? `Here is my plan for the next ${p.left}.` : 'Here is my plan before I write anything.'}</p>
         <div className="rounded-2xl p-4 space-y-3" style={{ border: `2px solid ${ACCENT}` }}>
-          <p className="text-[18px] font-bold">{p.left} story-time {p.left === 1 ? 'script' : 'scripts'} for {c.product.name}</p>
+          <p className="text-[18px] font-semibold">{p.left} story-time {p.left === 1 ? 'script' : 'scripts'} for {c.product.name}</p>
           {read && 'error' in read && <ReadReport read={read} brand={brand} />}
           <div className="grid sm:grid-cols-2 gap-x-6 gap-y-2">
             {row('Following', src && src.got.length ? src.got.join('; ') : 'nothing MVP could read yet', !src || !src.got.length)}
@@ -760,7 +760,7 @@ export function PlanCard({ c, read, scripts, onStart, onChange, onFix, onUsePlac
               {c.contextPlan && c.contextPlan.from === c.context ? (<>
                 <p className="text-[13px] font-semibold">{c.contextPlan.seeds.length} story ideas from it, one per script in turn{p.left > c.contextPlan.seeds.length ? ` (each used about ${Math.ceil(p.left / c.contextPlan.seeds.length)} times, told differently)` : ''}:</p>
                 <ul className="text-[13px] list-disc pl-5 space-y-0.5">{c.contextPlan.seeds.slice(0, 6).map((x) => <li key={x}>{x}</li>)}</ul>
-                {c.contextPlan.seeds.length > 6 && <p className="text-[12.5px]" style={soft}>and {c.contextPlan.seeds.length - 6} more.</p>}
+                {c.contextPlan.seeds.length > 6 && <p className="text-[13px]" style={soft}>and {c.contextPlan.seeds.length - 6} more.</p>}
                 {(() => {
                   // The context says where you film, and the places carried over from your last campaign differ.
                   const named = c.contextPlan.places
@@ -776,12 +776,12 @@ export function PlanCard({ c, read, scripts, onStart, onChange, onFix, onUsePlac
                 {c.contextPlan.keepApart.length > 0 && <p className="text-[13px]"><span className="font-semibold">Kept apart:</span> {c.contextPlan.keepApart.join('; ')}</p>}
                 {c.contextPlan.careful.length > 0 && <p className="text-[13px]"><span className="font-semibold">Said with care:</span> {c.contextPlan.careful.join('; ')}</p>}
               </>) : (
-                <p className="text-[12.5px]" style={{ color: AMBER }}>{c.rules.approvedClaims.length ? 'MVP could not turn your context into story ideas this time. The writer still gets it as you wrote it; press Change something and save to try again.' : 'MVP turns your context into story ideas once the brief gives the approved claims.'}</p>
+                <p className="text-[13px]" style={{ color: AMBER }}>{c.rules.approvedClaims.length ? 'MVP could not turn your context into story ideas this time. The writer still gets it as you wrote it; press Change something and save to try again.' : 'MVP turns your context into story ideas once the brief gives the approved claims.'}</p>
               )}
             </div>
           )}
-          {src && src.missed.length > 0 && <div className="space-y-1">{src.missed.map((m) => <p key={m} className="text-[12.5px]" style={soft}>{m}</p>)}</div>}
-          {read && !('error' in read) && read.claimsFrom === 'brand' && read.claims > 0 && <p className="text-[12.5px]" style={{ color: AMBER }}>The brief names no product features, so the claims come from {brand}&rsquo;s own description. Check them under Change something.</p>}
+          {src && src.missed.length > 0 && <div className="space-y-1">{src.missed.map((m) => <p key={m} className="text-[13px]" style={soft}>{m}</p>)}</div>}
+          {read && !('error' in read) && read.claimsFrom === 'brand' && read.claims > 0 && <p className="text-[13px]" style={{ color: AMBER }}>The brief names no product features, so the claims come from {brand}&rsquo;s own description. Check them under Change something.</p>}
           {p.missing.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
               <p className="text-[13px] font-semibold" style={{ color: AMBER }}>Before I write, add {p.missing.join(', ')}.</p>
@@ -791,7 +791,7 @@ export function PlanCard({ c, read, scripts, onStart, onChange, onFix, onUsePlac
           )}
           <div className="flex flex-wrap gap-2">
             {/* No Start writing: the batch door is closed (lib/trybe-batch BATCHES_CLOSED). */}
-            <p className="text-[12.5px] w-full" style={soft}>{BATCHES_CLOSED}</p>
+            <p className="text-[13px] w-full" style={soft}>{BATCHES_CLOSED}</p>
             <button className={btn} style={btnSoft} disabled={!!busy} onClick={onChange}><Pencil size={14} /> Change something</button>
           </div>
         </div>
@@ -863,8 +863,8 @@ export function BatchRun({ brand, product, page, count, deadline, context = '', 
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <button className={btn} style={btnSoft} onClick={onBack}><ChevronLeft size={15} /> Back to {brand.name}</button>
-        <p className="text-[18px] font-bold flex-1">{c?.name || `${product}: ${count} scripts`}</p>
-        {allowance && <p className="text-[12.5px]" style={soft}>{allowance.limit === null ? `${allowance.used} batch scripts written this month` : `${allowance.used} of ${allowance.limit} this month${allowance.resetLabel ? `, more on ${allowance.resetLabel}` : ''}`}</p>}
+        <p className="text-[18px] font-semibold flex-1">{c?.name || `${product}: ${count} scripts`}</p>
+        {allowance && <p className="text-[13px]" style={soft}>{allowance.limit === null ? `${allowance.used} batch scripts written this month` : `${allowance.used} of ${allowance.limit} this month${allowance.resetLabel ? `, more on ${allowance.resetLabel}` : ''}`}</p>}
       </div>
       {err && <p className="text-[13px] inline-flex items-start gap-1.5" style={{ color: RED }}><AlertTriangle size={14} className="mt-0.5 shrink-0" /> {err}</p>}
       {view === 'reading' && !err && <p className="text-[14px] inline-flex items-center gap-2 py-4" style={soft}><Loader2 size={16} className="animate-spin" /> Reading {brand.name}&rsquo;s brief on TRYBE, what {brand.name} sent you, and how {brand.name} describes {product}{context.trim() ? ', then turning your context into story ideas' : ''}...</p>}
@@ -912,7 +912,7 @@ export function BrandBatches({ brandId, brandName, onOpen, refreshKey = 0, earli
         <div key={x.id} className="flex flex-wrap items-center gap-3 rounded-xl border px-3 py-2.5" style={{ borderColor: 'var(--border)' }}>
           <div className="flex-1 min-w-[200px]">
             <p className="text-[14px] font-semibold">{x.name}</p>
-            <p className="text-[12.5px]" style={soft}>{x.scripts} of {x.target} written, {x.accepted} accepted</p>
+            <p className="text-[13px]" style={soft}>{x.scripts} of {x.target} written, {x.accepted} accepted</p>
           </div>
           <button className={btn} style={btnSoft} onClick={() => onOpen(x.id)}>Open</button>
         </div>

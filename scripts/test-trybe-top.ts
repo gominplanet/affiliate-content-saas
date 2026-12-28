@@ -48,7 +48,7 @@ check('the menu comes first, with only what must be done before TRYBE works abov
   order.every((n) => at(n) >= 0) && order.every((n, i) => i === 0 || at(order[i - 1]) < at(n)))
 check('no big header, picture or Video Kit banner above the menu', !/<PageHero/.test(O) && !/<VideoKitBanner/.test(O) && !/New to TRYBE\? Join free on TRYBE/.test(O))
 check('New here? holds the tour and the join link, which names TRYBE and says it is MVP\u2019s referral link',
-  /\{!preview && newHere && \(/.test(O) && /<span className="text-\[14px\] font-bold">New here\?<\/span>\s*<TourButton \/>/.test(O)
+  /\{!preview && newHere && \(/.test(O) && /<span className="text-\[14px\] font-semibold">New here\?<\/span>\s*<TourButton \/>/.test(O)
   && /rel="sponsored noopener noreferrer" title="MVP's referral link"[\s\S]{0,200}Join free on TRYBE <span className="font-normal">\(MVP&rsquo;s referral link\)<\/span>/.test(O)
   && /onClick=\{closeNewHere\}/.test(O) && /visitNewHere\(parseNewHere\(localStorage\.getItem\(NEW_HERE_KEY\)\), dayKey\(new Date\(\)\)\)/.test(O))
 check('in the TRYBE-only app the plan box is drawn in the counter\u2019s panel, never above the menu',

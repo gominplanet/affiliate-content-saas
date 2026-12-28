@@ -441,7 +441,7 @@ export default function TrybeUpload({ inbox = null, canChat = false, onOpenChat,
   }
 
   // ── Drawing ──────────────────────────────────────────────────────────────
-  const stepCls = 'text-[11.5px] font-semibold uppercase tracking-wide mt-4 mb-2'
+  const stepCls = 'text-[12px] font-semibold mt-4 mb-2'
   const dropZone = (onFiles: (f: FileList) => void) => ({
     onDragOver: (e: DragEvent<HTMLElement>) => { e.preventDefault(); if (!over) setOver(true) },
     onDragLeave: () => setOver(false),
@@ -466,7 +466,7 @@ export default function TrybeUpload({ inbox = null, canChat = false, onOpenChat,
             </button>
           )}
           {v.stage === 'in_review' && (
-            <span className="absolute left-1.5 bottom-2.5 rounded-full px-2 py-0.5 text-[10.5px] font-semibold inline-flex items-center gap-1 pointer-events-none" style={{ background: '#fff', color: '#15803D' }}>
+            <span className="absolute left-1.5 bottom-2.5 rounded-full px-2 py-0.5 text-[11px] font-semibold inline-flex items-center gap-1 pointer-events-none" style={{ background: '#fff', color: '#15803D' }}>
               <Check size={11} /> In review
             </span>
           )}
@@ -506,7 +506,7 @@ export default function TrybeUpload({ inbox = null, canChat = false, onOpenChat,
     return (
       <ul className="mt-3 space-y-1.5">
         {said.map((v) => (
-          <li key={v.key} className="text-[12.5px] flex items-start gap-1.5" style={{ color: v.stage === 'failed' ? '#B91C1C' : '#B45309' }}>
+          <li key={v.key} className="text-[13px] flex items-start gap-1.5" style={{ color: v.stage === 'failed' ? '#B91C1C' : '#B45309' }}>
             <AlertTriangle size={13} className="mt-0.5 flex-shrink-0" />
             <span className="min-w-0">
               <span className="font-semibold">{v.name}</span>{': '}
@@ -537,7 +537,7 @@ export default function TrybeUpload({ inbox = null, canChat = false, onOpenChat,
     return (
       <div className={card} style={cardStyle}>
         <h3 className="text-[15px] font-semibold">Upload videos</h3>
-        <p className="text-[13.5px] mt-1" style={soft}>
+        <p className="text-[13px] mt-1" style={soft}>
           Drop every video you made for one brand, pick the brand and product once, and send them all to TRYBE without leaving this page. This is the same send Drop makes, so anything you send here shows up in Drop too.
         </p>
 
@@ -553,7 +553,7 @@ export default function TrybeUpload({ inbox = null, canChat = false, onOpenChat,
             className="mt-3 w-full rounded-2xl border-2 border-dashed px-4 py-8 flex flex-col items-center text-center" style={dropStyle}>
             <span className="w-11 h-11 rounded-xl flex items-center justify-center" style={{ background: 'rgba(219,39,119,0.08)', color: '#DB2777' }}><UploadCloud size={22} /></span>
             <span className="text-[15px] font-semibold mt-2.5">Drop your videos here</span>
-            <span className="text-[12.5px] mt-1" style={soft}>or press here to choose them. As many as you like.</span>
+            <span className="text-[13px] mt-1" style={soft}>or press here to choose them. As many as you like.</span>
           </button>
         ) : (
           <>
@@ -614,11 +614,11 @@ export default function TrybeUpload({ inbox = null, canChat = false, onOpenChat,
             ? `${list.filter((v) => v.stage !== 'sending' && !v.queued).length} of ${list.length} done. Stay on this page until the rest go.`
             : `${inReview} of ${list.length} ${inReview === 1 ? 'is' : 'are'} in ${brand}\u2019s review.`}
         </p>
-        {b.week && <p className="text-[12.5px] mt-1" style={{ color: b.week.ok ? '#15803D' : '#B45309' }}>{b.week.text}</p>}
+        {b.week && <p className="text-[13px] mt-1" style={{ color: b.week.ok ? '#15803D' : '#B45309' }}>{b.week.text}</p>}
         {notes(list)}
         {unsent > 0 && !busy && (
           <button type="button" onClick={() => sendAgain(b.id)} disabled={!canSend}
-            className="mt-3 rounded-lg border px-3 py-1.5 text-[12.5px] font-semibold disabled:opacity-50" style={{ borderColor: 'var(--border)' }}>
+            className="mt-3 rounded-lg border px-3 py-1.5 text-[13px] font-semibold disabled:opacity-50" style={{ borderColor: 'var(--border)' }}>
             Send the {unsent} not sent again
           </button>
         )}

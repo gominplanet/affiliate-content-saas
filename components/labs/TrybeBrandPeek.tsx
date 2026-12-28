@@ -109,12 +109,12 @@ export default function TrybeBrandPeek({ brandId, name, actions }: { brandId: st
   const soft = { color: 'var(--text-soft)' }
   const box = 'mt-2 rounded-xl border px-3.5 py-3 space-y-2'
   const boxStyle = { borderColor: 'var(--border)', background: 'rgb(var(--brand-rgb) / 0.03)' }
-  if (error) return <div className={box} style={boxStyle}><p className="text-[12.5px] inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={13} className="mt-0.5 shrink-0" /> Could not read {name}: {error}</p></div>
-  if (brand === undefined) return <div className={box} style={boxStyle}><p className="text-[12.5px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> Reading {name}&rsquo;s details...</p></div>
+  if (error) return <div className={box} style={boxStyle}><p className="text-[13px] inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={13} className="mt-0.5 shrink-0" /> Could not read {name}: {error}</p></div>
+  if (brand === undefined) return <div className={box} style={boxStyle}><p className="text-[13px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> Reading {name}&rsquo;s details...</p></div>
   if (!brand) {
     return (
       <div className={box} style={boxStyle}>
-        <p className="text-[12.5px]" style={soft}>TRYBE no longer lists {name} on the latest read of its brand list, so it cannot be messaged. If it comes back, it shows here as back on TRYBE.</p>
+        <p className="text-[13px]" style={soft}>TRYBE no longer lists {name} on the latest read of its brand list, so it cannot be messaged. If it comes back, it shows here as back on TRYBE.</p>
       </div>
     )
   }
@@ -128,7 +128,7 @@ export default function TrybeBrandPeek({ brandId, name, actions }: { brandId: st
     setDoing(what)
     try { await (what === 'message' ? actions.message(brand.brand_id) : actions.send(brand.brand_id)) } finally { setDoing(null) }
   }
-  const btn = 'inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-[12.5px] font-semibold disabled:opacity-50'
+  const btn = 'inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-[13px] font-semibold disabled:opacity-50'
   const reasons = (brand.pick_reasons || []).slice(0, 6)
 
   return (
@@ -154,13 +154,13 @@ export default function TrybeBrandPeek({ brandId, name, actions }: { brandId: st
           ))}
         </div>
       )}
-      {brand.about && <p className="text-[12.5px] line-clamp-3" style={soft}>{brand.about}</p>}
+      {brand.about && <p className="text-[13px] line-clamp-3" style={soft}>{brand.about}</p>}
       {brand.products.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {brand.products.map((pr) => <span key={pr} className="text-[11px] rounded-md border px-2 py-0.5 max-w-[16rem] truncate" style={{ borderColor: 'var(--border)', color: 'var(--text-soft)' }}>{pr}</span>)}
         </div>
       )}
-      {brand.categories.length > 0 && <p className="text-[11.5px]" style={soft}>{brand.categories.join(' • ')}</p>}
+      {brand.categories.length > 0 && <p className="text-[12px]" style={soft}>{brand.categories.join(' • ')}</p>}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <a href={adLibraryUrl(brand.name)} target="_blank" rel="noopener noreferrer" className="text-[12px] inline-flex items-center gap-0.5" style={soft} title="Its ads in Meta's Ad Library">Meta ads <ExternalLink size={10} /></a>
         {brand.website && <a href={brand.website} target="_blank" rel="noopener noreferrer" className="text-[12px] inline-flex items-center gap-0.5" style={soft}><Globe size={11} /> {siteName(brand.website)} <ExternalLink size={10} /></a>}
@@ -169,8 +169,8 @@ export default function TrybeBrandPeek({ brandId, name, actions }: { brandId: st
       {/* Where it stands, and the one next step from here. */}
       {actions && (
         <div className="pt-2 border-t space-y-2" style={{ borderColor: 'var(--border)' }}>
-          {where && <p className="text-[12.5px] font-semibold" style={{ color: where.color }}>{where.text}</p>}
-          {status === 'drafted' && mine?.draft && <p className="text-[12.5px] whitespace-pre-line rounded-lg border px-3 py-2 max-h-40 overflow-y-auto" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>{mine.draft}</p>}
+          {where && <p className="text-[13px] font-semibold" style={{ color: where.color }}>{where.text}</p>}
+          {status === 'drafted' && mine?.draft && <p className="text-[13px] whitespace-pre-line rounded-lg border px-3 py-2 max-h-40 overflow-y-auto" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>{mine.draft}</p>}
           <div className="flex flex-wrap items-center gap-2">
             {canWrite && (
               <button onClick={() => void run('message')} disabled={actions.busy || !!doing} className={btn} style={{ border: `1px solid ${PURPLE}`, color: PURPLE }}
@@ -185,7 +185,7 @@ export default function TrybeBrandPeek({ brandId, name, actions }: { brandId: st
               </button>
             )}
             {(status === 'drafted' || status === 'failed' || status === 'sending') && (
-              <button onClick={() => actions.openList(status === 'drafted' ? 'queue' : 'sent')} className="inline-flex items-center gap-1 text-[12.5px] font-semibold" style={{ color: PURPLE }}>
+              <button onClick={() => actions.openList(status === 'drafted' ? 'queue' : 'sent')} className="inline-flex items-center gap-1 text-[13px] font-semibold" style={{ color: PURPLE }}>
                 {status === 'drafted' ? 'Edit in Ready to send' : 'See it in Sent'} <ArrowRight size={12} />
               </button>
             )}

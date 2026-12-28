@@ -149,7 +149,7 @@ export default function TrybeStudio({ canRead, start = null }: {
     <div className="space-y-4">
       <section className="rounded-2xl border p-4" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
         <div className="flex flex-wrap items-center gap-2 mb-3">
-          <h2 className="text-[20px] font-bold inline-flex items-center gap-2"><Wand2 size={19} style={{ color: ACCENT }} /> {BUILDER_NAME}</h2>
+          <h2 className="text-[20px] font-semibold inline-flex items-center gap-2"><Wand2 size={19} style={{ color: ACCENT }} /> {BUILDER_NAME}</h2>
           {brand && <span className="text-[13px] font-semibold" style={soft}>{brand.name}{project ? `: ${project.product}` : ''}</span>}
         </div>
         <ol data-tour="vb-steps" className="flex flex-wrap gap-2" aria-label="Steps">
@@ -158,7 +158,7 @@ export default function TrybeStudio({ canRead, start = null }: {
               <button disabled={!reached[s.id]} onClick={() => setStep(s.id)} aria-current={step === s.id ? 'step' : undefined}
                 className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-semibold disabled:opacity-40"
                 style={step === s.id ? { background: ACCENT, color: '#fff' } : { border: '1px solid var(--border)', color: 'var(--text)' }}>
-                <span className="w-5 h-5 rounded-full inline-flex items-center justify-center text-[11px] font-bold" style={step === s.id ? { background: 'rgba(255,255,255,0.25)' } : { background: 'rgb(var(--brand-rgb) / 0.10)', color: ACCENT }}>{done[s.id] ? <Check size={11} /> : i + 1}</span>
+                <span className="w-5 h-5 rounded-full inline-flex items-center justify-center text-[11px] font-semibold" style={step === s.id ? { background: 'rgba(255,255,255,0.25)' } : { background: 'rgb(var(--brand-rgb) / 0.10)', color: ACCENT }}>{done[s.id] ? <Check size={11} /> : i + 1}</span>
                 {s.label}
               </button>
             </li>
@@ -169,11 +169,11 @@ export default function TrybeStudio({ canRead, start = null }: {
       {step === 'brand' && (
         <section data-tour="vb-brand" className="rounded-2xl border p-5" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
           <div className="flex flex-wrap items-center gap-3 mb-1">
-            <h3 className="text-[17px] font-bold">Which brand are these videos for?</h3>
+            <h3 className="text-[17px] font-semibold">Which brand are these videos for?</h3>
             {(brands?.length ?? 0) > 8 && (
               <label className="ml-auto relative">
                 <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2" style={soft} />
-                <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a brand" className="rounded-xl border bg-transparent pl-8 pr-3 py-1.5 text-[13.5px]" style={{ borderColor: 'var(--border)' }} />
+                <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a brand" className="rounded-xl border bg-transparent pl-8 pr-3 py-1.5 text-[13px]" style={{ borderColor: 'var(--border)' }} />
               </label>
             )}
           </div>
@@ -188,7 +188,7 @@ export default function TrybeStudio({ canRead, start = null }: {
                   {b.logo
                     // eslint-disable-next-line @next/next/no-img-element
                     ? <img src={b.logo} alt="" className="w-14 h-14 rounded-xl object-contain border" style={{ borderColor: 'var(--border)', background: '#fff' }} />
-                    : <span className="w-14 h-14 rounded-xl inline-flex items-center justify-center text-[20px] font-bold" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: ACCENT }}>{b.name.slice(0, 1).toUpperCase()}</span>}
+                    : <span className="w-14 h-14 rounded-xl inline-flex items-center justify-center text-[20px] font-semibold" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: ACCENT }}>{b.name.slice(0, 1).toUpperCase()}</span>}
                   <span className="text-[14px] font-semibold leading-tight">{b.name}</span>
                 </button>
               ))}
@@ -199,22 +199,22 @@ export default function TrybeStudio({ canRead, start = null }: {
 
       {step === 'product' && brand && (
         <section data-tour="vb-product" className="rounded-2xl border p-5" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
-          <h3 className="text-[17px] font-bold">Which {brand.name} product?</h3>
+          <h3 className="text-[17px] font-semibold">Which {brand.name} product?</h3>
           <p className="text-[13px] mb-3" style={soft}>The scripts, the rules check and the send are for this product. Each product keeps its own scripts and videos.</p>
           {pageLoading && <p className="text-[13px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={13} className="animate-spin" /> Reading {brand.name}&rsquo;s products on TRYBE...</p>}
           {!pageLoading && (
             <>
               <div className="flex flex-wrap gap-2">
                 {(page?.products ?? []).map((p) => (
-                  <button key={p.name} onClick={() => void pickProduct(p.name)} disabled={!!opening} className="rounded-xl px-3 py-2 text-[13.5px] font-semibold inline-flex items-center gap-2 disabled:opacity-60" style={{ border: `${project?.product === p.name ? 2 : 1}px solid ${project?.product === p.name ? ACCENT : 'var(--border)'}` }}>
-                    {opening === p.name && <Loader2 size={13} className="animate-spin" />}{p.name}{p.promoted ? <span className="text-[11px] font-bold" style={{ color: ACCENT }}>Promoted</span> : null}
+                  <button key={p.name} onClick={() => void pickProduct(p.name)} disabled={!!opening} className="rounded-xl px-3 py-2 text-[13px] font-semibold inline-flex items-center gap-2 disabled:opacity-60" style={{ border: `${project?.product === p.name ? 2 : 1}px solid ${project?.product === p.name ? ACCENT : 'var(--border)'}` }}>
+                    {opening === p.name && <Loader2 size={13} className="animate-spin" />}{p.name}{p.promoted ? <span className="text-[11px] font-semibold" style={{ color: ACCENT }}>Promoted</span> : null}
                   </button>
                 ))}
               </div>
               {!page?.products.length && <p className="text-[13px]" style={soft}>{page ? `TRYBE lists no products for ${brand.name}.` : `MVP could not read ${brand.name}'s page on TRYBE.`} Type the product below.</p>}
               <div className="flex flex-wrap gap-2 mt-3">
-                <input value={typed} onChange={(e) => setTyped(e.target.value.slice(0, 160))} placeholder="Or type the product" className="flex-1 min-w-[14rem] rounded-xl border bg-transparent px-3 py-2 text-[13.5px]" style={{ borderColor: 'var(--border)' }} />
-                <button onClick={() => void pickProduct(typed)} disabled={!typed.trim() || !!opening} className="rounded-xl px-4 py-2 text-[13.5px] font-semibold disabled:opacity-50" style={{ background: ACCENT, color: '#fff' }}>Use this product</button>
+                <input value={typed} onChange={(e) => setTyped(e.target.value.slice(0, 160))} placeholder="Or type the product" className="flex-1 min-w-[14rem] rounded-xl border bg-transparent px-3 py-2 text-[13px]" style={{ borderColor: 'var(--border)' }} />
+                <button onClick={() => void pickProduct(typed)} disabled={!typed.trim() || !!opening} className="rounded-xl px-4 py-2 text-[13px] font-semibold disabled:opacity-50" style={{ background: ACCENT, color: '#fff' }}>Use this product</button>
               </div>
             </>
           )}
@@ -226,21 +226,21 @@ export default function TrybeStudio({ canRead, start = null }: {
           script needed, straight to Make; or MVP's scripts first. */}
       {step === 'product' && brand && project && (
         <section className="rounded-2xl border p-5" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }} aria-label="How are you making these videos?">
-          <h3 className="text-[17px] font-bold">{project.product}: how are you making these videos?</h3>
+          <h3 className="text-[17px] font-semibold">{project.product}: how are you making these videos?</h3>
           <div className="grid gap-3 sm:grid-cols-2 mt-3">
             <div className="rounded-2xl border-2 p-4 flex flex-col gap-2" style={{ borderColor: ACCENT }}>
-              <p className="text-[15px] font-bold">I filmed my own takes</p>
+              <p className="text-[15px] font-semibold">I filmed my own takes</p>
               <p className="text-[13px]" style={soft}>Upload them, no script needed. MVP reads {brand.name}&rsquo;s brief and rules first, then listens to each take, finds the hooks, bodies and endings, and makes every video from them.</p>
               <div className="flex flex-wrap gap-2 mt-auto pt-1">
-                <button onClick={() => void ownTakes('talking')} disabled={!!typing} className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[13.5px] font-semibold disabled:opacity-60" style={{ background: ACCENT, color: '#fff' }}>{typing === 'talking' && <Loader2 size={13} className="animate-spin" />} Me talking to camera</button>
-                <button onClick={() => void ownTakes('voiceover')} disabled={!!typing} className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[13.5px] font-semibold disabled:opacity-60" style={{ border: `1px solid ${ACCENT}`, color: ACCENT }}>{typing === 'voiceover' && <Loader2 size={13} className="animate-spin" />} My voice over B-roll</button>
+                <button onClick={() => void ownTakes('talking')} disabled={!!typing} className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[13px] font-semibold disabled:opacity-60" style={{ background: ACCENT, color: '#fff' }}>{typing === 'talking' && <Loader2 size={13} className="animate-spin" />} Me talking to camera</button>
+                <button onClick={() => void ownTakes('voiceover')} disabled={!!typing} className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[13px] font-semibold disabled:opacity-60" style={{ border: `1px solid ${ACCENT}`, color: ACCENT }}>{typing === 'voiceover' && <Loader2 size={13} className="animate-spin" />} My voice over B-roll</button>
               </div>
             </div>
             <div className="rounded-2xl border p-4 flex flex-col gap-2" style={{ borderColor: 'var(--border)' }}>
-              <p className="text-[15px] font-bold">{project.scripts ? 'Use the scripts MVP wrote' : 'Have MVP write the scripts'}</p>
+              <p className="text-[15px] font-semibold">{project.scripts ? 'Use the scripts MVP wrote' : 'Have MVP write the scripts'}</p>
               <p className="text-[13px]" style={soft}>{project.scripts ? 'MVP already wrote hooks, bodies and endings for this product. See them, film them, then make the videos.' : `MVP reads ${brand.name}’s rules, then writes hooks, bodies and endings for you to film.`}</p>
               <div className="mt-auto pt-1">
-                <button onClick={() => setStep(project.scripts ? 'scripts' : 'rules')} className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[13.5px] font-semibold" style={{ border: '1px solid var(--border)', color: 'var(--text)' }}>{project.scripts ? 'See the scripts' : 'Write the scripts'} <ArrowRight size={13} /></button>
+                <button onClick={() => setStep(project.scripts ? 'scripts' : 'rules')} className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[13px] font-semibold" style={{ border: '1px solid var(--border)', color: 'var(--text)' }}>{project.scripts ? 'See the scripts' : 'Write the scripts'} <ArrowRight size={13} /></button>
               </div>
             </div>
           </div>
@@ -262,7 +262,7 @@ export default function TrybeStudio({ canRead, start = null }: {
           {/* On the product step the two ways on are the choice card above, not a Next. */}
           {rulesBusy && <span className="text-[13px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={13} className="animate-spin" /> MVP is reading {brand?.name}&rsquo;s rules...</span>}
           {next && reached[next.id] && step !== 'product' && !rulesBusy && (stepDone
-            ? <button onClick={() => setStep(next.id)} className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-[13.5px] font-semibold" style={{ background: ACCENT, color: '#fff' }}>Next: {next.label} <ArrowRight size={14} /></button>
+            ? <button onClick={() => setStep(next.id)} className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-[13px] font-semibold" style={{ background: ACCENT, color: '#fff' }}>Next: {next.label} <ArrowRight size={14} /></button>
             : <button onClick={() => setStep(next.id)} className="inline-flex items-center gap-1 text-[13px] font-semibold underline" style={{ color: 'var(--text-3)' }}>{skipWords} <ArrowRight size={13} /></button>)}
         </div>
       )}

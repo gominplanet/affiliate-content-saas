@@ -43,7 +43,7 @@ function Part({ title, tone, items }: { title: string; tone?: 'good' | 'bad'; it
   const color = tone === 'good' ? GREEN : tone === 'bad' ? RED : 'var(--text)'
   return (
     <div>
-      <p className="text-[11.5px] font-bold uppercase mb-1" style={{ ...soft, letterSpacing: '0.07em' }}>{title}</p>
+      <p className="text-[12px] font-semibold mb-1" style={{ ...soft }}>{title}</p>
       <ul className="space-y-1">{items.map((t, i) => <li key={i} className="text-[13px] flex items-start gap-1.5" style={{ color: 'var(--text)' }}><span className="mt-[7px] w-1.5 h-1.5 rounded-full shrink-0" style={{ background: color }} />{t}</li>)}</ul>
     </div>
   )
@@ -87,12 +87,12 @@ function SheetEdit({ s, onSave, saving }: { s: StudioSheet; onSave: (s: StudioSh
     noPrices: s.noPrices, noPercentOff: s.noPercentOff, aiMusic: s.aiMusic, hookSwaps: s.hookSwaps,
   })
   const area = (k: keyof typeof d, label: string, rows = 4) => (
-    <label className="block text-[12.5px]"><span className="font-semibold">{label}</span> <span style={soft}>one per line</span>
+    <label className="block text-[13px]"><span className="font-semibold">{label}</span> <span style={soft}>one per line</span>
       <textarea rows={rows} value={String(d[k])} onChange={(e) => setD({ ...d, [k]: e.target.value })} className="mt-1 w-full rounded-xl border bg-transparent px-3 py-2 text-[13px]" style={{ borderColor: 'var(--border)' }} /></label>
   )
   const pol = (k: 'aiMusic' | 'hookSwaps', label: string) => (
-    <label className="text-[12.5px] inline-flex items-center gap-2"><span className="font-semibold">{label}</span>
-      <select value={d[k]} onChange={(e) => setD({ ...d, [k]: e.target.value as Policy })} className="rounded-lg border bg-transparent px-2 py-1 text-[12.5px]" style={{ borderColor: 'var(--border)' }}>
+    <label className="text-[13px] inline-flex items-center gap-2"><span className="font-semibold">{label}</span>
+      <select value={d[k]} onChange={(e) => setD({ ...d, [k]: e.target.value as Policy })} className="rounded-lg border bg-transparent px-2 py-1 text-[13px]" style={{ borderColor: 'var(--border)' }}>
         {(['allowed', 'banned', 'not_said'] as Policy[]).map((p) => <option key={p} value={p}>{POLICY_WORDS[p]}</option>)}
       </select></label>
   )
@@ -108,7 +108,7 @@ function SheetEdit({ s, onSave, saving }: { s: StudioSheet; onSave: (s: StudioSh
   return (
     <div className="space-y-3">
       <div className="grid md:grid-cols-2 gap-3">{area('dos', 'Do')}{area('donts', "Don't")}{area('claims', 'Claims you may make')}{area('never', 'Never say or show')}{area('mustSay', 'Must say', 3)}{area('mustShow', 'Must show', 3)}{area('deliver', 'Hand in', 2)}{area('filming', 'Filming', 2)}</div>
-      <div className="flex flex-wrap gap-x-5 gap-y-2 items-center text-[12.5px]">
+      <div className="flex flex-wrap gap-x-5 gap-y-2 items-center text-[13px]">
         <label className="inline-flex items-center gap-2"><span className="font-semibold">Product name</span><input value={d.product} onChange={(e) => setD({ ...d, product: e.target.value })} className="rounded-lg border bg-transparent px-2 py-1" style={{ borderColor: 'var(--border)' }} /></label>
         <label className="inline-flex items-center gap-2"><span className="font-semibold">Length</span><input value={d.lo} onChange={(e) => setD({ ...d, lo: e.target.value })} className="w-14 rounded-lg border bg-transparent px-2 py-1" style={{ borderColor: 'var(--border)' }} /> to <input value={d.hi} onChange={(e) => setD({ ...d, hi: e.target.value })} className="w-14 rounded-lg border bg-transparent px-2 py-1" style={{ borderColor: 'var(--border)' }} /> seconds</label>
         <label className="inline-flex items-center gap-2"><span className="font-semibold">No product before</span><input value={d.delay} onChange={(e) => setD({ ...d, delay: e.target.value })} className="w-14 rounded-lg border bg-transparent px-2 py-1" style={{ borderColor: 'var(--border)' }} /> seconds</label>
@@ -116,7 +116,7 @@ function SheetEdit({ s, onSave, saving }: { s: StudioSheet; onSave: (s: StudioSh
         <label className="inline-flex items-center gap-1.5"><input type="checkbox" checked={d.noPercentOff} onChange={(e) => setD({ ...d, noPercentOff: e.target.checked })} /> No percent off</label>
         {pol('aiMusic', 'AI music')}{pol('hookSwaps', 'New hooks on the same video')}
       </div>
-      <label className="block text-[12.5px]"><span className="font-semibold">Disclaimer on screen</span>
+      <label className="block text-[13px]"><span className="font-semibold">Disclaimer on screen</span>
         <input value={d.disclaimer} onChange={(e) => setD({ ...d, disclaimer: e.target.value })} className="mt-1 w-full rounded-xl border bg-transparent px-3 py-2 text-[13px]" style={{ borderColor: 'var(--border)' }} /></label>
       <button className={btn} disabled={saving} onClick={save} style={{ background: ACCENT, color: '#fff' }}>{saving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} Save the rules</button>
     </div>
@@ -246,22 +246,22 @@ export default function TrybeStudioRules({ brand, canRead, onSheet, onState }: {
     <section data-tour="vb-rules" className={card} style={cardStyle} aria-label={`${brand.name} rules`}>
       <div className="flex flex-wrap items-start gap-2 mb-3">
         <div className="flex-1 min-w-[16rem]">
-          <h3 className="text-[17px] font-bold inline-flex items-center gap-1.5"><ShieldCheck size={17} style={{ color: ACCENT }} /> {brand.name}&rsquo;s rules</h3>
-          <p className="text-[12.5px]" style={soft}>Everything {brand.name} gave you, read by MVP: its brief on TRYBE, the documents behind it, and anything you add. Your videos are checked against these rules when they are made.</p>
+          <h3 className="text-[17px] font-semibold inline-flex items-center gap-1.5"><ShieldCheck size={17} style={{ color: ACCENT }} /> {brand.name}&rsquo;s rules</h3>
+          <p className="text-[13px]" style={soft}>Everything {brand.name} gave you, read by MVP: its brief on TRYBE, the documents behind it, and anything you add. Your videos are checked against these rules when they are made.</p>
         </div>
       </div>
 
       {!v && !err && <p className="text-[13px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={13} className="animate-spin" /> Reading what MVP has for {brand.name}...</p>}
       {err && <p className="text-[13px] inline-flex items-start gap-1.5 mb-2" style={{ color: RED }}><AlertTriangle size={14} className="mt-0.5 shrink-0" /> {err}</p>}
-      {trybeNote && <p className="text-[12.5px] inline-flex items-start gap-1.5 mb-2" style={{ color: AMBER }}><AlertTriangle size={13} className="mt-0.5 shrink-0" /> {trybeNote}</p>}
-      {busy === 'trybe' && <p className="text-[12.5px] inline-flex items-center gap-1.5 mb-2" style={soft}><Loader2 size={12} className="animate-spin" /> Reading {brand.name}&rsquo;s brief from TRYBE...</p>}
-      {auto && busy === 'chat' && <p className="text-[12.5px] inline-flex items-center gap-1.5 mb-2" style={soft}><Loader2 size={12} className="animate-spin" /> Reading what {brand.name} sent you in chat...</p>}
-      {auto && busy === 'build' && <p className="text-[12.5px] inline-flex items-center gap-1.5 mb-2" style={soft}><Loader2 size={12} className="animate-spin" /> Writing {brand.name}&rsquo;s do&rsquo;s and don&rsquo;ts from everything it sent. Usually 20 to 60 seconds.</p>}
-      {chatNote && <p className="text-[12.5px] inline-flex items-start gap-1.5 mb-2" style={soft}><MessageCircle size={13} className="mt-0.5 shrink-0" /> {chatNote}</p>}
+      {trybeNote && <p className="text-[13px] inline-flex items-start gap-1.5 mb-2" style={{ color: AMBER }}><AlertTriangle size={13} className="mt-0.5 shrink-0" /> {trybeNote}</p>}
+      {busy === 'trybe' && <p className="text-[13px] inline-flex items-center gap-1.5 mb-2" style={soft}><Loader2 size={12} className="animate-spin" /> Reading {brand.name}&rsquo;s brief from TRYBE...</p>}
+      {auto && busy === 'chat' && <p className="text-[13px] inline-flex items-center gap-1.5 mb-2" style={soft}><Loader2 size={12} className="animate-spin" /> Reading what {brand.name} sent you in chat...</p>}
+      {auto && busy === 'build' && <p className="text-[13px] inline-flex items-center gap-1.5 mb-2" style={soft}><Loader2 size={12} className="animate-spin" /> Writing {brand.name}&rsquo;s do&rsquo;s and don&rsquo;ts from everything it sent. Usually 20 to 60 seconds.</p>}
+      {chatNote && <p className="text-[13px] inline-flex items-start gap-1.5 mb-2" style={soft}><MessageCircle size={13} className="mt-0.5 shrink-0" /> {chatNote}</p>}
 
       {v && (
         <>
-          <p className="text-[11.5px] font-bold uppercase mb-1.5" style={{ ...soft, letterSpacing: '0.07em' }}>What MVP read</p>
+          <p className="text-[12px] font-semibold mb-1.5" style={{ ...soft }}>What MVP read</p>
           {v.sources.length === 0
             ? <p className="text-[13px] mb-2" style={soft}>Nothing yet. Add the brief, a link, a PDF or the words {brand.name} sent you.</p>
             : (
@@ -302,17 +302,17 @@ export default function TrybeStudioRules({ brand, canRead, onSheet, onState }: {
             <button className={btn} style={{ background: ACCENT, color: '#fff' }} disabled={!!busy || readable === 0} onClick={() => void run('build', { action: 'build' }, 200_000)}>
               {busy === 'build' ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />} {sheet ? 'Read the rules again' : 'Read the rules'}
             </button>
-            <span className="text-[12.5px]" style={soft}>{busy === 'build' ? 'MVP is reading everything above. Usually 20 to 60 seconds.' : readable === 0 ? 'Add something MVP can read first.' : sheet ? `${sheetCount(sheet)} rules, read ${day(v.builtAt)}${v.editedAt ? `, changed by you ${day(v.editedAt)}` : ''}. Read again after adding something.` : `MVP turns the ${readable} ${readable === 1 ? 'source' : 'sources'} above into one list of do's and don'ts.`}</span>
+            <span className="text-[13px]" style={soft}>{busy === 'build' ? 'MVP is reading everything above. Usually 20 to 60 seconds.' : readable === 0 ? 'Add something MVP can read first.' : sheet ? `${sheetCount(sheet)} rules, read ${day(v.builtAt)}${v.editedAt ? `, changed by you ${day(v.editedAt)}` : ''}. Read again after adding something.` : `MVP turns the ${readable} ${readable === 1 ? 'source' : 'sources'} above into one list of do's and don'ts.`}</span>
             {sheet && !editing && <button className={btn} style={btnSoft} onClick={() => setEditing(true)}><Pencil size={14} /> Change the rules</button>}
           </div>
 
           {v.questions.length > 0 && (
             <div className="mt-4 rounded-xl p-3 space-y-2" style={{ background: 'rgba(217,119,6,0.08)', border: `1px solid ${AMBER}` }}>
-              <p className="text-[13px] font-bold inline-flex items-center gap-1.5" style={{ color: AMBER }}><HelpCircle size={14} /> The sources disagree. You decide:</p>
+              <p className="text-[13px] font-semibold inline-flex items-center gap-1.5" style={{ color: AMBER }}><HelpCircle size={14} /> The sources disagree. You decide:</p>
               {v.questions.map((q, i) => (
                 <div key={i} className="text-[13px] space-y-1">
                   <p className="font-semibold">{q.q}</p>
-                  {q.says && <p className="text-[12.5px]" style={soft}>{q.says}</p>}
+                  {q.says && <p className="text-[13px]" style={soft}>{q.says}</p>}
                   <div className="flex flex-wrap gap-2">
                     <input value={answers[i] ?? q.answer ?? ''} onChange={(e) => setAnswers({ ...answers, [i]: e.target.value })} placeholder="Your answer" className="flex-1 min-w-[14rem] rounded-lg border bg-transparent px-2.5 py-1.5 text-[13px]" style={{ borderColor: 'var(--border)' }} />
                     <button className={btn} style={btnSoft} disabled={!!busy} onClick={() => void run(`q${i}`, { action: 'answer', idx: i, answer: answers[i] ?? q.answer ?? '' })}>{q.answer ? 'Update' : 'Save answer'}</button>

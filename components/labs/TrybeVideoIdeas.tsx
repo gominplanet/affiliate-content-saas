@@ -481,7 +481,7 @@ export default function TrybeVideoIdeas({ brandId, name, plan: initial, canRead,
         {buyerOpen && (
           <div className="mt-1.5 flex flex-col sm:flex-row gap-1.5">
             <input value={buyerLink} onChange={(e) => setBuyerLink(e.target.value)} placeholder="Its Amazon or TikTok Shop link (optional)"
-              className="flex-1 min-w-0 rounded-lg border px-2.5 py-1.5 text-[12.5px]" style={{ borderColor: 'var(--border)', background: 'var(--bg)', color: 'var(--text)' }} />
+              className="flex-1 min-w-0 rounded-lg border px-2.5 py-1.5 text-[13px]" style={{ borderColor: 'var(--border)', background: 'var(--bg)', color: 'var(--text)' }} />
             <button type="button" onClick={() => shotRef.current?.click()} className={btn} style={{ border: '1px solid var(--border)' }}>
               <ImagePlus size={12} /> {buyerShot ? 'Change screenshot' : 'Screenshot of its reviews'}
             </button>
@@ -499,7 +499,7 @@ export default function TrybeVideoIdeas({ brandId, name, plan: initial, canRead,
           {winLoading && <p className="inline-flex items-center gap-1" style={soft}><Loader2 size={12} className="animate-spin" /> Reading {name}&rsquo;s best videos on TRYBE through SCOUT.</p>}
           {winners?.note && <p className="inline-flex items-start gap-1" style={{ color: AMBER }}><AlertTriangle size={12} className="mt-0.5 shrink-0" />{winners.note}</p>}
           {winners && winners.videos.length > 0 && (<>
-            <p className="text-[11px] font-bold uppercase tracking-wider" style={soft}>What already sells for {name}: copy the angle, not the words</p>
+            <p className="text-[11px] font-semibold" style={soft}>What already sells for {name}: copy the angle, not the words</p>
             <div className="mt-2 grid gap-2 grid-cols-[repeat(auto-fill,minmax(120px,1fr))]">
               {winners.videos.map((v, i) => (
                 <div key={v.id} className="min-w-0">
@@ -510,13 +510,13 @@ export default function TrybeVideoIdeas({ brandId, name, plan: initial, canRead,
                       ? <img src={v.thumbnail} alt={`${name} top video ${i + 1}`} loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
                       : <span className="absolute inset-0 flex items-center justify-center" style={soft}>No cover</span>}
                     {v.video && <span className="absolute bottom-1.5 right-1.5 rounded-full p-1" style={{ background: 'rgba(0,0,0,0.6)', color: '#fff' }}><Play size={11} /></span>}
-                    <span className="absolute top-1.5 left-1.5 rounded-full px-1.5 text-[10px] font-bold" style={{ background: 'rgba(0,0,0,0.6)', color: '#fff' }}>#{i + 1}</span>
+                    <span className="absolute top-1.5 left-1.5 rounded-full px-1.5 text-[10px] font-semibold" style={{ background: 'rgba(0,0,0,0.6)', color: '#fff' }}>#{i + 1}</span>
                   </a>
                   {(v.words || v.caption) && <p className="mt-1 text-[11px] line-clamp-4" title={v.words || v.caption || ''}>{v.words || v.caption}</p>}
                   {/* WHERE THE WORDS CAME FROM, per video: what MVP heard is
                       never passed off as what TRYBE shared. */}
                   {v.from && v.from !== 'trybe' && (
-                    <p className="mt-0.5 text-[10.5px]" style={soft}>{v.from === 'top100_listened' ? 'From the Top 100: MVP listened to it' : 'From the Top 100: TRYBE shared it'}</p>
+                    <p className="mt-0.5 text-[11px]" style={soft}>{v.from === 'top100_listened' ? 'From the Top 100: MVP listened to it' : 'From the Top 100: TRYBE shared it'}</p>
                   )}
                 </div>
               ))}
@@ -540,22 +540,22 @@ export default function TrybeVideoIdeas({ brandId, name, plan: initial, canRead,
           {/* The brief, readable and openable. */}
           {!pageLoading && (
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider inline-flex items-center gap-1" style={soft}><FileText size={11} /> Their creative brief</p>
+              <p className="text-[11px] font-semibold inline-flex items-center gap-1" style={soft}><FileText size={11} /> Their creative brief</p>
               {page?.brief ? (
                 <>
-                  <button onClick={() => setBriefOpen((v) => !v)} className="mt-1 text-[12.5px] font-semibold" style={{ color: PURPLE }}>{briefOpen ? 'Hide the brief' : 'Read the brief'} </button>
-                  {briefOpen && <p className="mt-1 text-[12.5px] whitespace-pre-line max-h-72 overflow-y-auto rounded-lg border p-2.5" style={{ borderColor: 'var(--border)' }}>{page.brief}</p>}
+                  <button onClick={() => setBriefOpen((v) => !v)} className="mt-1 text-[13px] font-semibold" style={{ color: PURPLE }}>{briefOpen ? 'Hide the brief' : 'Read the brief'} </button>
+                  {briefOpen && <p className="mt-1 text-[13px] whitespace-pre-line max-h-72 overflow-y-auto rounded-lg border p-2.5" style={{ borderColor: 'var(--border)' }}>{page.brief}</p>}
                   <p className="mt-1 text-[12px]" style={{ color: GREEN }}>MVP plans the videos from it.</p>
                 </>
               ) : (
-                <p className="mt-1 text-[12.5px]" style={{ color: page?.state === 'link_only' ? AMBER : 'var(--text-soft)' }}>
+                <p className="mt-1 text-[13px]" style={{ color: page?.state === 'link_only' ? AMBER : 'var(--text-soft)' }}>
                   {page?.state === 'link_only' ? `MVP could not read it${page.briefWhy ? `: ${page.briefWhy}` : '.'}`
                     : page?.state === 'none' ? 'TRYBE shows no brief for this brand.'
                     : !brandId ? 'MVP has no TRYBE page for this brand.'
                     : canRead ? 'MVP could not read this brand\u2019s page on TRYBE.' : 'Allow SCOUT on TRYBE and MVP reads the brief.'}
                 </p>
               )}
-              <div className="mt-1.5 flex flex-wrap gap-3 text-[12.5px] font-semibold">
+              <div className="mt-1.5 flex flex-wrap gap-3 text-[13px] font-semibold">
                 {page?.briefUrl && <a href={page.briefUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1" style={{ color: PURPLE }}><FileText size={12} /> Open the brief document</a>}
                 {brandId && <a href={brandPageUrl(brandId)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1" style={{ color: PURPLE }}>Open {name} on TRYBE (Creative Brief is on that page)</a>}
               </div>
@@ -568,7 +568,7 @@ export default function TrybeVideoIdeas({ brandId, name, plan: initial, canRead,
           {/* The product on hand. */}
           {!pageLoading && (
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider" style={soft}>Which product do you have on hand?</p>
+              <p className="text-[11px] font-semibold" style={soft}>Which product do you have on hand?</p>
               {/* TRYBE's own product list not read fresh just now (lib/trybe-public): said, never shown as current. */}
               {page?.productsNote && <p className="mt-1 text-[12px]" style={{ color: AMBER }}>{page.productsNote}</p>}
               {page && page.products.length > 0 ? (
@@ -583,18 +583,18 @@ export default function TrybeVideoIdeas({ brandId, name, plan: initial, canRead,
                           ? <img src={pr.image} alt="" className="w-10 h-10 rounded-lg object-cover shrink-0 border" style={{ borderColor: 'var(--border)' }} />
                           : <span className="w-10 h-10 rounded-lg shrink-0" style={{ background: 'rgb(var(--brand-rgb) / 0.08)' }} />}
                         <span className="min-w-0">
-                          <span className="block text-[12.5px] font-semibold leading-snug">{pr.name}</span>
-                          {pr.price && <span className="block text-[11.5px]" style={soft}>{pr.price}</span>}
+                          <span className="block text-[13px] font-semibold leading-snug">{pr.name}</span>
+                          {pr.price && <span className="block text-[12px]" style={soft}>{pr.price}</span>}
                         </span>
                       </button>
                     )
                   })}
                 </div>
               ) : (
-                <p className="mt-1 text-[12.5px]" style={soft}>{page ? page.productsNote ? 'No products to pick from yet. Type the one you have below.' : `TRYBE lists no products to promote for ${name}${isAdmin && page.keys ? ` (TRYBE sent: ${page.keys})` : ''}. Type the one you have below.` : 'Type the product you have below.'}</p>
+                <p className="mt-1 text-[13px]" style={soft}>{page ? page.productsNote ? 'No products to pick from yet. Type the one you have below.' : `TRYBE lists no products to promote for ${name}${isAdmin && page.keys ? ` (TRYBE sent: ${page.keys})` : ''}. Type the one you have below.` : 'Type the product you have below.'}</p>
               )}
               <input value={other} onChange={(e) => { setOther(e.target.value); if (e.target.value) setChosen('') }} placeholder={page?.products.length ? 'Or type another product you have' : 'The product you have on hand'}
-                className="mt-2 w-full rounded-lg border bg-transparent px-2.5 py-1.5 text-[12.5px]" style={{ borderColor: 'var(--border)', color: 'var(--text)' }} />
+                className="mt-2 w-full rounded-lg border bg-transparent px-2.5 py-1.5 text-[13px]" style={{ borderColor: 'var(--border)', color: 'var(--text)' }} />
             </div>
           )}
 
@@ -611,7 +611,7 @@ export default function TrybeVideoIdeas({ brandId, name, plan: initial, canRead,
       {planning && step && <p className="mt-1.5 inline-flex items-center gap-1" style={soft}><Loader2 size={12} className="animate-spin" /> {step}</p>}
       {shownKept.length > 1 && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] font-bold uppercase tracking-wider" style={soft}>Saved ideas</span>
+          <span className="text-[11px] font-semibold" style={soft}>Saved ideas</span>
           {shownKept.map((k) => {
             const on = plan === k.plan
             return (
@@ -637,10 +637,10 @@ export default function TrybeVideoIdeas({ brandId, name, plan: initial, canRead,
           </div>
           {((plan.wants?.length ?? 0) > 0 || (plan.avoid?.length ?? 0) > 0) && (
             <div className="rounded-lg border px-3 py-2" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
-              <p className="text-[11px] font-bold uppercase tracking-wider inline-flex items-center gap-1" style={soft}><FileText size={11} /> What their brief asks for</p>
+              <p className="text-[11px] font-semibold inline-flex items-center gap-1" style={soft}><FileText size={11} /> What their brief asks for</p>
               {plan.wants && plan.wants.length > 0 && <ul className="mt-1 list-disc pl-4 space-y-0.5">{plan.wants.map((w, i) => <li key={i}>{w}</li>)}</ul>}
               {plan.avoid && plan.avoid.length > 0 && (<>
-                <p className="mt-1.5 text-[11px] font-bold uppercase tracking-wider" style={{ color: AMBER }}>It rules out</p>
+                <p className="mt-1.5 text-[11px] font-semibold" style={{ color: AMBER }}>It rules out</p>
                 <ul className="mt-0.5 list-disc pl-4 space-y-0.5">{plan.avoid.map((w, i) => <li key={i}>{w}</li>)}</ul>
               </>)}
             </div>
@@ -669,10 +669,10 @@ export default function TrybeVideoIdeas({ brandId, name, plan: initial, canRead,
           })()}
           {plan.buyerReport && <p className="text-[12px]" style={{ color: plan.buyerReport.reviews || plan.buyerReport.critical || plan.buyerReport.customersSay ? GREEN : AMBER }}>{buyerReportWords(plan.buyerReport, SCOUT_AMAZON_REVIEWS_MIN_VERSION)}</p>}
           {plan.buyers && <BuyersCard b={plan.buyers} fromReviews={!!(plan.buyerReport && (plan.buyerReport.reviews || plan.buyerReport.critical || plan.buyerReport.customersSay))} />}
-          {savedId && plan.videos && plan.videos.length === 0 && <p className="text-[12.5px]" style={{ color: GREEN }}>Every script in this set is cleared. Press New scripts for a fresh set.</p>}
+          {savedId && plan.videos && plan.videos.length === 0 && <p className="text-[13px]" style={{ color: GREEN }}>Every script in this set is cleared. Press New scripts for a fresh set.</p>}
           {plan.videos && plan.videos.length > 0 && (
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider" style={soft}>{plan.videos.length} videos, {plan.videos.length} angles{plan.product ? `: ${plan.product}` : ''}</p>
+              <p className="text-[11px] font-semibold" style={soft}>{plan.videos.length} videos, {plan.videos.length} angles{plan.product ? `: ${plan.product}` : ''}</p>
               {/* HOW MANY OPEN WITH A PROVEN OPENER, read from the hooks
                   themselves, so a plan short of them says so. Only on plans
                   made since MVP asked for them (they carry who it is for). */}
@@ -687,21 +687,21 @@ export default function TrybeVideoIdeas({ brandId, name, plan: initial, canRead,
                   <ScriptVideoCard key={i} v={v} n={i + 1} copied={copiedKey === `v${i}`} onCopy={() => void copyText(`v${i}`, ideaText(v, i + 1))}
                     onFilm={() => setFilming({ title: `${i + 1}. ${v.angle || HOOK_STYLE_WORDS[v.style]}`, say: v.say!, broll: v.broll || [], shot: v.shot || null, forBrief: v.forBrief || null, onScreen: v.onScreen || null })}
                     footer={<>
-                      {v.forBrief && <p className="mt-1.5 text-[12.5px]" style={{ color: GREEN }}>For the brief: {v.forBrief}</p>}
+                      {v.forBrief && <p className="mt-1.5 text-[13px]" style={{ color: GREEN }}>For the brief: {v.forBrief}</p>}
                       {savedId && <ScriptDoneBar busy={clearing === i} onShot={() => void clearHere(i, 'shot')} onDelete={() => void clearHere(i, 'delete')} />}
                     </>} />
                 ) : (
                   <li key={i} className="rounded-lg border px-2.5 py-2" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
                     <div className="flex items-start gap-2">
-                      <span className="shrink-0 text-[11px] font-bold mt-0.5" style={soft}>{i + 1}</span>
+                      <span className="shrink-0 text-[11px] font-semibold mt-0.5" style={soft}>{i + 1}</span>
                       <span className="flex-1 min-w-0">
                         <span className="flex flex-wrap items-center gap-1.5">
                           <span className="text-[13px] font-semibold">{v.angle || HOOK_STYLE_WORDS[v.style]}</span>
-                          <span className="text-[10px] font-bold rounded-full px-1.5 py-0.5" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: PURPLE }}>{HOOK_STYLE_WORDS[v.style]}</span>
-                          {v.opener && <span className="text-[10px] font-bold rounded-full px-1.5 py-0.5" style={{ background: GREEN, color: '#fff' }} title="This hook starts with one of MVP's proven openers">Proven opener</span>}
+                          <span className="text-[10px] font-semibold rounded-full px-1.5 py-0.5" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: PURPLE }}>{HOOK_STYLE_WORDS[v.style]}</span>
+                          {v.opener && <span className="text-[10px] font-semibold rounded-full px-1.5 py-0.5" style={{ background: GREEN, color: '#fff' }} title="This hook starts with one of MVP's proven openers">Proven opener</span>}
                         </span>
                         {(v.who || v.when) && (
-                          <span className="block mt-1 text-[12.5px]">
+                          <span className="block mt-1 text-[13px]">
                             <Target size={12} className="inline -mt-0.5 mr-1" style={{ color: PURPLE }} />
                             <b>For</b> {v.who || 'the buyer'}{v.when ? <>, <b>when</b> {v.when}</> : null}
                           </span>
@@ -711,21 +711,21 @@ export default function TrybeVideoIdeas({ brandId, name, plan: initial, canRead,
                               time, so each is memorized, filmed, then the next. */}
                           {v.onScreen && (
                             <span className="flex flex-wrap items-center gap-1.5 mt-1.5">
-                              <span className="text-[11px] font-bold uppercase tracking-wider inline-flex items-center gap-1" style={soft}><Type size={11} /> On screen, first 2 seconds</span>
-                              <span className="rounded-md px-2 py-0.5 text-[13px] font-extrabold" style={{ background: '#FFFFFF', color: '#0B1416', border: '1px solid var(--border)', boxShadow: '0 1px 2px rgb(0 0 0 / 0.12)' }}>{v.onScreen}</span>
+                              <span className="text-[11px] font-semibold inline-flex items-center gap-1" style={soft}><Type size={11} /> On screen, first 2 seconds</span>
+                              <span className="rounded-md px-2 py-0.5 text-[13px] font-semibold" style={{ background: '#FFFFFF', color: '#0B1416', border: '1px solid var(--border)', boxShadow: '0 1px 2px rgb(0 0 0 / 0.12)' }}>{v.onScreen}</span>
                             </span>
                           )}
-                          <span className="block mt-1.5 text-[11px] font-bold uppercase tracking-wider" style={{ color: PURPLE }}>Say, one line at a time</span>
+                          <span className="block mt-1.5 text-[11px] font-semibold" style={{ color: PURPLE }}>Say, one line at a time</span>
                           <ol className="mt-1 space-y-1">
                             {v.say.map((l, j) => (
                               <li key={j} className="flex items-start gap-2">
-                                <span className="shrink-0 w-5 h-5 rounded-full inline-flex items-center justify-center text-[10.5px] font-bold" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: PURPLE }}>{j + 1}</span>
+                                <span className="shrink-0 w-5 h-5 rounded-full inline-flex items-center justify-center text-[11px] font-semibold" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: PURPLE }}>{j + 1}</span>
                                 <span className="text-[14px] leading-snug font-medium">&ldquo;{l}&rdquo;</span>
                               </li>
                             ))}
                           </ol>
                           {v.broll && v.broll.length > 0 && (<>
-                            <span className="block mt-2 text-[11px] font-bold uppercase tracking-wider" style={soft}>B-roll to film</span>
+                            <span className="block mt-2 text-[11px] font-semibold" style={soft}>B-roll to film</span>
                             <ul className="mt-0.5 list-disc pl-5 space-y-0.5">{v.broll.map((b, j) => <li key={j}>{b}</li>)}</ul>
                           </>)}
                           {v.shot && <span className="block mt-1" style={soft}>First 2 seconds: {v.shot}</span>}
@@ -743,7 +743,7 @@ export default function TrybeVideoIdeas({ brandId, name, plan: initial, canRead,
                         {/* FILM IT: the script opened for filming, a line at a time. */}
                         {v.say?.length ? (
                           <button onClick={() => setFilming({ title: `${i + 1}. ${v.angle || HOOK_STYLE_WORDS[v.style]}`, say: v.say!, broll: v.broll || [], shot: v.shot || null, forBrief: v.forBrief || null, onScreen: v.onScreen || null })}
-                            className="inline-flex items-center gap-1 text-[11px] font-bold rounded-full px-2.5 py-1" style={{ background: 'var(--accent)', color: '#fff' }} title="Open the script for filming: one line at a time, big, then the B-roll to tick off">
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold rounded-full px-2.5 py-1" style={{ background: 'var(--accent)', color: '#fff' }} title="Open the script for filming: one line at a time, big, then the B-roll to tick off">
                             <Clapperboard size={12} /> Film it
                           </button>
                         ) : null}
@@ -759,7 +759,7 @@ export default function TrybeVideoIdeas({ brandId, name, plan: initial, canRead,
           )}
           <div>
             {!scripted && <>
-              <p className="text-[11px] font-bold uppercase tracking-wider" style={soft}>One body, many hooks{plan.product ? `: ${plan.product}` : ''}</p>
+              <p className="text-[11px] font-semibold" style={soft}>One body, many hooks{plan.product ? `: ${plan.product}` : ''}</p>
               <p className="mt-1 text-[13px]">{plan.body}</p>
             </>}
             {plan.onSale && plan.onSale.length > 0
@@ -767,11 +767,11 @@ export default function TrybeVideoIdeas({ brandId, name, plan: initial, canRead,
               : <p className="mt-1" style={soft}>Nothing marked down on their store right now, so no sale line is offered.</p>}
           </div>
           {!plan.videos?.length && <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider" style={soft}>Hooks: film the body once, swap the first 2 seconds</p>
+            <p className="text-[11px] font-semibold" style={soft}>Hooks: film the body once, swap the first 2 seconds</p>
             <ol className="mt-1 space-y-1.5">
               {plan.hooks.map((h, i) => (
                 <li key={i} className="flex items-start gap-2 rounded-lg border px-2.5 py-1.5" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
-                  <span className="shrink-0 text-[10px] font-bold rounded-full px-1.5 py-0.5 mt-0.5" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: PURPLE }}>{HOOK_STYLE_WORDS[h.style]}</span>
+                  <span className="shrink-0 text-[10px] font-semibold rounded-full px-1.5 py-0.5 mt-0.5" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: PURPLE }}>{HOOK_STYLE_WORDS[h.style]}</span>
                   <span className="flex-1 min-w-0">
                     <span className="block text-[13px] font-semibold">{h.line}</span>
                     {h.shot && <span className="block" style={soft}>{h.shot}</span>}
@@ -785,12 +785,12 @@ export default function TrybeVideoIdeas({ brandId, name, plan: initial, canRead,
           </div>}
           {!scripted && plan.ctas.length > 0 && (
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider" style={soft}>Calls to action</p>
+              <p className="text-[11px] font-semibold" style={soft}>Calls to action</p>
               <ul className="mt-1 space-y-0.5">{plan.ctas.map((c, i) => <li key={i}>{c.line}</li>)}</ul>
             </div>
           )}
           {!scripted && (plan.funnel.top || plan.funnel.middle || plan.funnel.bottom) && <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider" style={soft}>One video per stage</p>
+            <p className="text-[11px] font-semibold" style={soft}>One video per stage</p>
             <ul className="mt-1 space-y-0.5">
               {plan.funnel.top && <li><b>New to the problem:</b> {plan.funnel.top}</li>}
               {plan.funnel.middle && <li><b>Comparing:</b> {plan.funnel.middle}</li>}

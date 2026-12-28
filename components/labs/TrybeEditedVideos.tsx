@@ -85,7 +85,7 @@ export default function TrybeEditedVideos({ onOpen, onBuilder, editingOff = fals
     <section className="rounded-2xl border p-5 space-y-4" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }} aria-label="Edited videos">
       <div className="flex flex-wrap items-start gap-3">
         <div className="flex-1 min-w-[16rem]">
-          <h2 className="text-[20px] font-bold inline-flex items-center gap-2"><Film size={19} style={{ color: ACCENT }} /> Edited videos</h2>
+          <h2 className="text-[20px] font-semibold inline-flex items-center gap-2"><Film size={19} style={{ color: ACCENT }} /> Edited videos</h2>
           <p className="text-[13px]" style={soft}>Every video the Video Builder made for you, by brand and product, newest first. {editingOff ? 'Watch it, download it, or remove it.' : 'Watch it, download it, open it to change or send it, or remove it.'}</p>
         </div>
         <button onClick={() => void load()} disabled={busy} className="inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-[13px] font-semibold disabled:opacity-50" style={{ borderColor: 'var(--border)' }}>
@@ -94,22 +94,22 @@ export default function TrybeEditedVideos({ onOpen, onBuilder, editingOff = fals
       </div>
       <p data-tour="edv-keep" className="rounded-xl px-3.5 py-3 text-[13px] flex items-start gap-2" style={{ background: 'rgb(var(--brand-rgb) / 0.06)' }}><Info size={15} className="mt-0.5 shrink-0" style={{ color: ACCENT }} /> <span>{KEEP_NOTICE}</span></p>
 
-      {!videos && !err && <p className="text-[13.5px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={14} className="animate-spin" /> Reading your videos...</p>}
-      {err && <p className="text-[13.5px] inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={15} className="mt-0.5 shrink-0" /> MVP could not read your videos: {err}. Press Check again.</p>}
+      {!videos && !err && <p className="text-[13px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={14} className="animate-spin" /> Reading your videos...</p>}
+      {err && <p className="text-[13px] inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={15} className="mt-0.5 shrink-0" /> MVP could not read your videos: {err}. Press Check again.</p>}
       {videos && videos.length === 0 && (
         <div data-tour="edv-empty" className="rounded-xl p-4" style={{ background: 'rgb(var(--brand-rgb) / 0.05)' }}>
           <p className="text-[14px] font-semibold">No edited videos yet.</p>
           <p className="text-[13px] mt-1" style={soft}>{editingOff ? 'Videos the Video Builder made before video editing was switched off show here.' : 'Videos the Video Builder makes show here, so you can come back to them.'}</p>
-          {!editingOff && <button onClick={onBuilder} className="mt-3 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-[14px] font-bold" style={{ background: ACCENT, color: '#fff' }}><Wand2 size={15} /> Open the Video Builder</button>}
+          {!editingOff && <button onClick={onBuilder} className="mt-3 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-[14px] font-semibold" style={{ background: ACCENT, color: '#fff' }}><Wand2 size={15} /> Open the Video Builder</button>}
         </div>
       )}
 
       {groups.map((g) => (
         <div key={g.setId || g.brandId} data-tour="edv-set" className="rounded-xl border" style={{ borderColor: 'var(--border)' }}>
           <div className="flex flex-wrap items-center gap-3 px-4 py-3 border-b" style={{ borderColor: 'var(--border)' }}>
-            <p className="flex-1 min-w-[14rem] text-[15.5px] font-bold">{g.brandName}{g.product ? <><span className="font-normal" style={soft}> · </span>{g.product}</> : null} <span className="text-[12.5px] font-normal" style={soft}>{g.videos.length} video{g.videos.length === 1 ? '' : 's'}</span></p>
+            <p className="flex-1 min-w-[14rem] text-[15px] font-semibold">{g.brandName}{g.product ? <><span className="font-normal" style={soft}> · </span>{g.product}</> : null} <span className="text-[13px] font-normal" style={soft}>{g.videos.length} video{g.videos.length === 1 ? '' : 's'}</span></p>
             {g.product && g.brandId && !editingOff && (
-              <button onClick={() => onOpen({ brandId: g.brandId, brandName: g.brandName, product: g.product! })} className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[13.5px] font-bold" style={{ background: ACCENT, color: '#fff' }}>
+              <button onClick={() => onOpen({ brandId: g.brandId, brandName: g.brandName, product: g.product! })} className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[13px] font-semibold" style={{ background: ACCENT, color: '#fff' }}>
                 <Wand2 size={14} /> Change or send in the Video Builder
               </button>
             )}
@@ -124,31 +124,31 @@ export default function TrybeEditedVideos({ onOpen, onBuilder, editingOff = fals
               return (
                 <li key={v.id} className="px-4 py-3 grid gap-1.5">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-[14.5px] font-semibold flex-1 min-w-[12rem]">{name}</p>
-                    <span className="text-[12px] font-bold rounded-full px-2.5 py-0.5" style={{ color: TONE[st.tone], background: 'var(--surface-2, rgba(0,0,0,.04))' }}>{st.text}</span>
+                    <p className="text-[14px] font-semibold flex-1 min-w-[12rem]">{name}</p>
+                    <span className="text-[12px] font-semibold rounded-full px-2.5 py-0.5" style={{ color: TONE[st.tone], background: 'var(--surface-2, rgba(0,0,0,.04))' }}>{st.text}</span>
                   </div>
-                  <p className="text-[12.5px] flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <p className="text-[13px] flex flex-wrap items-center gap-x-3 gap-y-1">
                     <span className="inline-flex items-center gap-1" style={{ color: TONE[sent.tone] }}><Send size={12} /> {sent.text}.</span>
                     <span style={soft}>Made {new Date(v.madeAt || v.createdAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}{out?.seconds ? `, ${Math.round(out.seconds)} seconds` : ''}.</span>
                   </p>
-                  {v.status === 'failed' && v.note && <p className="text-[12.5px]" style={{ color: RED }}>{v.note}</p>}
-                  {takes && <p className="text-[12.5px]" style={{ color: TONE[takes.tone] }}>{takes.text}</p>}
+                  {v.status === 'failed' && v.note && <p className="text-[13px]" style={{ color: RED }}>{v.note}</p>}
+                  {takes && <p className="text-[13px]" style={{ color: TONE[takes.tone] }}>{takes.text}</p>}
                   {/* WHEN MVP DELETES IT (Seb, 2026-12-02: 14 days after sent, 30 if never sent). */}
-                  {v.deleteAt && (() => { const d = deleteWords(v.deleteAt); return <p className="text-[12.5px] font-semibold" style={{ color: TONE[d.tone] }}>{d.text}</p> })()}
+                  {v.deleteAt && (() => { const d = deleteWords(v.deleteAt); return <p className="text-[13px] font-semibold" style={{ color: TONE[d.tone] }}>{d.text}</p> })()}
                   <div data-tour="edv-actions" className="flex flex-wrap items-center gap-2 mt-0.5">
                     {out && <button onClick={() => setWatching(watching === v.id ? null : v.id)} className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[13px] font-semibold" style={{ borderColor: 'var(--border)' }}>{watching === v.id ? <X size={13} /> : <Play size={13} />} {watching === v.id ? 'Close' : 'Watch'}</button>}
                     {out && <a href={downloadHref(out.url, downloadName(v.keep || name, out.url))} className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[13px] font-semibold" style={{ borderColor: 'var(--border)' }}><Download size={13} /> Download</a>}
                     {asked === v.id ? (
                       <span className="inline-flex items-center gap-2 text-[13px]">
                         <span style={{ color: RED }}>{v.studio?.send?.state === 'in_review' || v.studio?.send?.state === 'sent_unconfirmed' ? `Remove it from MVP for good? The one you sent stays with ${g.brandName} on TRYBE.` : 'Remove it for good?'}</span>
-                        <button onClick={() => void remove(v)} disabled={removing === v.id} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-bold disabled:opacity-50" style={{ background: RED, color: '#fff' }}>{removing === v.id ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />} Remove</button>
+                        <button onClick={() => void remove(v)} disabled={removing === v.id} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold disabled:opacity-50" style={{ background: RED, color: '#fff' }}>{removing === v.id ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />} Remove</button>
                         <button onClick={() => setAsked(null)} className="font-semibold" style={soft}>Keep it</button>
                       </span>
                     ) : (
                       <button onClick={() => { setAsked(v.id); setSaid(null) }} disabled={v.status === 'making'} title={v.status === 'making' ? 'It is being made right now: remove it once it is done.' : undefined} className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[13px] font-semibold disabled:opacity-40" style={{ borderColor: 'var(--border)', color: RED }}><Trash2 size={13} /> Remove</button>
                     )}
                   </div>
-                  {said?.id === v.id && <p className="text-[12.5px]" style={{ color: said.tone === 'ok' ? GREEN : RED }}>{said.text}</p>}
+                  {said?.id === v.id && <p className="text-[13px]" style={{ color: said.tone === 'ok' ? GREEN : RED }}>{said.text}</p>}
                   {watching === v.id && out && <video src={out.url} controls playsInline autoPlay className="mt-1 w-full max-w-[280px] rounded-xl bg-black" style={{ aspectRatio: '9 / 16' }} />}
                 </li>
               )

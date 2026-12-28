@@ -344,23 +344,23 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
             <Logo src={d?.pub?.logo ?? null} name={title} website={website} />
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-[22px] sm:text-[24px] font-bold leading-tight truncate" style={{ ...ui.num, ...ui.text }}>{title}</h2>
+                <h2 className="text-[22px] sm:text-[24px] font-semibold leading-tight truncate" style={{ ...ui.num, ...ui.text }}>{title}</h2>
                 {listing?.starred && <Star size={16} fill="#F59E0B" stroke="#F59E0B" aria-label="Starred" />}
                 {listing?.is_new && <Tag tone="accent">New on TRYBE</Tag>}
                 <RetainerBadge retainer={listing?.retainer} />
                 <CountedByChip by={listing?.counted_by} />
                 {(d?.brand?.left || listing?.not_listed) && <Tag tone="bad">Not on TRYBE&rsquo;s list now</Tag>}
               </div>
-              <div className="flex items-center gap-x-3 gap-y-1 flex-wrap mt-1 text-[12.5px]" style={ui.soft}>
+              <div className="flex items-center gap-x-3 gap-y-1 flex-wrap mt-1 text-[13px]" style={ui.soft}>
                 {(d?.brand?.categories || listing?.categories || []).slice(0, 3).map((c: string) => <span key={c}>{c}</span>)}
                 {website && <a href={/^https?:/i.test(website) ? website : `https://${website}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold hover:underline" style={{ color: ui.accentText }}><Globe size={12} /> {siteName(website)}</a>}
                 <TrybeLink brandId={brandId} name={title} scout={scout} label="Open on TRYBE" />
               </div>
-              <p className="text-[12.5px] mt-1.5" style={ui.mid}>{standing(d?.you, listing)}</p>
+              <p className="text-[13px] mt-1.5" style={ui.mid}>{standing(d?.you, listing)}</p>
               {/* WHY NOT A FIT (Seb, 2026-11-20: "I'd like to understand why MVP
                   judges this not to be a fit"): the reason the fit check gave. */}
               {status === 'not_fit' && d && (
-                <p className="text-[12.5px] mt-1" style={ui.soft}>{d.you.fitReason ? <>{d.you.fitNow ? 'Why' : 'What it said then'}: {d.you.fitReason.replace(/\s+$/, '').replace(/([^.!?])$/, '$1.')} </> : 'The fit check gave no reason. '}{d.you.fitNow ? 'It was checked against the niche and keywords in your outreach setup. ' : ''}Writing it a message puts it back on your list.</p>
+                <p className="text-[13px] mt-1" style={ui.soft}>{d.you.fitReason ? <>{d.you.fitNow ? 'Why' : 'What it said then'}: {d.you.fitReason.replace(/\s+$/, '').replace(/([^.!?])$/, '$1.')} </> : 'The fit check gave no reason. '}{d.you.fitNow ? 'It was checked against the niche and keywords in your outreach setup. ' : ''}Writing it a message puts it back on your list.</p>
               )}
             </div>
             <button type="button" onClick={onClose} aria-label="Close" className="shrink-0 rounded-full p-2 hover:brightness-95" style={{ background: 'var(--surface-2)', color: 'var(--text)' }}><X size={18} /></button>
@@ -404,13 +404,13 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
               <div className="rounded-[20px] grid grid-cols-2 sm:grid-cols-5" style={ui.card} aria-label="TRYBE's own numbers">
                 {facts.map((f) => (
                   <div key={f.label} className="px-4 py-3.5 text-center border-b sm:border-b-0 sm:border-r last:border-r-0" style={{ borderColor: 'var(--border)' }}>
-                    <p className="text-[19px] font-bold leading-tight" style={{ ...ui.num, ...ui.text, opacity: f.value && f.value !== 'None yet' ? 1 : 0.45 }}>{f.value ?? (f.reading ? <Loader2 size={15} className="animate-spin inline" /> : 'Not read')}</p>
-                    <p className="text-[11.5px] mt-0.5" style={ui.soft}>{f.label}</p>
+                    <p className="text-[19px] font-semibold leading-tight" style={{ ...ui.num, ...ui.text, opacity: f.value && f.value !== 'None yet' ? 1 : 0.45 }}>{f.value ?? (f.reading ? <Loader2 size={15} className="animate-spin inline" /> : 'Not read')}</p>
+                    <p className="text-[12px] mt-0.5" style={ui.soft}>{f.label}</p>
                   </div>
                 ))}
               </div>
               {trybeFacts.parts && (
-                <div className="flex flex-wrap gap-x-5 gap-y-1 mt-2 text-[12.5px]" aria-label="TRYBE score, in its three parts">
+                <div className="flex flex-wrap gap-x-5 gap-y-1 mt-2 text-[13px]" aria-label="TRYBE score, in its three parts">
                   <span style={ui.soft}>Its TRYBE score:</span>
                   {(['reviews', 'ads', 'chat'] as const).map((k) => {
                     const v = trybeFacts.parts?.[k]
@@ -434,10 +434,10 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
           {/* ── WORTH A TEST (Seb, 2026-11-20: "maybe a leap of faith") ───── */}
           {test && (
             <div className="rounded-[20px] p-5" style={{ background: TEST.soft, border: `1px solid ${TEST.line}` }}>
-              <p className="text-[16px] font-bold inline-flex items-center gap-2" style={ui.text}><FlaskConical size={17} style={{ color: TEST.color }} /> {test.title}</p>
-              <ul className="mt-2 flex flex-col gap-1">{test.why.map((w) => <li key={w} className="text-[13.5px]" style={ui.text}>{w}</li>)}</ul>
+              <p className="text-[16px] font-semibold inline-flex items-center gap-2" style={ui.text}><FlaskConical size={17} style={{ color: TEST.color }} /> {test.title}</p>
+              <ul className="mt-2 flex flex-col gap-1">{test.why.map((w) => <li key={w} className="text-[13px]" style={ui.text}>{w}</li>)}</ul>
               <p className="text-[13px] mt-2 font-semibold" style={ui.mid}>{test.plan}</p>
-              {test.caveats.map((c) => <p key={c} className="text-[12.5px] mt-1.5" style={ui.soft}>{c}</p>)}
+              {test.caveats.map((c) => <p key={c} className="text-[13px] mt-1.5" style={ui.soft}>{c}</p>)}
             </div>
           )}
 
@@ -446,8 +446,8 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
             <div className="rounded-[20px] p-5 sm:p-6 flex flex-col sm:flex-row gap-5 sm:items-center" style={ui.card}>
               <ScoreRing score={verdict.score} label="of 100" muted={!!verdict.notFit} />
               <div className="min-w-0 flex-1">
-                <p className="text-[11px] font-semibold uppercase" style={{ ...ui.soft, letterSpacing: '0.08em' }}>MVP&rsquo;s read</p>
-                <p className="text-[26px] font-bold leading-tight" style={{ ...ui.num, ...ui.text }}>{verdict.word}</p>
+                <p className="text-[11px] font-semibold" style={{ ...ui.soft }}>MVP&rsquo;s read</p>
+                <p className="text-[26px] font-semibold leading-tight" style={{ ...ui.num, ...ui.text }}>{verdict.word}</p>
                 <p className="text-[13px] mt-1" style={ui.mid}>{verdict.line}</p>
                 <p className="text-[12px] mt-2" style={ui.soft}>{verdict.read} of {verdict.of} read. Each is scored only from what MVP could check, and says where it came from.</p>
               </div>
@@ -462,12 +462,12 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
               {dims.filter((x) => x.score != null).map((x) => (
                 <div key={x.id} className="rounded-2xl p-4 flex flex-col gap-2" style={ui.card}>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[12.5px] font-semibold" style={ui.mid}>{x.label}</span>
-                    <span className="text-[10.5px] font-bold uppercase" style={{ color: x.grade === 'unknown' ? 'var(--text-3)' : 'var(--text-2)', letterSpacing: '0.07em' }}>{GRADE[x.grade].word}</span>
+                    <span className="text-[13px] font-semibold" style={ui.mid}>{x.label}</span>
+                    <span className="text-[11px] font-semibold" style={{ color: x.grade === 'unknown' ? 'var(--text-3)' : 'var(--text-2)' }}>{GRADE[x.grade].word}</span>
                   </div>
-                  <span className="text-[20px] font-bold leading-tight" style={{ ...ui.num, ...ui.text, opacity: x.score == null ? 0.6 : 1 }}>{x.value}</span>
+                  <span className="text-[20px] font-semibold leading-tight" style={{ ...ui.num, ...ui.text, opacity: x.score == null ? 0.6 : 1 }}>{x.value}</span>
                   <Meter score={x.score} grade={x.grade} />
-                  <span className="text-[11.5px] leading-snug" style={ui.soft}>{x.source}</span>
+                  <span className="text-[12px] leading-snug" style={ui.soft}>{x.source}</span>
                 </div>
               ))}
             </div>
@@ -488,10 +488,10 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
             <Section title="About it" aside={website ? <a href={/^https?:/i.test(website) ? website : `https://${website}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold hover:underline" style={{ color: ui.accentText }}><Globe size={12} /> Visit {siteName(website)}</a> : undefined}>
               <div className="rounded-2xl p-5 flex flex-col gap-4" style={ui.card}>
                 {about
-                  ? <div><p className="text-[11px] font-semibold uppercase" style={{ ...ui.soft, letterSpacing: '0.08em' }}>{d?.pub?.description || (!d?.brand?.about && !listing?.about) ? 'What it says on TRYBE' : 'From TRYBE’s brand list'}</p><p className="text-[13.5px] leading-relaxed mt-1" style={ui.mid}>{about}</p></div>
+                  ? <div><p className="text-[11px] font-semibold" style={{ ...ui.soft }}>{d?.pub?.description || (!d?.brand?.about && !listing?.about) ? 'What it says on TRYBE' : 'From TRYBE’s brand list'}</p><p className="text-[13px] leading-relaxed mt-1" style={ui.mid}>{about}</p></div>
                   : <p className="text-[13px]" style={ui.soft}>TRYBE has given MVP no About text for it yet.{d?.pub ? '' : ' MVP reads it from its public page on TRYBE through SCOUT.'}</p>}
                 <div>
-                  <p className="text-[11px] font-semibold uppercase" style={{ ...ui.soft, letterSpacing: '0.08em' }}>{website ? `From its website, ${siteName(website)}` : 'Its website'}</p>
+                  <p className="text-[11px] font-semibold" style={{ ...ui.soft }}>{website ? `From its website, ${siteName(website)}` : 'Its website'}</p>
                   {!website ? (
                     <p className="text-[13px] mt-1" style={ui.soft}>
                       MVP does not have its website yet. {d?.pub?.pageRead ? 'TRYBE’s brand list and its public page on TRYBE name none that MVP could find.' : 'TRYBE’s brand list names none, and MVP has not read its public page on TRYBE yet; that happens by itself through SCOUT when you open this page.'}
@@ -500,7 +500,7 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
                     <p className="text-[13px] mt-1 inline-flex items-center gap-1.5" style={ui.soft}><Loader2 size={13} className="animate-spin" /> MVP is reading {siteName(website)} now...</p>
                   ) : site && (site.summary || site.products.length) ? (
                     <div className="flex flex-col gap-2 mt-1">
-                      {siteParts && siteLead(siteParts) && <p className="text-[13.5px] leading-relaxed" style={ui.mid}>{siteLead(siteParts)}</p>}
+                      {siteParts && siteLead(siteParts) && <p className="text-[13px] leading-relaxed" style={ui.mid}>{siteLead(siteParts)}</p>}
                       {site.products.length > 0 && (
                         <div>
                           <p className="text-[12px] font-semibold" style={ui.mid}>What it sells on its site</p>
@@ -508,12 +508,12 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
                         </div>
                       )}
                       {siteParts?.text && siteParts.text !== siteLead(siteParts) && (
-                        <details className="text-[12.5px]" style={ui.soft}>
+                        <details className="text-[13px]" style={ui.soft}>
                           <summary className="cursor-pointer font-semibold" style={ui.mid}>More of what its home page says</summary>
                           <p className="leading-relaxed mt-1.5 whitespace-pre-line">{siteParts.text.slice(0, 1500)}</p>
                         </details>
                       )}
-                      <p className="text-[11.5px]" style={ui.soft}>MVP read {siteName(website)}{site.at ? ` on ${new Date(site.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : ''}. It reads it again after two weeks.</p>
+                      <p className="text-[12px]" style={ui.soft}>MVP read {siteName(website)}{site.at ? ` on ${new Date(site.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : ''}. It reads it again after two weeks.</p>
                     </div>
                   ) : site ? (
                     <p className="text-[13px] mt-1" style={ui.soft}>MVP could not read {siteName(website)}{site.at ? ` on ${new Date(site.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : ''}: {site.error || 'nothing readable on it'}. It tries again in a month. You can still open it yourself.</p>
@@ -523,7 +523,7 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
                     <p className="text-[13px] mt-1" style={ui.soft}>MVP has not read {siteName(website)} yet.</p>
                   )}
                 </div>
-                {d?.you.fitReason && <p className="text-[12.5px]" style={ui.soft}>Why it fits you{typeof d.you.fit === 'number' ? ` (${d.you.fit} of 100)` : ''}: {d.you.fitReason}</p>}
+                {d?.you.fitReason && <p className="text-[13px]" style={ui.soft}>Why it fits you{typeof d.you.fit === 'number' ? ` (${d.you.fit} of 100)` : ''}: {d.you.fitReason}</p>}
                 {isAdmin && d?.pub?.pageRead && <p className="text-[11px]" style={ui.soft}>For the team: TRYBE&rsquo;s public page sent {d.pub.fields?.length ? d.pub.fields.join(', ') : 'no field names'}.{d.brand?.websiteFrom ? ` Website from ${d.brand.websiteFrom === 'page' ? 'its public page' : 'the brand list'}.` : ''}</p>}
               </div>
             </Section>
@@ -543,7 +543,7 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
             <Section title="Live from TRYBE" aside={live.source === 'profile' && live.state === 'read' ? 'Its profile on TRYBE\u2019s Discover, read just now through SCOUT' : 'Its own page on TRYBE, read just now through SCOUT'}>
               <div className="rounded-2xl p-5 flex flex-col gap-5" style={ui.card}>
                 {live.state === 'read' && live.source === 'profile' && (
-                  <p className="text-[12.5px]" style={ui.soft}>TRYBE did not show its own page to your account ({(live.pageError || '').replace(/\.$/, '')}), so this is its profile from TRYBE&rsquo;s Discover, the one TRYBE&rsquo;s own popup shows.</p>
+                  <p className="text-[13px]" style={ui.soft}>TRYBE did not show its own page to your account ({(live.pageError || '').replace(/\.$/, '')}), so this is its profile from TRYBE&rsquo;s Discover, the one TRYBE&rsquo;s own popup shows.</p>
                 )}
                 {live.state === 'reading' && <p className="text-[13px] inline-flex items-center gap-2" style={ui.soft}><Loader2 size={14} className="animate-spin" /> {live.source === 'profile' ? 'TRYBE did not show its own page, so SCOUT is reading its profile from TRYBE\u2019s Discover' : 'Reading its page on TRYBE'}&hellip;</p>}
                 {live.state === 'failed' && <p className="text-[13px]" style={ui.text}><AlertTriangle size={14} className="inline -mt-0.5 mr-1" style={{ color: '#F59E0B' }} />SCOUT could not read its page on TRYBE: {live.error}. <button type="button" onClick={() => void readLive()} className="font-semibold underline">Read it again</button></p>}
@@ -553,11 +553,11 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
                     : <p className="text-[13px]" style={ui.soft}>Its {live.source === 'profile' ? 'Discover profile on TRYBE' : 'TRYBE page'} shows no creator, video or score counts to MVP.</p>}
                   {(live.rules?.length ?? 0) > 0 && (
                     <div>
-                      <p className="text-[11px] font-semibold uppercase mb-1.5" style={{ ...ui.soft, letterSpacing: '0.07em' }}>Its pay, as TRYBE says it</p>
-                      <ul className="flex flex-col gap-1">{live.rules!.map((r, i) => <li key={i} className="text-[13.5px] font-semibold" style={ui.text}>{r}</li>)}</ul>
+                      <p className="text-[11px] font-semibold mb-1.5" style={{ ...ui.soft }}>Its pay, as TRYBE says it</p>
+                      <ul className="flex flex-col gap-1">{live.rules!.map((r, i) => <li key={i} className="text-[13px] font-semibold" style={ui.text}>{r}</li>)}</ul>
                     </div>
                   )}
-                  {(live.read.program || live.read.approval) && <p className="text-[12.5px]" style={ui.mid}>{[live.read.program ? `Program: ${live.read.program}` : null, live.read.approval].filter(Boolean).join('. ')}.</p>}
+                  {(live.read.program || live.read.approval) && <p className="text-[13px]" style={ui.mid}>{[live.read.program ? `Program: ${live.read.program}` : null, live.read.approval].filter(Boolean).join('. ')}.</p>}
                   {live.brief && (
                     <details className="rounded-xl px-4 py-3" style={ui.well}>
                       <summary className="text-[13px] font-semibold cursor-pointer" style={ui.text}>Its creative brief</summary>
@@ -565,7 +565,7 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
                     </details>
                   )}
                   {live.briefUrl && <a href={live.briefUrl} target="_blank" rel="noopener noreferrer" className="text-[13px] font-semibold inline-flex items-center gap-1 hover:underline" style={{ color: ui.accentText }}>Open its brief on {siteName(live.briefUrl)} <ExternalLink size={12} /></a>}
-                  {!live.brief && !live.briefUrl && <p className="text-[12.5px]" style={ui.soft}>It has no creative brief on TRYBE.</p>}
+                  {!live.brief && !live.briefUrl && <p className="text-[13px]" style={ui.soft}>It has no creative brief on TRYBE.</p>}
                   {isAdmin && <p className="text-[11px]" style={ui.soft}>For the team: TRYBE sent {live.read.keys.join(', ') || 'nothing'}.</p>}
                   {isAdmin && <p className="text-[11px]" style={ui.soft}>For the team, rating and review fields: {live.read.ratingPaths?.length ? live.read.ratingPaths.join(', ') : 'none named like a rating or review'}. Read as {live.read.numbers.find((x) => x.id === 'rating')?.value ?? 'no rating'}{live.read.ratingCount != null ? ` from ${live.read.ratingCount} reviews` : ', no review count'}.</p>}
                 </>)}
@@ -595,7 +595,7 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
                 {d.meta.length >= 2
                   ? <AreaChart points={d.meta} unit="ads" ariaLabel={`${title}'s Meta ads running, ${move || ''}`} />
                   : <p className="text-[13px]" style={ui.soft}>{d.meta.length === 1 ? `${d.meta[0].value} Meta ads running when MVP counted on ${day(d.meta[0].at)}. The line starts once the count changes.` : 'MVP has not counted its Meta ads yet. Find brands counts them through SCOUT.'}</p>}
-                <p className="text-[11.5px] mt-3" style={ui.soft}>Counted in Meta&rsquo;s Ad Library. A brand running more ads is spending more, and every approved TRYBE video can run as one of them.</p>
+                <p className="text-[12px] mt-3" style={ui.soft}>Counted in Meta&rsquo;s Ad Library. A brand running more ads is spending more, and every approved TRYBE video can run as one of them.</p>
               </div>
             </Section>
           )}
@@ -604,7 +604,7 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
           {/* ONE LINE UNTIL THERE ARE RESULTS (Seb, 2026-11-18): four "Not yet"
               figures said nothing; the section waits for real numbers. */}
           {d && !(d.pool?.approvalRate != null || d.pool?.payPerApproved != null || d.samples?.shown || d.replies?.shown) && (
-            <p className="text-[12.5px] inline-flex items-center gap-1.5" style={ui.soft}><Users size={13} /> What MVP creators got back from it shows here once 5 of them have results, never one creator&rsquo;s own.</p>
+            <p className="text-[13px] inline-flex items-center gap-1.5" style={ui.soft}><Users size={13} /> What MVP creators got back from it shows here once 5 of them have results, never one creator&rsquo;s own.</p>
           )}
           {d && (d.pool?.approvalRate != null || d.pool?.payPerApproved != null || d.samples?.shown || d.replies?.shown) && (
             <Section title="What MVP creators got back" aside={<span className="inline-flex items-center gap-1"><Users size={12} /> Only shown once 5 creators have results, never one creator&rsquo;s own</span>}>
@@ -634,7 +634,7 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
                         {p.image ? <img src={p.image} alt="" loading="lazy" className="w-full h-full object-contain" /> : <Package size={28} style={{ color: '#9AA9AB' }} />}
                       </div>
                       <div className="p-3 flex flex-col gap-1.5">
-                        <span className="text-[12.5px] font-semibold leading-snug line-clamp-2" style={ui.text}>{p.name}</span>
+                        <span className="text-[13px] font-semibold leading-snug line-clamp-2" style={ui.text}>{p.name}</span>
                         <div className="flex items-center gap-1.5 flex-wrap">
                           {p.price && <span className="text-[12px] font-semibold" style={{ ...ui.num, ...ui.mid }}>{p.price}</span>}
                           <Tag tone={p.samples ? 'good' : 'bad'}>{p.samples ? 'Samples open' : 'No samples'}</Tag>
@@ -669,13 +669,13 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
                       {t.thumbnail ? <img src={t.thumbnail} alt="" loading="lazy" className="w-full h-full object-cover" /> : <PlayCircle size={20} style={ui.soft} />}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 text-[11.5px] font-semibold" style={ui.soft}>
+                      <div className="flex items-center gap-2 text-[12px] font-semibold" style={ui.soft}>
                         {t.rank && <span style={{ ...ui.num, color: 'var(--text)' }}>#{t.rank}</span>}
                         {t.creator && <span>{t.creator}</span>}
                         {t.seconds && <span>{t.seconds}s</span>}
                       </div>
-                      <p className="text-[13.5px] mt-0.5 leading-snug" style={ui.text}>{t.hook ? `“${t.hook}”` : 'Its words were not read.'}</p>
-                      {(() => { const c = d.onBoard?.brand?.clips?.find((x) => x.id === t.id); return c ? <p className="text-[11.5px] mt-1" style={ui.soft}>{clipWords(c)}</p> : null })()}
+                      <p className="text-[13px] mt-0.5 leading-snug" style={ui.text}>{t.hook ? `“${t.hook}”` : 'Its words were not read.'}</p>
+                      {(() => { const c = d.onBoard?.brand?.clips?.find((x) => x.id === t.id); return c ? <p className="text-[12px] mt-1" style={ui.soft}>{clipWords(c)}</p> : null })()}
                     </div>
                     {t.video && <a href={t.video} target="_blank" rel="noopener noreferrer" className="text-[12px] font-semibold shrink-0 hover:underline" style={{ color: ui.accentText }}>Watch on TRYBE</a>}
                   </div>
@@ -711,7 +711,7 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
                     <li key={i} className="flex items-start gap-3 px-3 py-2.5" style={{ borderTop: i ? '1px solid var(--border)' : undefined }}>
                       <span className="text-[12px] w-16 shrink-0 pt-px" style={{ ...ui.soft, ...ui.num }}>{day(t.at)}</span>
                       <span className="min-w-0">
-                        <span className="text-[11px] font-bold uppercase block" style={{ ...ui.soft, letterSpacing: '0.06em' }}>{CHANGE_WORDS[t.kind]}</span>
+                        <span className="text-[11px] font-semibold block" style={{ ...ui.soft }}>{CHANGE_WORDS[t.kind]}</span>
                         <span className="text-[13px]" style={ui.text}>{t.line}</span>
                       </span>
                     </li>
@@ -729,11 +729,11 @@ export default function TrybeDossier({ brandId, name, onClose, actions, scout = 
                   <div key={x.brand_id} className="rounded-xl px-3.5 py-3 flex items-center gap-3" style={ui.card}>
                     <Logo src={null} name={x.name} website={x.website} small />
                     <div className="min-w-0 flex-1">
-                      <BrandName id={x.brand_id} name={x.name} className="text-[13.5px] font-semibold block truncate" style={ui.text} />
-                      <span className="text-[11.5px] block truncate" style={ui.soft}>{[x.category, x.pay].filter(Boolean).join(' \u00b7 ') || 'No pay shown'}</span>
+                      <BrandName id={x.brand_id} name={x.name} className="text-[13px] font-semibold block truncate" style={ui.text} />
+                      <span className="text-[12px] block truncate" style={ui.soft}>{[x.category, x.pay].filter(Boolean).join(' \u00b7 ') || 'No pay shown'}</span>
                     </div>
                     <span className="text-right shrink-0">
-                      {x.metaAds != null && <span className="text-[12.5px] font-bold block" style={{ ...ui.num, ...ui.text }}>{x.metaAds.toLocaleString('en-US')} ads</span>}
+                      {x.metaAds != null && <span className="text-[13px] font-semibold block" style={{ ...ui.num, ...ui.text }}>{x.metaAds.toLocaleString('en-US')} ads</span>}
                       {x.rating != null && <span className="text-[11px] block" style={ui.soft}>{x.rating.toFixed(1)} &#9733;</span>}
                     </span>
                   </div>
@@ -757,7 +757,7 @@ function Logo({ src, name, website, small = false }: { src: string | null; name:
   const tries = [src, host ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=128` : null].filter(Boolean) as string[]
   const url = tries[bad]
   const box = small ? 'w-9 h-9 rounded-lg shrink-0' : 'w-14 h-14 sm:w-16 sm:h-16 rounded-2xl shrink-0'
-  if (!url) return <span className={`${box} flex items-center justify-center ${small ? 'text-[15px]' : 'text-[24px]'} font-bold`} style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: 'var(--accent-text, var(--accent))', ...ui.num }} aria-hidden="true">{(name.trim()[0] || '?').toUpperCase()}</span>
+  if (!url) return <span className={`${box} flex items-center justify-center ${small ? 'text-[15px]' : 'text-[24px]'} font-semibold`} style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: 'var(--accent-text, var(--accent))', ...ui.num }} aria-hidden="true">{(name.trim()[0] || '?').toUpperCase()}</span>
   // eslint-disable-next-line @next/next/no-img-element
   return <img src={url} alt="" onError={() => setBad((n) => n + 1)} className={`${box} object-contain p-1.5`} style={{ background: '#fff', border: '1px solid var(--border)' }} />
 }
@@ -785,10 +785,10 @@ function OnTheBoard({ ob, name, top }: { ob: DossierRead['onBoard']; name: strin
     <Section title="On TRYBE&rsquo;s Top 100" aside={since}>
       <div className="rounded-2xl p-5 flex flex-col gap-4" style={ui.card}>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[13.5px] font-semibold" style={ui.text}>{inTop(b.today) ? `#${b.today} today` : 'Not in it today'}</span>
+          <span className="text-[13px] font-semibold" style={ui.text}>{inTop(b.today) ? `#${b.today} today` : 'Not in it today'}</span>
           {(b.move != null || b.kind === 'new') && <Tag tone={b.kind === 'new' ? 'accent' : (b.move ?? 0) > 0 ? 'good' : (b.move ?? 0) < 0 ? 'bad' : 'plain'}>{moveWords(b)} this week{b.kind !== 'new' && b.then != null ? ` (${placesWords(b)})` : ''}</Tag>}
           {b.back && <Tag tone="warn" title={`Out of the Top 100 for ${b.gap} saved days, then back in this week`}>Back after a gap</Tag>}
-          <span className="text-[12.5px] ml-auto" style={ui.soft}>Score {b.score.toFixed(1)} of 100</span>
+          <span className="text-[13px] ml-auto" style={ui.soft}>Score {b.score.toFixed(1)} of 100</span>
         </div>
         <div className="grid grid-cols-3 gap-x-6 gap-y-5">
           <Figure label="Days in" value={`${b.daysIn}/${saved}`} sub="Saved days in the Top 100" />
@@ -808,18 +808,18 @@ function OnTheBoard({ ob, name, top }: { ob: DossierRead['onBoard']; name: strin
             only from the days MVP kept each video, and said so. A video whose
             words MVP has shows them in Its videos in TRYBE's Top 100. */}
         <div className="pt-3 border-t flex flex-col gap-1.5" style={{ borderColor: 'var(--border)' }}>
-          <span className="text-[11px] font-semibold uppercase" style={{ ...ui.soft, letterSpacing: '0.07em' }}>Its videos, day by day</span>
+          <span className="text-[11px] font-semibold" style={{ ...ui.soft }}>Its videos, day by day</span>
           {!ob.clipDays ? (
-            <p className="text-[12.5px]" style={ui.soft}>MVP keeps each video in the Top 100 from the next daily read on. Then each of its videos shows how many days it was in, and when.</p>
+            <p className="text-[13px]" style={ui.soft}>MVP keeps each video in the Top 100 from the next daily read on. Then each of its videos shows how many days it was in, and when.</p>
           ) : !b.clips?.length ? (
-            <p className="text-[12.5px]" style={ui.soft}>None of its videos was in the Top 100 on the {ob.clipDays} day{ob.clipDays === 1 ? '' : 's'} MVP kept each video{ob.clipsSince ? `, since ${dayOf(ob.clipsSince)}` : ''}.</p>
+            <p className="text-[13px]" style={ui.soft}>None of its videos was in the Top 100 on the {ob.clipDays} day{ob.clipDays === 1 ? '' : 's'} MVP kept each video{ob.clipsSince ? `, since ${dayOf(ob.clipsSince)}` : ''}.</p>
           ) : (<>
-            <p className="text-[12.5px]" style={ui.soft}>{b.clips.length} of its videos on the {ob.clipDays} day{ob.clipDays === 1 ? '' : 's'} MVP kept each video{ob.clipsSince ? `, since ${dayOf(ob.clipsSince)}` : ''}:</p>
+            <p className="text-[13px]" style={ui.soft}>{b.clips.length} of its videos on the {ob.clipDays} day{ob.clipDays === 1 ? '' : 's'} MVP kept each video{ob.clipsSince ? `, since ${dayOf(ob.clipsSince)}` : ''}:</p>
             <ul className="flex flex-col gap-1">
               {b.clips.slice(0, 8).map((c, i) => {
                 const known = top.find((t) => t.id === c.id)
                 return (
-                  <li key={c.id} className="text-[12.5px] leading-snug" style={ui.text}>
+                  <li key={c.id} className="text-[13px] leading-snug" style={ui.text}>
                     <span className="font-semibold">{known?.hook ? `“${known.hook.length > 70 ? `${known.hook.slice(0, 70).replace(/\s+\S*$/, '')}...` : known.hook}”` : `Video ${i + 1}`}</span>
                     <span style={ui.soft}> · {clipWords(c)}</span>
                   </li>

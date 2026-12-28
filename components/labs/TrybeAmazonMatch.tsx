@@ -90,7 +90,7 @@ function VideoLoad({ lib, step, status, report, hubUrl, setHubUrl, onLoad, onPro
   hubUrl: string; setHubUrl: (v: string) => void; onLoad: () => void; onProducts: () => void
 }) {
   const busy = !!step
-  const b = 'rounded-lg px-3 py-1.5 text-[12.5px] font-bold inline-flex items-center gap-1.5 disabled:opacity-50'
+  const b = 'rounded-lg px-3 py-1.5 text-[13px] font-semibold inline-flex items-center gap-1.5 disabled:opacity-50'
   return (
     <div className="mt-2.5">
       <div className="flex flex-wrap items-center gap-2">
@@ -105,12 +105,12 @@ function VideoLoad({ lib, step, status, report, hubUrl, setHubUrl, onLoad, onPro
           </button>
         )}
       </div>
-      {busy && status && <p className="text-[12.5px] mt-1.5 inline-flex items-start gap-1.5" style={{ color: 'var(--text-2)' }} role="status"><Loader2 size={12} className="animate-spin shrink-0 mt-0.5" /> <span>{status} Keep this page open; what is read is kept as it goes.</span></p>}
-      {!busy && report && <p className="text-[12.5px] mt-1.5" style={{ color: report.tone === 'good' ? 'var(--text-2)' : report.tone === 'warn' ? AMBER : RED }} role="status">{report.tone === 'good' && <Check size={12} className="inline mr-1" />}{report.text}</p>}
+      {busy && status && <p className="text-[13px] mt-1.5 inline-flex items-start gap-1.5" style={{ color: 'var(--text-2)' }} role="status"><Loader2 size={12} className="animate-spin shrink-0 mt-0.5" /> <span>{status} Keep this page open; what is read is kept as it goes.</span></p>}
+      {!busy && report && <p className="text-[13px] mt-1.5" style={{ color: report.tone === 'good' ? 'var(--text-2)' : report.tone === 'warn' ? AMBER : RED }} role="status">{report.tone === 'good' && <Check size={12} className="inline mr-1" />}{report.text}</p>}
       {!busy && report?.wrongPage && (
         <div className="flex flex-wrap items-center gap-2 mt-1.5">
           <input value={hubUrl} onChange={(e) => setHubUrl(e.target.value)} placeholder="Your Amazon video list address" aria-label="Your Amazon video list address"
-            className="px-2.5 py-1.5 rounded-lg border text-[12.5px] bg-transparent min-w-[16rem] flex-1" style={{ borderColor: 'var(--border)', color: 'var(--text)' }} />
+            className="px-2.5 py-1.5 rounded-lg border text-[13px] bg-transparent min-w-[16rem] flex-1" style={{ borderColor: 'var(--border)', color: 'var(--text)' }} />
           <button type="button" onClick={onLoad} disabled={!hubUrl.trim()} className={b} style={{ background: ACCENT, color: '#fff' }}>Try again</button>
         </div>
       )}
@@ -316,7 +316,7 @@ export default function TrybeAmazonMatch({ hasCore, core = '', onWrite, scoutOpe
           a screenshot with the title twice): the card says only how it works. */}
       <div className="flex flex-wrap items-start gap-3 mb-4">
         <p className="min-w-[14rem] flex-1 text-[13px] max-w-[68ch]" style={{ color: 'var(--text-2)' }}>SCOUT loads the products in your Amazon videos from your own Amazon account, and MVP finds each TRYBE brand among them: by Amazon&rsquo;s Creator Connections list, the brand Amazon lists the product under, or the product&rsquo;s name. Matching reads nothing from Amazon and sends nothing.</p>
-        <button type="button" onClick={() => void load()} disabled={loading} className="text-[12.5px] inline-flex items-center gap-1 underline disabled:opacity-60" style={soft}>
+        <button type="button" onClick={() => void load()} disabled={loading} className="text-[13px] inline-flex items-center gap-1 underline disabled:opacity-60" style={soft}>
           {loading ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />} Match again
         </button>
       </div>
@@ -330,22 +330,22 @@ export default function TrybeAmazonMatch({ hasCore, core = '', onWrite, scoutOpe
             <p className="text-[13px]" style={{ color: AMBER }}>MVP holds none of your Amazon videos yet, so there is nothing to match. Press Load my Amazon videos: SCOUT reads your video list in your Amazon account in this Chrome, then which products are in each video, and MVP matches them. Nothing is posted or changed on Amazon.</p>
           ) : (
             <>
-              <p className="text-[13.5px]"><span className="font-semibold tabular-nums">{plural(lib.videos, 'Amazon video')}</span> held by MVP, <span className="tabular-nums">{lib.productsRead.toLocaleString()}</span> with their products read: <span className="font-semibold tabular-nums">{plural(lib.products, 'product')}</span> checked against <span className="tabular-nums">{lib.brandsChecked.toLocaleString()}</span> brands on TRYBE.</p>
+              <p className="text-[13px]"><span className="font-semibold tabular-nums">{plural(lib.videos, 'Amazon video')}</span> held by MVP, <span className="tabular-nums">{lib.productsRead.toLocaleString()}</span> with their products read: <span className="font-semibold tabular-nums">{plural(lib.products, 'product')}</span> checked against <span className="tabular-nums">{lib.brandsChecked.toLocaleString()}</span> brands on TRYBE.</p>
               <p className="text-[12px] mt-1" style={soft}>{lib.lastLoadedAt ? `Videos last loaded ${day(lib.lastLoadedAt)}. ` : ''}Amazon&rsquo;s brand known for {lib.amazonBrands.toLocaleString()} of the products, and {lib.ccProducts.toLocaleString()} in a Creator Connections campaign{(lib.ccLeft ?? 0) > 0 ? ` of the ${(lib.ccRead ?? 0).toLocaleString()} looked up there so far` : ''}.</p>
               {(lib.ccLeft ?? 0) > 0 && lib.ccKept && (carrying || (loading && !stalled)) && (
-                <p className="text-[12.5px] mt-1.5 inline-flex items-center gap-1.5" style={{ color: 'var(--text-2)' }} role="status"><Loader2 size={12} className="animate-spin shrink-0" /> Reading the rest of Creator Connections: {(lib.ccRead ?? 0).toLocaleString()} of {plural(lib.products, 'product')} looked up. MVP keeps each part and carries on by itself, so more matches can turn sure.</p>
+                <p className="text-[13px] mt-1.5 inline-flex items-center gap-1.5" style={{ color: 'var(--text-2)' }} role="status"><Loader2 size={12} className="animate-spin shrink-0" /> Reading the rest of Creator Connections: {(lib.ccRead ?? 0).toLocaleString()} of {plural(lib.products, 'product')} looked up. MVP keeps each part and carries on by itself, so more matches can turn sure.</p>
               )}
               {(lib.ccLeft ?? 0) > 0 && lib.ccKept && stalled && !carrying && !loading && (
-                <p className="text-[12.5px] mt-1.5" style={{ color: AMBER }} role="status">Creator Connections stopped at {(lib.ccRead ?? 0).toLocaleString()} of {plural(lib.products, 'product')}: the last read added none. {plural(lib.ccLeft ?? 0, 'product')} not looked up there yet can still turn sure. Press Match again to carry on.</p>
+                <p className="text-[13px] mt-1.5" style={{ color: AMBER }} role="status">Creator Connections stopped at {(lib.ccRead ?? 0).toLocaleString()} of {plural(lib.products, 'product')}: the last read added none. {plural(lib.ccLeft ?? 0, 'product')} not looked up there yet can still turn sure. Press Match again to carry on.</p>
               )}
               {lib.ccLeft === 0 && (lib.ccRead ?? 0) > 0 && <p className="text-[12px] mt-1" style={soft}>All {plural(lib.products, 'product')} looked up in Creator Connections.</p>}
-              {lib.productsWaiting > 0 && <p className="text-[12.5px] mt-1.5" style={{ color: AMBER }}>The products of {plural(lib.productsWaiting, 'video')} are not read yet, so brands in them cannot match yet. Press Read their products below.</p>}
+              {lib.productsWaiting > 0 && <p className="text-[13px] mt-1.5" style={{ color: AMBER }}>The products of {plural(lib.productsWaiting, 'video')} are not read yet, so brands in them cannot match yet. Press Read their products below.</p>}
             </>
           )}
           <VideoLoad lib={lib} step={videoStep} status={videoStatus} report={videoReport} hubUrl={hubUrl} setHubUrl={setHubUrl} onLoad={() => void loadVideos()} onProducts={() => void loadVideos(true)} />
-          {(data?.notes || []).map((n) => <p key={n} className="text-[12.5px] mt-1.5" style={{ color: AMBER }}>{n}</p>)}
+          {(data?.notes || []).map((n) => <p key={n} className="text-[13px] mt-1.5" style={{ color: AMBER }}>{n}</p>)}
           {/* Open to every member now: the total on the page, each step's time on hover. */}
-          {typeof data?.tookMs === 'number' && <p className="text-[11.5px] mt-1.5 tabular-nums" style={soft} title={data.took ? Object.entries(data.took).filter(([k]) => STEP_WORDS[k]).map(([k, ms]) => `${STEP_WORDS[k]} ${secs(ms)}`).join(', ') : undefined}>Matched in {secs(data.tookMs)}.</p>}
+          {typeof data?.tookMs === 'number' && <p className="text-[12px] mt-1.5 tabular-nums" style={soft} title={data.took ? Object.entries(data.took).filter(([k]) => STEP_WORDS[k]).map(([k, ms]) => `${STEP_WORDS[k]} ${secs(ms)}`).join(', ') : undefined}>Matched in {secs(data.tookMs)}.</p>}
         </div>
       )}
 
@@ -353,14 +353,14 @@ export default function TrybeAmazonMatch({ hasCore, core = '', onWrite, scoutOpe
         <div className="rounded-xl border p-3.5 mb-4" style={{ borderColor: 'var(--border)' }} aria-label="Your Amazon request">
           <div className="flex flex-wrap items-center gap-2">
             <Handshake size={15} style={{ color: ACCENT }} />
-            <h3 className="text-[14.5px] font-bold">Your Amazon request</h3>
+            <h3 className="text-[14px] font-semibold">Your Amazon request</h3>
             <span className="text-[12px] tabular-nums" style={soft}>{askCount} of the {plural(shown.length, 'brand')} here can get it</span>
             <span className="flex-1" />
-            <label className="inline-flex items-center gap-1.5 text-[12.5px] cursor-pointer" style={{ color: 'var(--text-2)' }}>
+            <label className="inline-flex items-center gap-1.5 text-[13px] cursor-pointer" style={{ color: 'var(--text-2)' }}>
               <input type="checkbox" className="accent-[#7C3AED]" checked={useAsk} onChange={(e) => turnAsk(e.target.checked)} /> Use it for Request partnership
             </label>
           </div>
-          <p className="text-[12.5px] mt-1 max-w-[80ch]" style={{ color: 'var(--text-2)' }}>
+          <p className="text-[13px] mt-1 max-w-[80ch]" style={{ color: 'var(--text-2)' }}>
             For a brand Amazon ties to your videos (a sure match with a public Amazon video), Request partnership writes this message instead of your usual one. {'{brand}'} becomes the brand&rsquo;s name, and the videos ticked on its card go at the end, each with its Amazon link. Each card starts with your most watched video ticked. Every other brand gets your usual message. Nothing is sent until you send it from Ready to send.
           </p>
           {useAsk && (
@@ -369,10 +369,10 @@ export default function TrybeAmazonMatch({ hasCore, core = '', onWrite, scoutOpe
                 className="mt-2 w-full rounded-lg border p-2.5 text-[13px] leading-relaxed" style={{ borderColor: 'var(--border-2)', background: 'var(--surface)', color: 'var(--text)' }} />
               <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
                 <button type="button" onClick={() => void saveAsk()} disabled={askSaving || !askMsg.trim() || askMsg.trim() === (askSaved ?? '')}
-                  className="rounded-lg px-3 py-1.5 text-[12.5px] font-bold inline-flex items-center gap-1.5 disabled:opacity-50" style={{ background: ACCENT, color: '#fff' }}>
+                  className="rounded-lg px-3 py-1.5 text-[13px] font-semibold inline-flex items-center gap-1.5 disabled:opacity-50" style={{ background: ACCENT, color: '#fff' }}>
                   {askSaving ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} Save message
                 </button>
-                <button type="button" onClick={() => setAskMsg(amazonAskDefault(core))} className="text-[12.5px] underline" style={soft}>Start from MVP&rsquo;s words</button>
+                <button type="button" onClick={() => setAskMsg(amazonAskDefault(core))} className="text-[13px] underline" style={soft}>Start from MVP&rsquo;s words</button>
                 <span className="text-[12px]" role="status" style={{ color: askKept === false ? AMBER : 'var(--text-3)' }}>
                   {askKept === false ? 'MVP cannot keep it until migration 500 is in Supabase. Requests still use the words in the box.'
                     : !askMsg.trim() ? 'Write a message first: with none, every brand gets your usual message.'
@@ -380,7 +380,7 @@ export default function TrybeAmazonMatch({ hasCore, core = '', onWrite, scoutOpe
                         : askMsg.trim() === askSaved ? 'Saved.' : 'Changed, not saved yet. Requests use the words in the box.'}
                 </span>
               </div>
-              {askNote && <p className="text-[12.5px] mt-1.5" style={{ color: RED }}>{askNote}</p>}
+              {askNote && <p className="text-[13px] mt-1.5" style={{ color: RED }}>{askNote}</p>}
             </>
           )}
         </div>
@@ -389,19 +389,19 @@ export default function TrybeAmazonMatch({ hasCore, core = '', onWrite, scoutOpe
       {lib && lib.videos > 0 && (
         <div>
           <div className="flex flex-wrap items-center gap-2 mb-3">
-            <h3 className="text-[15px] font-bold">TRYBE brands you filmed for Amazon</h3>
+            <h3 className="text-[15px] font-semibold">TRYBE brands you filmed for Amazon</h3>
             <span className="text-[12px] rounded-full px-2 py-0.5 font-semibold bg-[rgba(13,148,136,0.14)] text-[#0F766E] dark:text-[#2DD4BF]">{shown.length}</span>
             {data && shown.length > 0 && <span className="text-[12px]" style={soft}>{data.counts.sure} sure, {data.counts.likely} likely</span>}
             <span className="flex-1" />
             {pickable.length > 0 && (
-              <button type="button" onClick={() => setPicked(picked.size ? new Set() : new Set(pickable.map((m) => m.brandId)))} className="text-[12.5px] font-semibold underline" style={{ color: ACCENT }}>{picked.size ? 'Clear picks' : `Pick all ${pickable.length} not asked yet`}</button>
+              <button type="button" onClick={() => setPicked(picked.size ? new Set() : new Set(pickable.map((m) => m.brandId)))} className="text-[13px] font-semibold underline" style={{ color: ACCENT }}>{picked.size ? 'Clear picks' : `Pick all ${pickable.length} not asked yet`}</button>
             )}
             <button type="button" onClick={() => void writeRequests()} disabled={!picked.size || writing || pickedNeedCore} title={pickedNeedCore ? 'Write your core message in Find brands first: brands without an Amazon video tied to them get your usual request.' : undefined}
-              className="rounded-lg px-3.5 py-1.5 text-[13px] font-bold inline-flex items-center gap-1.5 disabled:opacity-50" style={{ background: ACCENT, color: '#fff' }}>
+              className="rounded-lg px-3.5 py-1.5 text-[13px] font-semibold inline-flex items-center gap-1.5 disabled:opacity-50" style={{ background: ACCENT, color: '#fff' }}>
               {writing ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />} Write requests{picked.size ? ` to ${picked.size}` : ''}
             </button>
           </div>
-          {pickedNeedCore && <p className="text-[12.5px] mb-2" style={{ color: AMBER }}>Write your core message in Find brands first: brands without an Amazon video tied to them get your usual request, written from it.</p>}
+          {pickedNeedCore && <p className="text-[13px] mb-2" style={{ color: AMBER }}>Write your core message in Find brands first: brands without an Amazon video tied to them get your usual request, written from it.</p>}
           {shown.length === 0 ? (
             <p className="text-[13px] rounded-lg px-3 py-2.5" style={{ background: 'var(--surface-2)', color: 'var(--text-2)' }}>
               None of the {plural(lib.products, 'product')} in your Amazon videos is a TRYBE brand&rsquo;s, by Creator Connections, the brand Amazon lists it under, or its name.{lib.productsWaiting > 0 ? ' Videos whose products are not read yet were not checked.' : ''}{maybes.length ? ' The possible matches below need a look.' : ''}
@@ -413,7 +413,7 @@ export default function TrybeAmazonMatch({ hasCore, core = '', onWrite, scoutOpe
           )}
           {maybes.length > 0 && (
             <div className="mt-4">
-              <button type="button" onClick={() => setShowMaybe((v) => !v)} className="text-[12.5px] font-semibold underline" style={soft}>
+              <button type="button" onClick={() => setShowMaybe((v) => !v)} className="text-[13px] font-semibold underline" style={soft}>
                 {showMaybe ? 'Hide' : 'Show'} {maybes.length} possible {maybes.length === 1 ? 'match' : 'matches'}: brands named after an everyday word, matched by the product&rsquo;s name only, so check the product
               </button>
               {showMaybe && (
@@ -428,13 +428,13 @@ export default function TrybeAmazonMatch({ hasCore, core = '', onWrite, scoutOpe
 
       {data && data.storefront.length > 0 && (
         <div className="mt-5">
-          <button type="button" onClick={() => setShowStore((v) => !v)} className="text-[12.5px] font-semibold underline inline-flex items-center gap-1.5" style={{ color: 'var(--text-2)' }}>
+          <button type="button" onClick={() => setShowStore((v) => !v)} className="text-[13px] font-semibold underline inline-flex items-center gap-1.5" style={{ color: 'var(--text-2)' }}>
             <Store size={12} /> {showStore ? 'Hide' : 'Show'} {plural(data.storefront.length, 'more TRYBE brand')} in your Amazon storefront that none of your videos shows
           </button>
           {showStore && (
             <ul className="mt-2 flex flex-wrap gap-1.5">
               {data.storefront.map((s) => (
-                <li key={s.brandId} className="rounded-full border px-2.5 py-1 text-[12.5px] inline-flex items-center gap-1.5" style={{ borderColor: 'var(--border)' }}>
+                <li key={s.brandId} className="rounded-full border px-2.5 py-1 text-[13px] inline-flex items-center gap-1.5" style={{ borderColor: 'var(--border)' }}>
                   <BrandName id={s.brandId} name={s.name} className="font-semibold" />
                   <span style={soft}>{plural(s.products, 'product')} in your storefront</span>
                 </li>
@@ -473,12 +473,12 @@ function TrybeFacts({ f }: { f: AmazonBrandFacts | null }) {
       <div className="flex flex-wrap items-center gap-1.5">
         {f.pay.length ? f.pay.map((p, i) => (
           <span key={`${p.kind}-${i}`} title={`${PAY_TITLE[p.kind] ?? 'Its pay on TRYBE.'} TRYBE says: \u201C${p.text}\u201D`}
-            className={`text-[11.5px] font-semibold rounded-full px-2 py-0.5 cursor-help ${PAY_CHIP[p.kind] ?? 'bg-[color:var(--surface-2)] text-[color:var(--text)]'}`}>{p.words}</span>
-        )) : <span className="text-[11.5px] rounded-full px-2 py-0.5" style={{ background: 'var(--surface-2)', color: 'var(--text-3)' }}>Pay not shown on TRYBE</span>}
+            className={`text-[12px] font-semibold rounded-full px-2 py-0.5 cursor-help ${PAY_CHIP[p.kind] ?? 'bg-[color:var(--surface-2)] text-[color:var(--text)]'}`}>{p.words}</span>
+        )) : <span className="text-[12px] rounded-full px-2 py-0.5" style={{ background: 'var(--surface-2)', color: 'var(--text-3)' }}>Pay not shown on TRYBE</span>}
         {f.retainer && !f.pay.some((p) => p.kind === 'retainer') && (
-          <span title={f.retainer.says} className="text-[11.5px] font-semibold rounded-full px-2 py-0.5 cursor-help" style={{ border: '1.5px solid #F59E0B', color: 'var(--text)' }}>Retainer mentioned</span>
+          <span title={f.retainer.says} className="text-[12px] font-semibold rounded-full px-2 py-0.5 cursor-help" style={{ border: '1.5px solid #F59E0B', color: 'var(--text)' }}>Retainer mentioned</span>
         )}
-        {f.countedBy && <span title={`${COUNTED_BY_WORDS[f.countedBy].says} ${COUNTED_BY_FROM}`} className="text-[11.5px] rounded-full px-2 py-0.5 cursor-help" style={{ background: 'var(--surface-2)', color: f.countedBy === 'platform' ? '#0E7490' : 'var(--text-2)' }}>{COUNTED_BY_WORDS[f.countedBy].chip}</span>}
+        {f.countedBy && <span title={`${COUNTED_BY_WORDS[f.countedBy].says} ${COUNTED_BY_FROM}`} className="text-[12px] rounded-full px-2 py-0.5 cursor-help" style={{ background: 'var(--surface-2)', color: f.countedBy === 'platform' ? '#0E7490' : 'var(--text-2)' }}>{COUNTED_BY_WORDS[f.countedBy].chip}</span>}
       </div>
       <div className="mt-1 flex flex-wrap items-center gap-x-3.5 gap-y-0.5 text-[12px] tabular-nums" style={soft}>
         <span className={fact} title="Creators working with it, as TRYBE says."><Users size={11} />{f.creators != null ? <><span className="font-semibold" style={strong}>{f.creators.toLocaleString()}</span> {f.creators === 1 ? 'creator' : 'creators'}</> : 'Creators not shown'}</span>
@@ -504,7 +504,7 @@ function AmazonCard({ m, videos, brand, picked, onPick, scoutOpens, actions, ask
   const gone = !!status && GONE.has(status)
   const drafted = status === 'drafted'
   const run = async (kind: 'request' | 'send', fn: () => Promise<void>) => { setBusy(kind); try { await fn() } finally { setBusy(null) } }
-  const btn = 'rounded-lg px-3 py-1.5 text-[12.5px] font-bold inline-flex items-center gap-1.5 disabled:opacity-50'
+  const btn = 'rounded-lg px-3 py-1.5 text-[13px] font-semibold inline-flex items-center gap-1.5 disabled:opacity-50'
   const products = m.products.slice(0, 4)
   // The request names a video only for a sure match, from a product Amazon itself ties to the brand (lib/amazon-filmed).
   const namesVideo = m.sureness === 'sure' && m.products.some((p) => (p.how === 'cc' || p.how === 'brand') && p.acis.some((a) => videos[a]?.url))
@@ -515,7 +515,7 @@ function AmazonCard({ m, videos, brand, picked, onPick, scoutOpens, actions, ask
       <div className="flex-1 min-w-0">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <BrandName id={m.brandId} name={m.name} className="text-[15px] font-semibold" />
-          <span className={`text-[11.5px] font-bold rounded-full px-2 py-0.5 cursor-help ${SURE_CLS[m.sureness]}`} title={AMAZON_SURENESS_WORDS[m.sureness].says}>{AMAZON_SURENESS_WORDS[m.sureness].label}</span>
+          <span className={`text-[12px] font-semibold rounded-full px-2 py-0.5 cursor-help ${SURE_CLS[m.sureness]}`} title={AMAZON_SURENESS_WORDS[m.sureness].says}>{AMAZON_SURENESS_WORDS[m.sureness].label}</span>
           <span className="text-[12px]" style={soft}>{plural(m.videos, 'Amazon video')}, {plural(m.products.length, 'product')}</span>
           {asked && <span className="text-[11px] font-semibold rounded-full px-2 py-0.5" style={{ background: 'var(--surface-2)', color: 'var(--text-2)' }}>{asked}</span>}
           <TrybeLink brandId={m.brandId} name={m.name} scout={scoutOpens} />
@@ -524,12 +524,12 @@ function AmazonCard({ m, videos, brand, picked, onPick, scoutOpens, actions, ask
         <ul className="mt-1.5 space-y-0.5">
           {m.how.map((h) => {
             const Icon = HOW_ICON[h.kind]
-            return <li key={h.kind} className="text-[12.5px] flex items-start gap-1.5" style={{ color: 'var(--text-2)' }}><Icon size={12} className="mt-[3px] shrink-0" style={soft} /><span>{h.text}</span></li>
+            return <li key={h.kind} className="text-[13px] flex items-start gap-1.5" style={{ color: 'var(--text-2)' }}><Icon size={12} className="mt-[3px] shrink-0" style={soft} /><span>{h.text}</span></li>
           })}
         </ul>
         <ul className="mt-2 space-y-1.5">
           {products.map((p) => (
-            <li key={p.asin} className="text-[12.5px] rounded-lg px-2.5 py-1.5" style={{ background: 'var(--surface-2)' }}>
+            <li key={p.asin} className="text-[13px] rounded-lg px-2.5 py-1.5" style={{ background: 'var(--surface-2)' }}>
               <span className="block leading-snug [overflow-wrap:anywhere]" style={{ color: 'var(--text)' }}>{shortTitle(p.title, 110) || <>Product {p.asin} <span style={soft}>(MVP holds no name for it)</span></>}</span>
               <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5">
                 <a href={`https://www.amazon.com/dp/${p.asin}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline font-semibold" style={{ color: ACCENT }}>See it on Amazon <ExternalLink size={10} /></a>
@@ -564,7 +564,7 @@ function AmazonCard({ m, videos, brand, picked, onPick, scoutOpens, actions, ask
             </button>
           )}
           {drafted && actions.openQueue && (
-            <button type="button" onClick={actions.openQueue} className="text-[12.5px] font-semibold underline" style={{ color: ACCENT }}>Read it first in Ready to send</button>
+            <button type="button" onClick={actions.openQueue} className="text-[13px] font-semibold underline" style={{ color: ACCENT }}>Read it first in Ready to send</button>
           )}
           {actions.scripts && (
             <button type="button" onClick={() => actions.scripts!(m.brandId, m.name, m.products[0]?.title ? shortTitle(m.products[0].title, 80) : null)} className={`${btn} border`} style={{ borderColor: 'var(--border-2)', color: 'var(--text)' }}
@@ -581,7 +581,7 @@ function AmazonCard({ m, videos, brand, picked, onPick, scoutOpens, actions, ask
             {ask.picks.map((a, i) => { const t = ask.tied.find((x) => x.aci === a); return t ? <span key={a} style={{ color: 'var(--text-2)' }}>{i ? ', ' : ''}{productWords(t.product, m.name) || 'your video'}{t.views != null ? ` (${compact(t.views)} views)` : ''}</span> : null })}
             <span>. {ask.tied.length > 1 ? `Tick up to ${AMAZON_ASK_MAX_VIDEOS} beside the videos above. ` : ''}</span>
             <button type="button" onClick={() => setPreview((v) => !v)} className="underline font-semibold" style={{ color: ACCENT }}>{preview ? 'Hide the message' : 'Preview the message'}</button>
-            {preview && <p className="mt-1.5 whitespace-pre-wrap rounded-lg p-2.5 text-[12.5px] leading-relaxed [overflow-wrap:anywhere]" style={{ background: 'var(--surface-2)', color: 'var(--text)' }}>{ask.preview}</p>}
+            {preview && <p className="mt-1.5 whitespace-pre-wrap rounded-lg p-2.5 text-[13px] leading-relaxed [overflow-wrap:anywhere]" style={{ background: 'var(--surface-2)', color: 'var(--text)' }}>{ask.preview}</p>}
           </div>
         )}
         {!gone && !drafted && !ask && askOn && (

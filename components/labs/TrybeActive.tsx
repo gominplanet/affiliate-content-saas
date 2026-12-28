@@ -54,7 +54,7 @@ export default function TrybeActive({ scoutOpens, actions }: { scoutOpens: boole
 
   const shown = useMemo(() => (board?.brands || []).filter((b) => !cat || b.categories.some((c) => c.toLowerCase() === cat.toLowerCase())), [board, cat])
   const soft = { color: 'var(--text-soft)' }
-  const chip = (on: boolean) => ({ className: 'rounded-full px-3 py-1 text-[12.5px] font-semibold border whitespace-nowrap', style: on ? { background: 'rgb(var(--brand-rgb) / 0.10)', color: PURPLE, borderColor: 'transparent' } : { borderColor: 'var(--border)', color: 'var(--text)' } })
+  const chip = (on: boolean) => ({ className: 'rounded-full px-3 py-1 text-[13px] font-semibold border whitespace-nowrap', style: on ? { background: 'rgb(var(--brand-rgb) / 0.10)', color: PURPLE, borderColor: 'transparent' } : { borderColor: 'var(--border)', color: 'var(--text)' } })
 
   if (error) return <p className="text-[13px] inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={14} className="mt-0.5 shrink-0" /> {error}</p>
   if (!board) return <p className="text-[13px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={13} className="animate-spin" /> Working out the most active brands from MVP&rsquo;s daily copies of TRYBE...</p>
@@ -65,7 +65,7 @@ export default function TrybeActive({ scoutOpens, actions }: { scoutOpens: boole
   return (
     <section className="space-y-3" aria-label="Most active brands">
       <div className="flex flex-wrap items-baseline gap-2">
-        <h3 className="text-[20px] font-bold tracking-tight">Most active brands</h3>
+        <h3 className="text-[20px] font-semibold tracking-tight">Most active brands</h3>
         {board.brands.length > 0 && <span className="text-[12px] font-semibold rounded-full px-2 py-0.5" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: PURPLE }}>{board.brands.length} brands</span>}
         {board.latest && <span className="ml-auto text-[12px]" style={soft}>From MVP&rsquo;s copy of TRYBE&rsquo;s list on {day(board.latest)}</span>}
       </div>
@@ -98,24 +98,24 @@ export default function TrybeActive({ scoutOpens, actions }: { scoutOpens: boole
             return (
               <li key={b.brand_id} className="rounded-2xl border px-4 py-3" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                  <span className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[12.5px] font-bold tabular-nums shrink-0" style={rank <= 3 ? { background: PURPLE, color: '#fff' } : { background: 'var(--surface-2)', color: 'var(--text-2)' }}>{rank}</span>
+                  <span className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[13px] font-semibold tabular-nums shrink-0" style={rank <= 3 ? { background: PURPLE, color: '#fff' } : { background: 'var(--surface-2)', color: 'var(--text-2)' }}>{rank}</span>
                   <BrandMark name={b.name} website={b.website} size={38} />
                   <div className="min-w-[10rem] flex-1">
-                    <p className="text-[14.5px] font-semibold leading-tight flex flex-wrap items-center gap-1.5">
+                    <p className="text-[14px] font-semibold leading-tight flex flex-wrap items-center gap-1.5">
                       <BrandName id={b.brand_id} name={b.name} />
-                      {st && STATUS_WORDS[st] && <span className="text-[10.5px] font-bold rounded-full px-1.5 py-0.5" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: PURPLE }}>{STATUS_WORDS[st]}</span>}
+                      {st && STATUS_WORDS[st] && <span className="text-[11px] font-semibold rounded-full px-1.5 py-0.5" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: PURPLE }}>{STATUS_WORDS[st]}</span>}
                     </p>
                     {b.categories.length > 0 && <p className="text-[12px]" style={soft}>{b.categories.slice(0, 2).join(' · ')}</p>}
-                    {b.pay_text && <p className="text-[12.5px] font-semibold mt-0.5" style={{ color: PURPLE }}>{b.pay_text}</p>}
+                    {b.pay_text && <p className="text-[13px] font-semibold mt-0.5" style={{ color: PURPLE }}>{b.pay_text}</p>}
                   </div>
                   <div className="text-left sm:text-right min-w-[7.5rem]">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider" style={soft}>{board.by === 'videos' ? 'Videos' : 'Creators joined'}{board.days ? ` · ${board.days}d` : ''}</p>
-                    <p className="text-[18px] font-bold tabular-nums inline-flex items-center gap-1" style={{ color: GREEN }}><TrendingUp size={14} />+{(moved ?? 0).toLocaleString()}</p>
-                    {board.hasDay && movedDay != null && <p className="text-[11.5px] tabular-nums" style={soft}>{movedDay ? `+${movedDay.toLocaleString()} since the day before` : 'none since the day before'}</p>}
+                    <p className="text-[11px] font-semibold" style={soft}>{board.by === 'videos' ? 'Videos' : 'Creators joined'}{board.days ? ` · ${board.days}d` : ''}</p>
+                    <p className="text-[18px] font-semibold tabular-nums inline-flex items-center gap-1" style={{ color: GREEN }}><TrendingUp size={14} />+{(moved ?? 0).toLocaleString()}</p>
+                    {board.hasDay && movedDay != null && <p className="text-[12px] tabular-nums" style={soft}>{movedDay ? `+${movedDay.toLocaleString()} since the day before` : 'none since the day before'}</p>}
                   </div>
                   <div className="text-left sm:text-right min-w-[6rem]">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider" style={soft}>Creators</p>
-                    <p className="text-[16px] font-bold tabular-nums inline-flex items-center gap-1"><Users size={13} style={soft} />{b.creators != null ? b.creators.toLocaleString() : '?'}</p>
+                    <p className="text-[11px] font-semibold" style={soft}>Creators</p>
+                    <p className="text-[16px] font-semibold tabular-nums inline-flex items-center gap-1"><Users size={13} style={soft} />{b.creators != null ? b.creators.toLocaleString() : '?'}</p>
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5 mt-2 sm:pl-11">
@@ -126,7 +126,7 @@ export default function TrybeActive({ scoutOpens, actions }: { scoutOpens: boole
                     {/* Its own next step, without opening it (Seb, 2026-12-08: "add the row buttons to most active too"). */}
                     {actions && <RowAction id={b.brand_id} name={b.name} actions={actions} showWhere={false} />}
                     <TrybeLink brandId={b.brand_id} name={b.name} scout={scoutOpens} />
-                    <button onClick={() => setOpen(open === b.brand_id ? null : b.brand_id)} aria-expanded={open === b.brand_id} className="inline-flex items-center gap-0.5 text-[12.5px] font-semibold" style={{ color: PURPLE }}>
+                    <button onClick={() => setOpen(open === b.brand_id ? null : b.brand_id)} aria-expanded={open === b.brand_id} className="inline-flex items-center gap-0.5 text-[13px] font-semibold" style={{ color: PURPLE }}>
                       {open === b.brand_id ? 'Hide' : actions ? 'Details and message' : 'Details'} <ChevronDown size={13} className={open === b.brand_id ? 'rotate-180' : ''} />
                     </button>
                   </span>

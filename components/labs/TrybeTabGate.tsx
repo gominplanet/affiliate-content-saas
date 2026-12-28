@@ -131,15 +131,15 @@ export default function TrybeTabGate({ state, inBackground, onCheck, onAllowed, 
       <button onClick={() => void open()} disabled={busy} className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-[14px] font-semibold text-white disabled:opacity-60" style={{ background: PURPLE }}>
         {busy ? <Loader2 size={14} className="animate-spin" /> : notAllowed ? <ShieldCheck size={14} /> : <ExternalLink size={14} />} {notAllowed ? 'Allow SCOUT on TRYBE' : signedOut && inBackground ? 'Go to the TRYBE tab' : 'Open TRYBE'}
       </button>
-      {said && <span className="text-[12.5px]" style={{ color: 'var(--text-soft)' }}>{said}{said.endsWith(': ') && <a href={TRYBE_OPEN_URL} target="_blank" rel="noopener noreferrer" className="underline" style={{ color: PURPLE }}>open jointrybe.com</a>}</span>}
+      {said && <span className="text-[13px]" style={{ color: 'var(--text-soft)' }}>{said}{said.endsWith(': ') && <a href={TRYBE_OPEN_URL} target="_blank" rel="noopener noreferrer" className="underline" style={{ color: PURPLE }}>open jointrybe.com</a>}</span>}
     </span>
   )
 
   return (
     <>
       <section className="rounded-2xl border-2 p-5 flex flex-col gap-3" style={{ borderColor: PURPLE, background: 'rgb(var(--brand-rgb) / 0.06)' }} role="alert">
-        <p className="text-[18px] font-bold inline-flex items-center gap-2"><Handshake size={18} style={{ color: PURPLE }} /> {title}</p>
-        <p className="text-[13.5px] max-w-3xl leading-relaxed" style={{ color: 'var(--text)' }}>{text}</p>
+        <p className="text-[18px] font-semibold inline-flex items-center gap-2"><Handshake size={18} style={{ color: PURPLE }} /> {title}</p>
+        <p className="text-[13px] max-w-3xl leading-relaxed" style={{ color: 'var(--text)' }}>{text}</p>
         {button}
       </section>
 
@@ -147,12 +147,12 @@ export default function TrybeTabGate({ state, inBackground, onCheck, onAllowed, 
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.45)' }} role="dialog" aria-modal="true" aria-label={title}>
           <div className="w-full max-w-md rounded-2xl p-6 flex flex-col gap-3" style={{ background: 'var(--surface)', boxShadow: '0 20px 60px rgba(0,0,0,0.35)' }}>
             <div className="flex items-start gap-2">
-              <p className="text-[18px] font-bold flex-1 inline-flex items-center gap-2"><Handshake size={18} style={{ color: PURPLE }} /> {title}</p>
+              <p className="text-[18px] font-semibold flex-1 inline-flex items-center gap-2"><Handshake size={18} style={{ color: PURPLE }} /> {title}</p>
               <button onClick={() => setPop(false)} aria-label="Not now" className="p-1" style={{ color: 'var(--text-soft)' }}><X size={16} /></button>
             </div>
-            <p className="text-[13.5px] leading-relaxed" style={{ color: 'var(--text)' }}>{text}</p>
+            <p className="text-[13px] leading-relaxed" style={{ color: 'var(--text)' }}>{text}</p>
             {button}
-            <button onClick={() => setPop(false)} className="self-start text-[12.5px] underline" style={{ color: 'var(--text-soft)' }}>Not now</button>
+            <button onClick={() => setPop(false)} className="self-start text-[13px] underline" style={{ color: 'var(--text-soft)' }}>Not now</button>
           </div>
         </div>
       )}

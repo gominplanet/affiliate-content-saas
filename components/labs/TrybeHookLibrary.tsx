@@ -54,7 +54,7 @@ export default function TrybeHookLibrary() {
   return (
     <section id="ww-library" className="scroll-mt-24 flex flex-col gap-3">
       <div className="flex items-baseline justify-between gap-3 flex-wrap">
-        <h3 className="text-[17px] font-bold" style={{ color: 'var(--text)' }}>Hook library</h3>
+        <h3 className="text-[17px] font-semibold" style={{ color: 'var(--text)' }}>Hook library</h3>
         <span className="text-[12px]" style={{ color: 'var(--text-3)' }}>{hooks ? `${hooks.length.toLocaleString()} opening lines from TRYBE’s Top 100, written down by MVP` : 'Every opening line MVP wrote down from TRYBE’s Top 100'}</span>
       </div>
       {err && <p className="text-[13px]" style={{ color: 'var(--text)' }}>The hook library did not load: {err}</p>}
@@ -87,10 +87,10 @@ export default function TrybeHookLibrary() {
         <div className="rounded-2xl overflow-hidden" style={box}>
           {shown.slice(0, limit).map((h, i) => (
             <div key={h.id} className="flex items-start gap-3 px-4 py-3" style={{ borderTop: i ? '1px solid var(--border)' : undefined }}>
-              <span className="w-10 shrink-0 text-[12px] font-bold pt-0.5 inline-flex items-center gap-1" style={{ color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>{h.rank ? <><Trophy size={11} style={{ color: '#F59E0B' }} />{h.rank}</> : null}</span>
+              <span className="w-10 shrink-0 text-[12px] font-semibold pt-0.5 inline-flex items-center gap-1" style={{ color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>{h.rank ? <><Trophy size={11} style={{ color: '#F59E0B' }} />{h.rank}</> : null}</span>
               <div className="min-w-0 flex-1">
-                <p className="text-[14.5px] leading-snug font-semibold" style={{ color: 'var(--text)' }}>&ldquo;{h.hook}&rdquo;</p>
-                <p className="text-[11.5px] mt-1 flex flex-wrap gap-x-2" style={{ color: 'var(--text-3)' }}>
+                <p className="text-[14px] leading-snug font-semibold" style={{ color: 'var(--text)' }}>&ldquo;{h.hook}&rdquo;</p>
+                <p className="text-[12px] mt-1 flex flex-wrap gap-x-2" style={{ color: 'var(--text-3)' }}>
                   {h.brand && (h.brandId ? <BrandName id={h.brandId} name={h.brand} className="font-semibold" /> : <span className="font-semibold">{h.brand}</span>)}
                   {h.category && <span>{h.category}</span>}
                   {h.seconds && <span>{h.seconds}s video</span>}
@@ -99,7 +99,7 @@ export default function TrybeHookLibrary() {
               </div>
               <span className="shrink-0 flex flex-col items-end gap-1.5">
                 <button type="button" onClick={() => void copy(h)} className="inline-flex items-center gap-1 text-[12px] font-semibold" style={{ color: 'var(--accent-text, var(--accent))' }}>{copied === h.id ? <Check size={12} /> : <Copy size={12} />} {copied === h.id ? 'Copied' : 'Copy'}</button>
-                {h.video && <a href={h.video} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[11.5px]" style={{ color: 'var(--text-3)' }}><PlayCircle size={12} /> Watch on TRYBE</a>}
+                {h.video && <a href={h.video} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[12px]" style={{ color: 'var(--text-3)' }}><PlayCircle size={12} /> Watch on TRYBE</a>}
               </span>
             </div>
           ))}

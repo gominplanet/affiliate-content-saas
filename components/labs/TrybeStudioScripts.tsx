@@ -101,23 +101,23 @@ export default function TrybeStudioScripts({ brand, project, hasRules, onProject
   return (
     <section data-tour="vb-scripts" className="rounded-2xl border p-5 space-y-4" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }} aria-label="Scripts">
       <div>
-        <h3 className="text-[17px] font-bold">Scripts for {project.product}</h3>
-        <p className="text-[12.5px]" style={soft}>Hooks, bodies and CTAs where any hook works with any body and any CTA, plus the B-roll to film, written from {brand.name}&rsquo;s brief, its chat with you and its rules, and checked against the rules.</p>
+        <h3 className="text-[17px] font-semibold">Scripts for {project.product}</h3>
+        <p className="text-[13px]" style={soft}>Hooks, bodies and CTAs where any hook works with any body and any CTA, plus the B-roll to film, written from {brand.name}&rsquo;s brief, its chat with you and its rules, and checked against the rules.</p>
       </div>
       <div className="grid sm:grid-cols-3 gap-2" role="radiogroup" aria-label="Where the scripts come from">
         {([['write', 'MVP writes them', `From ${brand.name}'s brief, chat and rules, checked against the rules.`], ['writer', 'From Script writer', `Scripts you already wrote for ${brand.name} there.`], ['sheet', 'The brand sent a shoot sheet', 'Its lines word for word, with its numbering and offer.']] as const).map(([k, label, says]) => (
           <button key={k} role="radio" aria-checked={source === k} onClick={() => setSource(k)} className="rounded-xl px-3 py-2.5 text-left" style={source === k ? { border: `2px solid ${ACCENT}`, background: 'rgb(var(--brand-rgb) / 0.06)' } : { border: '1px solid var(--border)' }}>
-            <span className="text-[14px] font-bold block">{label}</span>
+            <span className="text-[14px] font-semibold block">{label}</span>
             <span className="text-[12px] block mt-0.5" style={soft}>{says}</span>
           </button>
         ))}
       </div>
-      {source === 'write' && !hasRules && <p className="text-[12.5px] inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={13} className="mt-0.5 shrink-0" /> Read {brand.name}&rsquo;s rules first, in the step before: the scripts are written from them.</p>}
+      {source === 'write' && !hasRules && <p className="text-[13px] inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={13} className="mt-0.5 shrink-0" /> Read {brand.name}&rsquo;s rules first, in the step before: the scripts are written from them.</p>}
 
       <div className="grid sm:grid-cols-2 gap-2" role="radiogroup" aria-label="Video type">
         {(Object.keys(VIDEO_TYPES) as VideoType[]).map((t) => (
           <button key={t} role="radio" aria-checked={type === t} onClick={() => setType(t)} className="rounded-xl px-3 py-2.5 text-left" style={type === t ? { border: `2px solid ${ACCENT}`, background: 'rgb(var(--brand-rgb) / 0.06)' } : { border: '1px solid var(--border)' }}>
-            <span className="text-[14px] font-bold inline-flex items-center gap-1.5">{t === 'talking' ? <Video size={15} /> : <Mic size={15} />} {VIDEO_TYPES[t].label}</span>
+            <span className="text-[14px] font-semibold inline-flex items-center gap-1.5">{t === 'talking' ? <Video size={15} /> : <Mic size={15} />} {VIDEO_TYPES[t].label}</span>
             <span className="text-[12px] block mt-0.5" style={soft}>{VIDEO_TYPES[t].says}</span>
           </button>
         ))}
@@ -128,9 +128,9 @@ export default function TrybeStudioScripts({ brand, project, hasRules, onProject
       {source === 'write' && (<>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         {sel('hooks', 'Hooks', 1)}{sel('bodies', 'Bodies', 1)}{sel('ctas', 'CTAs', 0)}
-        <span className="text-[12.5px]" style={soft}>Up to {total} different videos from one shoot.</span>
+        <span className="text-[13px]" style={soft}>Up to {total} different videos from one shoot.</span>
       </div>
-      <label className="block text-[12.5px]"><span className="font-semibold">Context</span> <span style={soft}>(optional: who is on camera, where you film, what is true about you)</span>
+      <label className="block text-[13px]"><span className="font-semibold">Context</span> <span style={soft}>(optional: who is on camera, where you film, what is true about you)</span>
         <textarea rows={2} value={context} onChange={(e) => setContext(e.target.value.slice(0, 2000))} placeholder="e.g. Michelle films in the kitchen; Walter, our French bulldog, can be in the B-roll." className="mt-1 w-full rounded-xl border bg-transparent px-3 py-2 text-[13px]" style={{ borderColor: 'var(--border)' }} /></label>
       {needFacts && (
         <label className="block rounded-xl p-3 text-[13px]" style={{ background: 'rgba(180,83,9,.08)', border: `1px solid ${AMBER}` }}>
@@ -143,7 +143,7 @@ export default function TrybeStudioScripts({ brand, project, hasRules, onProject
         <button onClick={() => void write()} disabled={busy || !hasRules || (!!needFacts && facts.trim().length < 15)} className={btn} style={{ background: ACCENT, color: '#fff', padding: '10px 16px', fontSize: 14 }}>
           {busy ? <Loader2 size={15} className="animate-spin" /> : <RefreshCw size={15} />} {s ? 'Write new scripts' : 'Write the scripts'}
         </button>
-        <span className="text-[12.5px]" style={soft}>{busy ? 'Writing and checking them against the rules. Usually 30 to 90 seconds.' : s ? 'Writing new ones replaces these.' : ''}</span>
+        <span className="text-[13px]" style={soft}>{busy ? 'Writing and checking them against the rules. Usually 30 to 90 seconds.' : s ? 'Writing new ones replaces these.' : ''}</span>
         {s && <button onClick={() => { if (!printSheet(brand.name, project.product, s)) setErr('Your browser blocked the shoot sheet window. Allow pop-ups for MVP and try again.') }} className={btn} style={{ border: '1px solid var(--border)', color: 'var(--text)' }}><Printer size={14} /> Shoot sheet (print or PDF)</button>}
       </div>
       </>)}
@@ -153,7 +153,7 @@ export default function TrybeStudioScripts({ brand, project, hasRules, onProject
         <>
           {c && (
             <ul className="space-y-1">
-              {c.items.map((it) => <li key={it.text} className="text-[12.5px] inline-flex items-start gap-1.5 w-full" style={{ color: it.tone === 'ok' ? GREEN : it.tone === 'bad' ? RED : AMBER }}>{it.tone === 'ok' ? <Check size={13} className="mt-0.5 shrink-0" /> : <AlertTriangle size={13} className="mt-0.5 shrink-0" />} {it.text}</li>)}
+              {c.items.map((it) => <li key={it.text} className="text-[13px] inline-flex items-start gap-1.5 w-full" style={{ color: it.tone === 'ok' ? GREEN : it.tone === 'bad' ? RED : AMBER }}>{it.tone === 'ok' ? <Check size={13} className="mt-0.5 shrink-0" /> : <AlertTriangle size={13} className="mt-0.5 shrink-0" />} {it.text}</li>)}
             </ul>
           )}
           {/* WHAT THEY FOLLOWED (lib/brand-direction): the brief and chat that went in, or that none did. */}
@@ -161,36 +161,36 @@ export default function TrybeStudioScripts({ brand, project, hasRules, onProject
             const f = readDirectionFrom((c as { from?: unknown } | null)?.from)
             if (!f) return null
             const w = directionWords(f, brand.name)
-            return <p className="text-[12.5px] inline-flex items-start gap-1.5" style={{ color: w.tone === 'ok' ? GREEN : AMBER }}>{w.tone === 'ok' ? <MessageCircle size={13} className="mt-0.5 shrink-0" /> : <AlertTriangle size={13} className="mt-0.5 shrink-0" />} {w.text}</p>
+            return <p className="text-[13px] inline-flex items-start gap-1.5" style={{ color: w.tone === 'ok' ? GREEN : AMBER }}>{w.tone === 'ok' ? <MessageCircle size={13} className="mt-0.5 shrink-0" /> : <AlertTriangle size={13} className="mt-0.5 shrink-0" />} {w.text}</p>
           })()}
-          {s.type !== type && <p className="text-[12.5px]" style={{ color: AMBER }}>These were written as {VIDEO_TYPES[s.type].label.toLowerCase()}. Write new scripts for {VIDEO_TYPES[type].label.toLowerCase()}.</p>}
+          {s.type !== type && <p className="text-[13px]" style={{ color: AMBER }}>These were written as {VIDEO_TYPES[s.type].label.toLowerCase()}. Write new scripts for {VIDEO_TYPES[type].label.toLowerCase()}.</p>}
           <div className="grid lg:grid-cols-3 gap-3">
             <div className="space-y-2">
-              <p className="text-[11.5px] font-bold uppercase" style={{ ...soft, letterSpacing: '0.07em' }}>Hooks</p>
+              <p className="text-[12px] font-semibold" style={{ ...soft }}>Hooks</p>
               {s.hooks.map((h) => (
                 <div key={h.id} className="rounded-xl border p-3" style={{ borderColor: 'var(--border)' }}>
-                  <p className="text-[12px] font-bold" style={{ color: ACCENT }}>{h.id}{h.style ? ` · ${h.style}` : ''} <span className="font-normal" style={soft}>about {Math.round(secondsOf(h.say))}s</span></p>
-                  <p className="text-[13.5px] font-semibold mt-0.5">&ldquo;{h.say}&rdquo;</p>
+                  <p className="text-[12px] font-semibold" style={{ color: ACCENT }}>{h.id}{h.style ? ` · ${h.style}` : ''} <span className="font-normal" style={soft}>about {Math.round(secondsOf(h.say))}s</span></p>
+                  <p className="text-[13px] font-semibold mt-0.5">&ldquo;{h.say}&rdquo;</p>
                   {h.show && <p className="text-[12px] mt-0.5" style={soft}>Film: {h.show}</p>}
                   {h.onScreen && <p className="text-[12px]" style={soft}>On screen: {h.onScreen}</p>}
                 </div>
               ))}
             </div>
             <div className="space-y-2">
-              <p className="text-[11.5px] font-bold uppercase" style={{ ...soft, letterSpacing: '0.07em' }}>Bodies</p>
+              <p className="text-[12px] font-semibold" style={{ ...soft }}>Bodies</p>
               {s.bodies.map((b) => (
                 <div key={b.id} className="rounded-xl border p-3" style={{ borderColor: 'var(--border)' }}>
-                  <p className="text-[12px] font-bold" style={{ color: ACCENT }}>{b.id}{b.angle ? ` · ${b.angle}` : ''} <span className="font-normal" style={soft}>about {Math.round(secondsOf(bodyText(b)))}s</span></p>
+                  <p className="text-[12px] font-semibold" style={{ color: ACCENT }}>{b.id}{b.angle ? ` · ${b.angle}` : ''} <span className="font-normal" style={soft}>about {Math.round(secondsOf(bodyText(b)))}s</span></p>
                   {b.lines.map((l, i) => <div key={i} className="mt-1"><p className="text-[13px]">&ldquo;{l.say}&rdquo;</p>{l.show && <p className="text-[12px]" style={soft}>Film: {l.show}</p>}</div>)}
                 </div>
               ))}
             </div>
             <div className="space-y-2">
-              <p className="text-[11.5px] font-bold uppercase" style={{ ...soft, letterSpacing: '0.07em' }}>CTAs</p>
-              {s.ctas.length === 0 && <p className="text-[12.5px]" style={soft}>None: each body ends the video.</p>}
+              <p className="text-[12px] font-semibold" style={{ ...soft }}>CTAs</p>
+              {s.ctas.length === 0 && <p className="text-[13px]" style={soft}>None: each body ends the video.</p>}
               {s.ctas.map((x) => (
                 <div key={x.id} className="rounded-xl border p-3" style={{ borderColor: 'var(--border)' }}>
-                  <p className="text-[12px] font-bold" style={{ color: ACCENT }}>{x.id} <span className="font-normal" style={soft}>about {Math.round(secondsOf(x.say))}s</span></p>
+                  <p className="text-[12px] font-semibold" style={{ color: ACCENT }}>{x.id} <span className="font-normal" style={soft}>about {Math.round(secondsOf(x.say))}s</span></p>
                   <p className="text-[13px] mt-0.5">&ldquo;{x.say}&rdquo;</p>
                   {x.show && <p className="text-[12px] mt-0.5" style={soft}>Film: {x.show}</p>}
                   {x.onScreen && <p className="text-[12px]" style={soft}>On screen: {x.onScreen}</p>}
@@ -198,8 +198,8 @@ export default function TrybeStudioScripts({ brand, project, hasRules, onProject
               ))}
               {s.broll.length > 0 && (
                 <div className="rounded-xl border p-3" style={{ borderColor: 'var(--border)' }}>
-                  <p className="text-[11.5px] font-bold uppercase mb-1" style={{ ...soft, letterSpacing: '0.07em' }}>B-roll to film</p>
-                  <ul className="space-y-1">{s.broll.map((r) => <li key={r.shot} className="text-[12.5px]"><b>{r.shot}</b>: {r.shows}{r.forBodies.length ? <span style={soft}> ({r.forBodies.join(', ')})</span> : null}</li>)}</ul>
+                  <p className="text-[12px] font-semibold mb-1" style={{ ...soft }}>B-roll to film</p>
+                  <ul className="space-y-1">{s.broll.map((r) => <li key={r.shot} className="text-[13px]"><b>{r.shot}</b>: {r.shows}{r.forBodies.length ? <span style={soft}> ({r.forBodies.join(', ')})</span> : null}</li>)}</ul>
                 </div>
               )}
             </div>

@@ -173,7 +173,7 @@ export default function TrybeDeadlines({ canRead, onMake, onScripts, onUpload, o
   }
 
   const pill = (x: DeadlineItem, big = true) => (
-    <span className={`shrink-0 inline-flex items-center justify-center rounded-xl font-extrabold tabular-nums text-center ${big ? 'px-3 py-2 text-[15px] min-w-[7.5rem]' : 'px-2 py-0.5 text-[12px]'}`} style={{ background: x.bucket === 'later' || x.bucket === 'week' ? tint(BUCKET_COLOR[x.bucket], 0.14) : BUCKET_COLOR[x.bucket], color: x.bucket === 'later' || x.bucket === 'week' ? BUCKET_COLOR[x.bucket] : '#fff' }}>
+    <span className={`shrink-0 inline-flex items-center justify-center rounded-xl font-semibold tabular-nums text-center ${big ? 'px-3 py-2 text-[15px] min-w-[7.5rem]' : 'px-2 py-0.5 text-[12px]'}`} style={{ background: x.bucket === 'later' || x.bucket === 'week' ? tint(BUCKET_COLOR[x.bucket], 0.14) : BUCKET_COLOR[x.bucket], color: x.bucket === 'later' || x.bucket === 'week' ? BUCKET_COLOR[x.bucket] : '#fff' }}>
       {countdownWords(x.days)}
     </span>
   )
@@ -204,9 +204,9 @@ export default function TrybeDeadlines({ canRead, onMake, onScripts, onUpload, o
         <div className="flex flex-wrap items-start gap-3">
           <span className="w-12 h-12 shrink-0 rounded-2xl inline-flex items-center justify-center" style={{ background: worst ? tint(BUCKET_COLOR[worst], 0.12) : 'rgb(var(--brand-rgb) / 0.1)', color: worst ? BUCKET_COLOR[worst] : ACCENT }}><CalendarClock size={24} /></span>
           <div className="min-w-0 flex-1 basis-[16rem]">
-            <h2 className="text-[22px] font-extrabold leading-tight">Deadlines</h2>
+            <h2 className="text-[22px] font-semibold leading-tight">Deadlines</h2>
             <p className="text-[15px] font-semibold mt-0.5" style={{ color: worst ? BUCKET_COLOR[worst] : 'var(--text)' }}>{headline(items)}</p>
-            <p className="text-[12.5px] mt-1" style={readNote && !readNote.ok ? { color: '#B45309' } : soft}>
+            <p className="text-[13px] mt-1" style={readNote && !readNote.ok ? { color: '#B45309' } : soft}>
               {reading ? 'Reading your sample requests on TRYBE...' : readNote ? readNote.text : canRead ? '' : 'As MVP last kept them from TRYBE. Open TRYBE on your computer with SCOUT to read them again.'}
             </p>
           </div>
@@ -219,8 +219,8 @@ export default function TrybeDeadlines({ canRead, onMake, onScripts, onUpload, o
               <button key={b} onClick={() => setFilter(on ? null : { kind: 'bucket', b })} disabled={!c.n} aria-pressed={on}
                 className={`text-left rounded-2xl p-3.5 border-2 transition-colors disabled:cursor-default ${b === 'late' ? 'col-span-2 sm:col-span-1' : ''}`}
                 style={{ borderColor: on ? BUCKET_COLOR[b] : hot ? tint(BUCKET_COLOR[b], 0.45) : 'var(--border)', background: hot ? tint(BUCKET_COLOR[b], 0.1) : 'transparent', opacity: c.n ? 1 : 0.55 }}>
-                <span className="block text-[34px] font-black leading-none tabular-nums" style={{ color: c.n ? BUCKET_COLOR[b] : 'var(--text-soft)' }}>{c.n}</span>
-                <span className="block text-[13.5px] font-bold mt-1.5">{BUCKET_WORDS[b]}</span>
+                <span className="block text-[34px] font-semibold leading-none tabular-nums" style={{ color: c.n ? BUCKET_COLOR[b] : 'var(--text-soft)' }}>{c.n}</span>
+                <span className="block text-[13px] font-semibold mt-1.5">{BUCKET_WORDS[b]}</span>
                 <span className="block text-[12px]" style={soft}>{c.n ? `${c.brands} brand${c.brands === 1 ? '' : 's'}` : 'none'}</span>
               </button>
             )
@@ -231,28 +231,28 @@ export default function TrybeDeadlines({ canRead, onMake, onScripts, onUpload, o
       {/* 1b. THE SCORE, WHAT NEEDS ATTENTION, AND EVERY SAMPLE (TRYBE's new Samples page, in MVP). */}
       <div className="grid lg:grid-cols-2 gap-4 items-start">
         <div className="space-y-4 min-w-0">
-          <section className={card} style={{ ...cardStyle, background: 'linear-gradient(135deg, rgb(var(--brand-rgb) / 0.09), rgb(var(--brand-rgb) / 0.02) 70%), var(--surface)' }} aria-label="Sample score">
+          <section className={card} style={cardStyle} aria-label="Sample score">
             <div className="flex items-center gap-4">
               <ScoreRing score={sl.score} size={92} />
               <div className="min-w-0">
-                <p className="text-[19px] font-extrabold leading-tight">Sample score</p>
-                <p className="text-[14.5px] mt-0.5" style={{ color: 'var(--text-2)' }}>{sl.line}</p>
+                <p className="text-[19px] font-semibold leading-tight">Sample score</p>
+                <p className="text-[14px] mt-0.5" style={{ color: 'var(--text-2)' }}>{sl.line}</p>
                 {tread?.impact && score?.from === 'trybe' && <p className="text-[13px] font-semibold mt-0.5" style={{ color: tread.attention.length || (score.total ?? 0) > (score.fulfilled ?? 0) ? '#B45309' : GREEN }}>{tread.impact}</p>}
                 {sl.from && <p className="text-[12px] mt-0.5" style={soft}>{sl.from}{score?.from === 'mvp' && whyNot ? `. ${whyNot}` : ''}</p>}
                 {!score && <p className="text-[12px] mt-0.5" style={soft}>{reading ? 'Reading it from TRYBE...' : whyNot || (canRead ? 'TRYBE did not send a score with your samples.' : 'Read when SCOUT can reach TRYBE.')}</p>}
               </div>
             </div>
             {/* BETTER THAN THE SCREEN IT COPIES: where the score goes, not only where it is. */}
-            {lift && <p className="mt-3 text-[13.5px] font-semibold rounded-xl px-3 py-2" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: 'var(--accent-text, var(--accent))' }}>Send the {lift.n} video{lift.n === 1 ? '' : 's'} you owe and your score goes up to {lift.after}.</p>}
+            {lift && <p className="mt-3 text-[13px] font-semibold rounded-xl px-3 py-2" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: 'var(--accent-text, var(--accent))' }}>Send the {lift.n} video{lift.n === 1 ? '' : 's'} you owe and your score goes up to {lift.after}.</p>}
             {/* TRYBE's own rules, as TRYBE sent them: what counts, and by when. */}
             {tread && tread.rules.length > 0 && (
               <div className="mt-3">
-                <button onClick={() => setShowRules((v) => !v)} aria-expanded={showRules} className="text-[12.5px] font-semibold inline-flex items-center gap-0.5" style={{ color: 'var(--accent-text, var(--accent))' }}>How TRYBE counts it <ChevronRight size={13} style={{ transform: showRules ? 'rotate(90deg)' : 'none' }} /></button>
+                <button onClick={() => setShowRules((v) => !v)} aria-expanded={showRules} className="text-[13px] font-semibold inline-flex items-center gap-0.5" style={{ color: 'var(--accent-text, var(--accent))' }}>How TRYBE counts it <ChevronRight size={13} style={{ transform: showRules ? 'rotate(90deg)' : 'none' }} /></button>
                 {showRules && (
                   <div className="mt-2 space-y-2">
-                    {tread.explainer && <p className="text-[12.5px]" style={{ color: 'var(--text-2)' }}>{tread.explainer}</p>}
+                    {tread.explainer && <p className="text-[13px]" style={{ color: 'var(--text-2)' }}>{tread.explainer}</p>}
                     <ul className="space-y-1.5">
-                      {tread.rules.map((x) => <li key={x.title} className="text-[12.5px]"><span className="font-bold">{x.title}.</span> <span style={soft}>{x.body}</span></li>)}
+                      {tread.rules.map((x) => <li key={x.title} className="text-[13px]"><span className="font-semibold">{x.title}.</span> <span style={soft}>{x.body}</span></li>)}
                     </ul>
                   </div>
                 )}
@@ -261,67 +261,67 @@ export default function TrybeDeadlines({ canRead, onMake, onScripts, onUpload, o
           </section>
 
           <section className={card} style={cardStyle} aria-label="Needs attention">
-            <p className="text-[17px] font-extrabold inline-flex items-center gap-2">Needs attention
-              <span className="rounded-full px-2 py-0.5 text-[12.5px] font-bold tabular-nums" style={{ background: att.total ? 'rgba(245,158,11,0.18)' : 'var(--surface-2)', color: att.total ? '#B45309' : 'var(--text-3)' }}>{att.total}</span>
+            <p className="text-[17px] font-semibold inline-flex items-center gap-2">Needs attention
+              <span className="rounded-full px-2 py-0.5 text-[13px] font-semibold tabular-nums" style={{ background: att.total ? 'rgba(245,158,11,0.18)' : 'var(--surface-2)', color: att.total ? '#B45309' : 'var(--text-3)' }}>{att.total}</span>
             </p>
             <p className="text-[12px] mt-0.5" style={soft}>{tread ? 'TRYBE’s own list, with TRYBE’s due dates.' : 'Worked out by MVP from your samples.'}</p>
-            {att.rows.length === 0 ? <p className="text-[13.5px] mt-2" style={soft}>{tread ? 'TRYBE lists nothing that needs attention. Nice.' : 'No sample video owed. Nice.'}</p> : (
+            {att.rows.length === 0 ? <p className="text-[13px] mt-2" style={soft}>{tread ? 'TRYBE lists nothing that needs attention. Nice.' : 'No sample video owed. Nice.'}</p> : (
               <ul className="mt-2 divide-y" style={{ borderColor: 'var(--border)' }}>
                 {att.rows.map((x) => (
                   <li key={x.key} className="py-3 flex flex-wrap items-start gap-3" style={{ borderColor: 'var(--border)' }}>
-                    <span className="w-11 h-11 shrink-0 rounded-xl inline-flex items-center justify-center text-[14px] font-extrabold" style={{ background: 'var(--surface-2)', color: 'var(--text)' }} aria-hidden="true">{initials(x.brand)}</span>
+                    <span className="w-11 h-11 shrink-0 rounded-xl inline-flex items-center justify-center text-[14px] font-semibold" style={{ background: 'var(--surface-2)', color: 'var(--text)' }} aria-hidden="true">{initials(x.brand)}</span>
                     <div className="min-w-0 flex-1 basis-[12rem]">
-                      <p className="text-[15px] font-bold leading-tight">{x.brand}</p>
+                      <p className="text-[15px] font-semibold leading-tight">{x.brand}</p>
                       <p className="text-[13px] truncate" style={{ color: 'var(--text-2)' }}>{x.product}</p>
                       <p className="text-[13px] font-semibold" style={{ color: toneColor(x.tone) }}>{x.due}</p>
-                      <p className="text-[12.5px]" style={soft}>{x.detail}</p>
+                      <p className="text-[13px]" style={soft}>{x.detail}</p>
                     </div>
                     <div className="flex flex-col gap-1.5 shrink-0">
-                      {onUpload && <button onClick={onUpload} className="inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2 text-[13.5px] font-bold" style={{ background: 'rgb(var(--brand-rgb) / 0.14)', color: 'var(--accent-text, var(--accent))' }}><UploadCloud size={14} /> Submit video</button>}
+                      {onUpload && <button onClick={onUpload} className="inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-semibold" style={{ background: 'rgb(var(--brand-rgb) / 0.14)', color: 'var(--accent-text, var(--accent))' }}><UploadCloud size={14} /> Submit video</button>}
                       {/* The step before Submit video, which TRYBE leaves to you. */}
-                      {onMake ? <button onClick={() => onMake({ brandId: x.brandId, brand: x.brand, product: x.product })} className="inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-1.5 text-[12.5px] font-semibold border" style={{ borderColor: 'var(--border)' }}><Clapperboard size={13} /> Make it with MVP</button>
-                        : onScripts ? <button onClick={() => onScripts({ brandId: x.brandId, brand: x.brand, product: x.product })} className="inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-1.5 text-[12.5px] font-semibold border" style={{ borderColor: 'var(--border)' }}><PenLine size={13} /> Write the scripts</button> : null}
+                      {onMake ? <button onClick={() => onMake({ brandId: x.brandId, brand: x.brand, product: x.product })} className="inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-1.5 text-[13px] font-semibold border" style={{ borderColor: 'var(--border)' }}><Clapperboard size={13} /> Make it with MVP</button>
+                        : onScripts ? <button onClick={() => onScripts({ brandId: x.brandId, brand: x.brand, product: x.product })} className="inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-1.5 text-[13px] font-semibold border" style={{ borderColor: 'var(--border)' }}><PenLine size={13} /> Write the scripts</button> : null}
                       {/* Close to the date: a note to the brand asking for a few more days. */}
-                      {onAsk && x.tone !== 'later' && <button onClick={() => onAsk({ brandId: x.brandId, brand: x.brand, note: moreTimeNote(x.brand, x.product, null) })} className="inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-1.5 text-[12.5px] font-semibold border" style={{ borderColor: 'var(--border)' }}><MessageCircle size={13} /> Ask for more time</button>}
+                      {onAsk && x.tone !== 'later' && <button onClick={() => onAsk({ brandId: x.brandId, brand: x.brand, note: moreTimeNote(x.brand, x.product, null) })} className="inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-1.5 text-[13px] font-semibold border" style={{ borderColor: 'var(--border)' }}><MessageCircle size={13} /> Ask for more time</button>}
                     </div>
                   </li>
                 ))}
               </ul>
             )}
-            {att.total > att.rows.length && <p className="text-[12.5px] mt-1" style={soft}>{att.total - att.rows.length} more below, by date.</p>}
+            {att.total > att.rows.length && <p className="text-[13px] mt-1" style={soft}>{att.total - att.rows.length} more below, by date.</p>}
           </section>
         </div>
 
         <section className={`${card} min-w-0`} style={cardStyle} aria-label="Your samples">
           <div className="flex items-center gap-2">
-            <p className="text-[17px] font-extrabold">Your samples</p>
-            <span className="text-[12.5px]" style={soft}>{yours.length}</span>
-            {onWeek && <button onClick={onWeek} className="ml-auto text-[12.5px] font-semibold inline-flex items-center gap-0.5" style={{ color: 'var(--accent-text, var(--accent))' }}>Plan them on This week <ChevronRight size={13} /></button>}
+            <p className="text-[17px] font-semibold">Your samples</p>
+            <span className="text-[13px]" style={soft}>{yours.length}</span>
+            {onWeek && <button onClick={onWeek} className="ml-auto text-[13px] font-semibold inline-flex items-center gap-0.5" style={{ color: 'var(--accent-text, var(--accent))' }}>Plan them on This week <ChevronRight size={13} /></button>}
           </div>
-          {yours.length === 0 ? <p className="text-[13.5px] mt-2" style={soft}>{live || saved ? 'No sample requests yet.' : 'Reading...'}</p> : (
+          {yours.length === 0 ? <p className="text-[13px] mt-2" style={soft}>{live || saved ? 'No sample requests yet.' : 'Reading...'}</p> : (
             <ul className="mt-2 divide-y" style={{ borderColor: 'var(--border)' }}>
               {(allSamples ? yours : yours.slice(0, 8)).map((x) => (
                 <li key={x.key} className="py-2.5 flex items-center gap-3" style={{ borderColor: 'var(--border)' }}>
-                  <span className="w-10 h-10 shrink-0 rounded-xl inline-flex items-center justify-center text-[13px] font-extrabold" style={{ background: 'var(--surface-2)' }} aria-hidden="true">{initials(x.brand)}</span>
+                  <span className="w-10 h-10 shrink-0 rounded-xl inline-flex items-center justify-center text-[13px] font-semibold" style={{ background: 'var(--surface-2)' }} aria-hidden="true">{initials(x.brand)}</span>
                   <div className="min-w-0 flex-1">
-                    <p className="text-[14.5px] font-bold leading-tight truncate">{x.brand}</p>
-                    <p className="text-[12.5px] truncate" style={{ color: 'var(--text-2)' }}>{x.product}</p>
-                    {x.pill.ship && <p className="text-[12.5px] font-semibold" style={{ color: x.pill.ship.startsWith('Delivered') ? '#B45309' : '#2563EB' }}>{x.pill.ship}</p>}
+                    <p className="text-[14px] font-semibold leading-tight truncate">{x.brand}</p>
+                    <p className="text-[13px] truncate" style={{ color: 'var(--text-2)' }}>{x.product}</p>
+                    {x.pill.ship && <p className="text-[13px] font-semibold" style={{ color: x.pill.ship.startsWith('Delivered') ? '#B45309' : '#2563EB' }}>{x.pill.ship}</p>}
                   </div>
                   <StatusPill pill={x.pill} />
                 </li>
               ))}
             </ul>
           )}
-          {yours.length > 8 && <button onClick={() => setAllSamples((v) => !v)} className="mt-1 text-[12.5px] font-semibold underline" style={soft}>{allSamples ? 'Show fewer' : `Show all ${yours.length}`}</button>}
-          {!live && saved && saved.length > 0 && <p className="text-[11.5px] mt-1" style={soft}>As MVP kept them last time; read again from TRYBE for where each one is now.</p>}
+          {yours.length > 8 && <button onClick={() => setAllSamples((v) => !v)} className="mt-1 text-[13px] font-semibold underline" style={soft}>{allSamples ? 'Show fewer' : `Show all ${yours.length}`}</button>}
+          {!live && saved && saved.length > 0 && <p className="text-[12px] mt-1" style={soft}>As MVP kept them last time; read again from TRYBE for where each one is now.</p>}
         </section>
       </div>
 
       {/* 2. THE NEXT 14 DAYS, late first: each day with how many are due, coloured by the worst. */}
       {items.length > 0 && (
         <section className={card} style={cardStyle} aria-label="The next 14 days">
-          <p className="text-[15px] font-bold">The next 14 days</p>
+          <p className="text-[15px] font-semibold">The next 14 days</p>
           {/* Late and the 14 days: three rows of five on a phone, one row on a wide screen. */}
           <div className="mt-3 grid gap-1.5 grid-cols-5 lg:grid-cols-[repeat(15,minmax(0,1fr))]">
             {strip.map((d) => {
@@ -331,12 +331,12 @@ export default function TrybeDeadlines({ canRead, onMake, onScripts, onUpload, o
                   className="min-w-0 rounded-xl border-2 px-1 py-2 text-center disabled:cursor-default min-h-[5.6rem] flex flex-col items-center"
                   style={{ borderColor: on ? (color ?? ACCENT) : d.today ? ACCENT : 'var(--border)', background: color ? tint(color, 0.08) : 'transparent' }}
                   aria-label={`${d.label}${d.date ? ` ${d.date}` : ''}: ${d.items.length} due`}>
-                  <span className="text-[11.5px] font-bold uppercase tracking-wide" style={d.key === 'late' && d.items.length ? { color: BUCKET_COLOR.late } : soft}>{d.label}</span>
-                  {d.date && <span className="text-[11.5px]" style={soft}>{d.date}</span>}
+                  <span className="text-[12px] font-semibold" style={d.key === 'late' && d.items.length ? { color: BUCKET_COLOR.late } : soft}>{d.label}</span>
+                  {d.date && <span className="text-[12px]" style={soft}>{d.date}</span>}
                   {d.items.length
-                    ? <span className="mt-1 w-8 h-8 rounded-full inline-flex items-center justify-center text-[15px] font-extrabold tabular-nums" style={{ background: color!, color: '#fff' }}>{d.items.length}</span>
+                    ? <span className="mt-1 w-8 h-8 rounded-full inline-flex items-center justify-center text-[15px] font-semibold tabular-nums" style={{ background: color!, color: '#fff' }}>{d.items.length}</span>
                     : <span className="mt-1 w-8 h-8 inline-flex items-center justify-center text-[13px]" style={soft}>&middot;</span>}
-                  {d.items.length > 0 && <span className="mt-1 text-[10.5px] font-semibold leading-tight line-clamp-2 break-words" style={soft}>{[...new Set(d.items.map((x) => x.brand))].slice(0, 2).join(', ')}{new Set(d.items.map((x) => x.brand)).size > 2 ? ` +${new Set(d.items.map((x) => x.brand)).size - 2}` : ''}</span>}
+                  {d.items.length > 0 && <span className="mt-1 text-[11px] font-semibold leading-tight line-clamp-2 break-words" style={soft}>{[...new Set(d.items.map((x) => x.brand))].slice(0, 2).join(', ')}{new Set(d.items.map((x) => x.brand)).size > 2 ? ` +${new Set(d.items.map((x) => x.brand)).size - 2}` : ''}</span>}
                 </button>
               )
             })}
@@ -350,11 +350,11 @@ export default function TrybeDeadlines({ canRead, onMake, onScripts, onUpload, o
           <div data-tour="dl-view" className="flex flex-wrap items-center gap-2">
             <div className="inline-flex rounded-xl p-1 border" style={{ borderColor: 'var(--border)' }} role="tablist">
               {(['date', 'brand'] as const).map((v) => (
-                <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)} className="rounded-lg px-3.5 py-1.5 text-[13.5px] font-bold" style={view === v ? { background: ACCENT, color: '#fff' } : soft}>{v === 'date' ? 'By date' : 'By brand'}</button>
+                <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)} className="rounded-lg px-3.5 py-1.5 text-[13px] font-semibold" style={view === v ? { background: ACCENT, color: '#fff' } : soft}>{v === 'date' ? 'By date' : 'By brand'}</button>
               ))}
             </div>
             {filter && (
-              <button onClick={() => setFilter(null)} className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] font-semibold border" style={{ borderColor: 'var(--border)' }}>
+              <button onClick={() => setFilter(null)} className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-semibold border" style={{ borderColor: 'var(--border)' }}>
                 Showing {filter.kind === 'bucket' ? BUCKET_WORDS[filter.b].toLowerCase() : filter.label}: {shown.length} <span aria-hidden>&times;</span><span className="sr-only">Show all</span>
               </button>
             )}
@@ -373,7 +373,7 @@ export default function TrybeDeadlines({ canRead, onMake, onScripts, onUpload, o
                 if (!xs.length) return null
                 return (
                   <div key={b}>
-                    <p className="text-[12.5px] font-extrabold uppercase tracking-[0.12em] mb-2 flex items-center gap-2" style={{ color: BUCKET_COLOR[b] }}><span className="w-2.5 h-2.5 rounded-full" style={{ background: BUCKET_COLOR[b] }} /> {BUCKET_WORDS[b]} · {xs.length}</p>
+                    <p className="text-[13px] font-semibold mb-2 flex items-center gap-2" style={{ color: BUCKET_COLOR[b] }}><span className="w-2.5 h-2.5 rounded-full" style={{ background: BUCKET_COLOR[b] }} /> {BUCKET_WORDS[b]} · {xs.length}</p>
                     <ul className="grid gap-2">
                       {xs.map((x) => (
                         <li key={x.key} className="rounded-2xl border overflow-hidden flex" style={{ borderColor: b === 'later' || b === 'week' ? 'var(--border)' : tint(BUCKET_COLOR[b], 0.5) }}>
@@ -381,9 +381,9 @@ export default function TrybeDeadlines({ canRead, onMake, onScripts, onUpload, o
                           <div className="flex-1 min-w-0 p-3.5 flex flex-wrap items-center gap-x-4 gap-y-3">
                             {pill(x)}
                             <div className="min-w-0 flex-1 basis-[15rem]">
-                              <p className="text-[15px] font-bold leading-snug">{x.product}</p>
-                              <p className="text-[13px] font-semibold inline-flex items-center gap-1.5 mt-0.5"><span className="w-5 h-5 rounded-full inline-flex items-center justify-center text-[9.5px] font-black" style={{ background: tint(BUCKET_COLOR[b], 0.15), color: BUCKET_COLOR[b] }} aria-hidden>{initials(x.brand)}</span>{x.brand}</p>
-                              <p className="text-[12.5px] mt-0.5" style={soft}>{dueLine(x)}{x.filmed ? ' · Filmed on MVP' : ''}</p>
+                              <p className="text-[15px] font-semibold leading-snug">{x.product}</p>
+                              <p className="text-[13px] font-semibold inline-flex items-center gap-1.5 mt-0.5"><span className="w-5 h-5 rounded-full inline-flex items-center justify-center text-[10px] font-semibold" style={{ background: tint(BUCKET_COLOR[b], 0.15), color: BUCKET_COLOR[b] }} aria-hidden>{initials(x.brand)}</span>{x.brand}</p>
+                              <p className="text-[13px] mt-0.5" style={soft}>{dueLine(x)}{x.filmed ? ' · Filmed on MVP' : ''}</p>
                             </div>
                             {actions(x)}
                           </div>
@@ -401,19 +401,19 @@ export default function TrybeDeadlines({ canRead, onMake, onScripts, onUpload, o
                 return (
                   <li key={g.brand} className="rounded-2xl border-2 p-4" style={{ borderColor: g.urgent ? tint(color, 0.55) : 'var(--border)' }}>
                     <div className="flex items-center gap-3">
-                      <span className="w-11 h-11 shrink-0 rounded-full inline-flex items-center justify-center text-[15px] font-black" style={{ background: color, color: '#fff' }} aria-hidden>{initials(g.brand)}</span>
+                      <span className="w-11 h-11 shrink-0 rounded-full inline-flex items-center justify-center text-[15px] font-semibold" style={{ background: color, color: '#fff' }} aria-hidden>{initials(g.brand)}</span>
                       <div className="min-w-0 flex-1">
-                        <p className="text-[16px] font-extrabold truncate">{g.brand}</p>
-                        <p className="text-[12.5px]" style={soft}>{g.items.length} owed{g.late ? ` · ${g.late} late` : ''}{g.urgent && g.urgent > g.late ? ` · ${g.urgent - g.late} due within 3 days` : ''}</p>
+                        <p className="text-[16px] font-semibold truncate">{g.brand}</p>
+                        <p className="text-[13px]" style={soft}>{g.items.length} owed{g.late ? ` · ${g.late} late` : ''}{g.urgent && g.urgent > g.late ? ` · ${g.urgent - g.late} due within 3 days` : ''}</p>
                       </div>
                       {pill(g.next, false)}
                     </div>
                     <ul className="mt-3 grid gap-1.5">
                       {g.items.map((x) => (
-                        <li key={x.key} className="flex items-center gap-2 text-[13.5px]">
+                        <li key={x.key} className="flex items-center gap-2 text-[13px]">
                           <span className="w-2 h-2 shrink-0 rounded-full" style={{ background: BUCKET_COLOR[x.bucket] }} aria-hidden />
                           <span className="min-w-0 flex-1 truncate font-semibold">{x.product}</span>
-                          <span className="shrink-0 text-[12.5px] font-bold" style={{ color: BUCKET_COLOR[x.bucket] }}>{countdownWords(x.days)}</span>
+                          <span className="shrink-0 text-[13px] font-semibold" style={{ color: BUCKET_COLOR[x.bucket] }}>{countdownWords(x.days)}</span>
                         </li>
                       ))}
                     </ul>
@@ -427,8 +427,8 @@ export default function TrybeDeadlines({ canRead, onMake, onScripts, onUpload, o
         </section>
       ) : (
         <section className={card} style={cardStyle}>
-          <p className="text-[16px] font-bold inline-flex items-center gap-2"><CircleCheck size={20} style={{ color: GREEN }} /> No sample video is owed right now.</p>
-          <p className="text-[13.5px] mt-1.5" style={soft}>Deadlines come from your sample requests on TRYBE: SCOUT reads them when you open TRYBE here on your computer, and each one shows here once the sample is delivered (TRYBE gives 14 days to submit).</p>
+          <p className="text-[16px] font-semibold inline-flex items-center gap-2"><CircleCheck size={20} style={{ color: GREEN }} /> No sample video is owed right now.</p>
+          <p className="text-[13px] mt-1.5" style={soft}>Deadlines come from your sample requests on TRYBE: SCOUT reads them when you open TRYBE here on your computer, and each one shows here once the sample is delivered (TRYBE gives 14 days to submit).</p>
           {onWeek && <button onClick={onWeek} className={`${btn} mt-3`} style={{ border: '1px solid var(--border)' }}>See your samples in This week</button>}
         </section>
       )}

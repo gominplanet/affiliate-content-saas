@@ -42,11 +42,11 @@ export const restoreSavedSet = (s: { id: string; brand_id: string; brand_name: s
 export function ScriptDoneBar({ onShot, onDelete, busy }: { onShot: () => void; onDelete: () => void; busy?: boolean }) {
   return (
     <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-2 border-t" style={{ borderColor: 'var(--border)' }}>
-      <label className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold cursor-pointer" style={{ color: GREEN }} title="Filmed it: it leaves your saved scripts">
+      <label className="inline-flex items-center gap-1.5 text-[13px] font-semibold cursor-pointer" style={{ color: GREEN }} title="Filmed it: it leaves your saved scripts">
         <input type="checkbox" className="w-4 h-4" style={{ accentColor: GREEN }} checked={false} disabled={busy} onChange={onShot} />
         Shot it
       </label>
-      <button type="button" onClick={onDelete} disabled={busy} className="inline-flex items-center gap-1 text-[12.5px] font-semibold disabled:opacity-50" style={{ color: 'var(--text-soft)' }} title="Not making this one: it leaves your saved scripts">
+      <button type="button" onClick={onDelete} disabled={busy} className="inline-flex items-center gap-1 text-[13px] font-semibold disabled:opacity-50" style={{ color: 'var(--text-soft)' }} title="Not making this one: it leaves your saved scripts">
         <Trash2 size={12} /> Delete
       </button>
       {busy && <Loader2 size={12} className="animate-spin" style={{ color: 'var(--text-soft)' }} />}
@@ -137,7 +137,7 @@ export default function TrybeSavedScripts({ refreshKey = 0, brandId, brandName }
   return (
     <section className="rounded-2xl border p-5" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2 className="text-[18px] font-bold inline-flex items-center gap-2"><Bookmark size={17} style={{ color: PURPLE }} /> {brandId ? `Quick script sets${brandName ? ` for ${brandName}` : ''}` : 'Your saved scripts'}</h2>
+        <h2 className="text-[18px] font-semibold inline-flex items-center gap-2"><Bookmark size={17} style={{ color: PURPLE }} /> {brandId ? `Quick script sets${brandName ? ` for ${brandName}` : ''}` : 'Your saved scripts'}</h2>
         {shown && shown.length > 0 && <span className="text-[13px]" style={soft}>{total} script{total === 1 ? '' : 's'} to shoot, in {shown.length} set{shown.length === 1 ? '' : 's'}</span>}
       </div>
       <p className="text-[13px] mt-1" style={soft}>Every set Brand scripts writes stays here, after a refresh too, until you clear it. Tick Shot it when you have filmed one, or Delete one you will not make.</p>
@@ -174,7 +174,7 @@ export default function TrybeSavedScripts({ refreshKey = 0, brandId, brandName }
                         onCopy={() => { void navigator.clipboard.writeText(ideaText(v, i + 1)).then(() => { setCopied(`${s.id}:${i}`); setTimeout(() => setCopied(null), 2000) }, () => toast.error('Could not copy. Select the text instead.')) }}
                         onFilm={() => setFilming({ title: `${i + 1}. ${v.angle || HOOK_STYLE_WORDS[v.style]}`, say: v.say?.length ? v.say : [v.hook, ...v.beats].filter(Boolean), broll: v.broll || [], shot: v.shot || null, forBrief: v.forBrief || null, onScreen: v.onScreen || null })}
                         footer={<>
-                          {v.forBrief && <p className="mt-1.5 text-[12.5px]" style={{ color: GREEN }}>For the brief: {v.forBrief}</p>}
+                          {v.forBrief && <p className="mt-1.5 text-[13px]" style={{ color: GREEN }}>For the brief: {v.forBrief}</p>}
                           <ScriptDoneBar busy={busy === s.id || !!busy?.startsWith(`${s.id}:`)} onShot={() => void clearOne(s, i, 'shot')} onDelete={() => void clearOne(s, i, 'delete')} />
                         </>} />
                     ))}

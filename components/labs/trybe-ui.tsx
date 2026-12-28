@@ -123,7 +123,7 @@ export function Section({ title, aside, children, id }: { title: string; aside?:
   return (
     <section id={id} className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between gap-3 flex-wrap">
-        <h3 className="text-[15px] font-bold" style={{ ...ui.text, ...ui.num, letterSpacing: '-0.01em' }}>{title}</h3>
+        <h3 className="text-[15px] font-semibold" style={{ ...ui.text, ...ui.num, letterSpacing: '-0.01em' }}>{title}</h3>
         {aside && <div className="text-[12px]" style={ui.soft}>{aside}</div>}
       </div>
       {children}
@@ -140,7 +140,7 @@ export function Tag({ children, tone = 'plain', title }: { children: ReactNode; 
     : { background: 'var(--surface-2)', color: 'var(--text-2)' }
   const dot = tone === 'good' ? GRADE.strong.color : tone === 'warn' ? GRADE.fair.color : tone === 'bad' ? GRADE.weak.color : null
   return (
-    <span title={title} className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-[3px] text-[11.5px] font-semibold whitespace-nowrap" style={s}>
+    <span title={title} className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-[3px] text-[12px] font-semibold whitespace-nowrap" style={s}>
       {dot && <span aria-hidden="true" className="inline-block w-1.5 h-1.5 rounded-full" style={{ background: dot }} />}
       {children}
     </span>
@@ -173,8 +173,8 @@ export function ScoreRing({ score, size = 112, label, muted = false }: { score: 
         )}
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="font-bold leading-none" style={{ ...ui.num, ...ui.text, fontSize: size * 0.3 }}>{score ?? '?'}</span>
-        {label && <span className="text-[10.5px] font-semibold uppercase mt-1" style={{ ...ui.soft, letterSpacing: '0.08em' }}>{label}</span>}
+        <span className="font-semibold leading-none" style={{ ...ui.num, ...ui.text, fontSize: size * 0.3 }}>{score ?? '?'}</span>
+        {label && <span className="text-[11px] font-semibold mt-1" style={{ ...ui.soft }}>{label}</span>}
       </div>
     </div>
   )
@@ -184,8 +184,8 @@ export function ScoreRing({ score, size = 112, label, muted = false }: { score: 
 export function Figure({ label, value, sub, tone }: { label: string; value: ReactNode; sub?: ReactNode; tone?: Grade }) {
   return (
     <div className="flex flex-col gap-1 min-w-0">
-      <span className="text-[11px] font-semibold uppercase" style={{ ...ui.soft, letterSpacing: '0.07em' }}>{label}</span>
-      <span className="text-[22px] font-bold leading-tight flex items-center gap-2" style={{ ...ui.num, ...ui.text }}>
+      <span className="text-[11px] font-semibold" style={{ ...ui.soft }}>{label}</span>
+      <span className="text-[22px] font-semibold leading-tight flex items-center gap-2" style={{ ...ui.num, ...ui.text }}>
         {tone && tone !== 'unknown' && <span aria-hidden="true" className="inline-block w-2 h-2 rounded-full" style={{ background: GRADE[tone].color }} />}
         {value}
       </span>

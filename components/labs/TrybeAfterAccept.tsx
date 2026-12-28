@@ -17,7 +17,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
-import { Loader2, Send, Sparkles, AlertTriangle, RotateCcw, PlayCircle, ExternalLink } from 'lucide-react'
+import { Loader2, Send, AlertTriangle, RotateCcw, PlayCircle, ExternalLink, PenLine } from 'lucide-react'
 import { requestTrybeApi } from '@/lib/extension-frame'
 import { listOf, readMessage } from '@/components/labs/TrybeInbox'
 import { afterAccept, readChat, type VideoPlan, type ChatRead, type AfterState } from '@/lib/trybe-playbook'
@@ -194,7 +194,7 @@ export default function TrybeAfterAccept({ b, chatId, lastAt, me, myName, canSen
         <div className="flex flex-wrap items-center gap-2 mt-2">
           <button onClick={() => void write(st.state === 'send_first' ? 'kickoff' : 'followup')} disabled={writing || !canSend} className={btn} style={{ background: PURPLE, color: '#fff' }}
             title={canSend ? undefined : 'SCOUT on TRYBE is needed to send it from here.'}>
-            {writing ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />} {st.state === 'send_first' ? 'Write the first message' : 'Write a follow up'}
+            {writing ? <Loader2 size={12} className="animate-spin" /> : <PenLine size={12} />} {st.state === 'send_first' ? 'Write the first message' : 'Write a follow up'}
           </button>
         </div>
       )}

@@ -41,10 +41,10 @@ const secs = (n: number | null) => (n == null ? 'not read' : `${n.toFixed(1)}s`)
 
 function Move({ now, before, about }: { now: number | null; before: number | null; about?: boolean }) {
   const c = changePct(now, before)
-  if (c == null) return <span className="text-[11.5px]" style={soft}>no change to show</span>
+  if (c == null) return <span className="text-[12px]" style={soft}>no change to show</span>
   const up = c >= 0
   return (
-    <span className="text-[11.5px] font-semibold inline-flex items-center gap-0.5 tabular-nums" style={{ color: up ? GREEN : RED }} title={about ? 'Worked back from the impressions, so close rather than exact.' : undefined}>
+    <span className="text-[12px] font-semibold inline-flex items-center gap-0.5 tabular-nums" style={{ color: up ? GREEN : RED }} title={about ? 'Worked back from the impressions, so close rather than exact.' : undefined}>
       {up ? <ArrowUp size={11} /> : <ArrowDown size={11} />}{about ? 'about ' : ''}{Math.abs(c)}%
     </span>
   )
@@ -71,8 +71,8 @@ export default function TrybeAdsStrip({ canRead }: { canRead: boolean }) {
   const { now, before, note, loading } = state
   const tile = (label: string, value: string, color: string) => (
     <div className="min-w-0">
-      <p className="text-[10.5px] font-bold uppercase" style={{ color: 'var(--text-3)', letterSpacing: '0.08em' }}>{label}</p>
-      <p className="text-[19px] font-bold tabular-nums leading-tight" style={{ color }}>{value}</p>
+      <p className="text-[11px] font-semibold" style={{ color: 'var(--text-3)' }}>{label}</p>
+      <p className="text-[19px] font-semibold tabular-nums leading-tight" style={{ color }}>{value}</p>
     </div>
   )
   return (
@@ -85,9 +85,9 @@ export default function TrybeAdsStrip({ canRead }: { canRead: boolean }) {
           {tile('Clicks', count(now?.clicks ?? null), '#BE185D')}
         </div>
         <div className="flex-1 min-w-[16rem] rounded-xl border px-3 py-2 grid grid-cols-3 gap-3" style={{ borderColor: 'var(--border-2)' }}>
-          <div><p className="text-[10.5px] font-bold uppercase" style={soft}>Hook rate</p><p className="text-[17px] font-bold tabular-nums">{pct(now?.hookRate ?? null)}</p><Move now={now?.hookRate ?? null} before={before?.hookRate ?? null} about /></div>
-          <div><p className="text-[10.5px] font-bold uppercase" style={soft}>Avg watch</p><p className="text-[17px] font-bold tabular-nums">{secs(now?.avgWatchSec ?? null)}</p><Move now={now?.avgWatchSec ?? null} before={before?.avgWatchSec ?? null} about /></div>
-          <div><p className="text-[10.5px] font-bold uppercase" style={soft}>CTR</p><p className="text-[17px] font-bold tabular-nums">{pct(now?.ctr ?? null)}</p><Move now={now?.ctr ?? null} before={before?.ctr ?? null} /></div>
+          <div><p className="text-[11px] font-semibold" style={soft}>Hook rate</p><p className="text-[17px] font-semibold tabular-nums">{pct(now?.hookRate ?? null)}</p><Move now={now?.hookRate ?? null} before={before?.hookRate ?? null} about /></div>
+          <div><p className="text-[11px] font-semibold" style={soft}>Avg watch</p><p className="text-[17px] font-semibold tabular-nums">{secs(now?.avgWatchSec ?? null)}</p><Move now={now?.avgWatchSec ?? null} before={before?.avgWatchSec ?? null} about /></div>
+          <div><p className="text-[11px] font-semibold" style={soft}>CTR</p><p className="text-[17px] font-semibold tabular-nums">{pct(now?.ctr ?? null)}</p><Move now={now?.ctr ?? null} before={before?.ctr ?? null} /></div>
         </div>
         <div className="flex items-center gap-2">
           <span className="text-[13px] font-semibold" style={{ color: 'var(--text)' }}>{COMPARES[0].label}</span>
@@ -96,7 +96,7 @@ export default function TrybeAdsStrip({ canRead }: { canRead: boolean }) {
           </button>
         </div>
       </div>
-      {now && <p className="text-[11.5px] mt-2" style={soft}>The last 7 days on TRYBE against the 7 before. Earned, impressions and clicks are for that window; live ads is how many run now.</p>}
+      {now && <p className="text-[12px] mt-2" style={soft}>The last 7 days on TRYBE against the 7 before. Earned, impressions and clicks are for that window; live ads is how many run now.</p>}
       {note && <p className="text-[12px] mt-1.5" style={{ color: AMBER }}>{note}</p>}
     </section>
   )

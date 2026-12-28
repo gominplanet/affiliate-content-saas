@@ -174,33 +174,33 @@ export default function TrybeRanking({ canRead }: { canRead: boolean }) {
       <div className="flex items-start gap-3">
         <Trophy className="w-5 h-5 mt-0.5 shrink-0" style={{ color: '#7c3aed' }} />
         <div>
-          <p id="mvp-creator-ranking" className="text-[15px] font-semibold">MVP creator ranking <span className="ml-1 rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide align-middle" style={{ background: '#ede9fe', color: '#6d28d9' }}>Labs</span></p>
-          <p className="text-[12.5px] mt-0.5" style={soft}>
+          <p id="mvp-creator-ranking" className="text-[15px] font-semibold">MVP creator ranking <span className="ml-1 rounded px-1.5 py-0.5 text-[10px] font-semibold align-middle" style={{ background: '#ede9fe', color: '#6d28d9' }}>Labs</span></p>
+          <p className="text-[13px] mt-0.5" style={soft}>
             Your place among MVP members who share their TRYBE sales, ranked by their sales in the last 30 days as TRYBE shows them. Only members who share their own numbers see it.
           </p>
         </div>
       </div>
 
-      {loadError && <p className="text-[12.5px] font-semibold" style={{ color: '#b45309' }}>{loadError}</p>}
-      {!status && !loadError && <p className="text-[12.5px] inline-flex items-center gap-2" style={soft}><Loader2 className="w-4 h-4 animate-spin" /> Loading the ranking&hellip;</p>}
+      {loadError && <p className="text-[13px] font-semibold" style={{ color: '#b45309' }}>{loadError}</p>}
+      {!status && !loadError && <p className="text-[13px] inline-flex items-center gap-2" style={soft}><Loader2 className="w-4 h-4 animate-spin" /> Loading the ranking&hellip;</p>}
 
       {status && !status.joined && (
         <div className="space-y-3">
-          <ul className="space-y-1.5 text-[12.5px] list-disc pl-5">
+          <ul className="space-y-1.5 text-[13px] list-disc pl-5">
             {RANK_CONSENT.map((line) => <li key={line}>{line}</li>)}
             <li>Only sales TRYBE itself shows you are used. Brands that pay you on ad spend show no sales and add nothing. If TRYBE shows no sales, you are not placed and nothing is kept.</li>
           </ul>
-          <p className="text-[12.5px]" style={soft}>{status.sharing ? `${status.sharing.toLocaleString('en-US')} member${status.sharing === 1 ? '' : 's'} share${status.sharing === 1 ? 's' : ''} their numbers so far.` : 'Nobody shares their numbers yet. You would be the first.'}</p>
-          {!canRead && <p className="text-[12.5px] font-semibold" style={{ color: '#b45309' }}>Joining needs SCOUT on this computer, allowed on TRYBE, so it can read your own TRYBE.</p>}
+          <p className="text-[13px]" style={soft}>{status.sharing ? `${status.sharing.toLocaleString('en-US')} member${status.sharing === 1 ? '' : 's'} share${status.sharing === 1 ? 's' : ''} their numbers so far.` : 'Nobody shares their numbers yet. You would be the first.'}</p>
+          {!canRead && <p className="text-[13px] font-semibold" style={{ color: '#b45309' }}>Joining needs SCOUT on this computer, allowed on TRYBE, so it can read your own TRYBE.</p>}
           <div className="grid gap-2 sm:grid-cols-2 max-w-xl">
-            <label className="text-[12.5px] font-semibold">Your TRYBE name
+            <label className="text-[13px] font-semibold">Your TRYBE name
               <input value={typed.name} onChange={(e) => setTyped({ ...typed, name: e.target.value.slice(0, 80) })} placeholder="As it shows on TRYBE" className="mt-1 w-full rounded-lg border px-2.5 py-1.5 text-[13px] font-normal" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }} />
             </label>
-            <label className="text-[12.5px] font-semibold">Your TRYBE @username
+            <label className="text-[13px] font-semibold">Your TRYBE @username
               <input value={typed.username} onChange={(e) => setTyped({ ...typed, username: e.target.value.slice(0, 41) })} placeholder="@yourname" className="mt-1 w-full rounded-lg border px-2.5 py-1.5 text-[13px] font-normal" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }} />
             </label>
           </div>
-          <p className="text-[11.5px]" style={soft}>TRYBE does not tell MVP who you are, so other members see your name and @username as you type them here.{filledFrom && filledFrom !== 'none' ? ` The @username was filled in from ${filledFrom}.` : ''}</p>
+          <p className="text-[12px]" style={soft}>TRYBE does not tell MVP who you are, so other members see your name and @username as you type them here.{filledFrom && filledFrom !== 'none' ? ` The @username was filled in from ${filledFrom}.` : ''}</p>
           <label className="flex items-start gap-2 text-[13px]">
             <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-1" />
             <span>I agree to share these, and I can leave at any time.</span>
@@ -216,23 +216,23 @@ export default function TrybeRanking({ canRead }: { canRead: boolean }) {
         <div className="space-y-3">
           {board.place != null ? (
             <div className="rounded-xl px-4 py-3" style={{ background: '#f5f3ff', color: '#3b0764' }}>
-              <p className="text-[22px] font-bold tabular-nums leading-tight">{ordinal(board.place)} <span className="text-[14px] font-semibold">of {board.of.toLocaleString('en-US')} member{board.of === 1 ? '' : 's'} who share their numbers</span></p>
-              {board.top != null && board.of >= 10 && <p className="text-[12.5px] font-semibold mt-0.5">Top {board.top}%</p>}
-              {board.mySales != null && <p className="text-[12.5px] mt-1">Your sales in the last 30 days: <span className="font-semibold tabular-nums">{money(board.mySales)}</span>, as your TRYBE showed them{board.myReadAt ? ` on ${new Date(board.myReadAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : ''}. Only you see this number.</p>}
-              {board.myFrom && <p className="text-[11.5px] mt-1">From {board.myFrom}.</p>}
+              <p className="text-[22px] font-semibold tabular-nums leading-tight">{ordinal(board.place)} <span className="text-[14px] font-semibold">of {board.of.toLocaleString('en-US')} member{board.of === 1 ? '' : 's'} who share their numbers</span></p>
+              {board.top != null && board.of >= 10 && <p className="text-[13px] font-semibold mt-0.5">Top {board.top}%</p>}
+              {board.mySales != null && <p className="text-[13px] mt-1">Your sales in the last 30 days: <span className="font-semibold tabular-nums">{money(board.mySales)}</span>, as your TRYBE showed them{board.myReadAt ? ` on ${new Date(board.myReadAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : ''}. Only you see this number.</p>}
+              {board.myFrom && <p className="text-[12px] mt-1">From {board.myFrom}.</p>}
             </div>
           ) : (
-            <p className="text-[12.5px] font-semibold" style={{ color: '#b45309' }}>{board.stale ? `Your number is more than ${RANK_FRESH_DAYS} days old, so you are not placed until SCOUT reads it again.` : 'You are in, but MVP has no number for you yet.'} Press Read again.</p>
+            <p className="text-[13px] font-semibold" style={{ color: '#b45309' }}>{board.stale ? `Your number is more than ${RANK_FRESH_DAYS} days old, so you are not placed until SCOUT reads it again.` : 'You are in, but MVP has no number for you yet.'} Press Read again.</p>
           )}
           <div className="flex flex-wrap gap-2">
-            <button onClick={() => readAndSave('read', { name: board.myName || '', username: board.myUsername || '' })} disabled={!canRead || !!busy} className="inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-[12.5px] font-semibold disabled:opacity-50" style={{ borderColor: 'var(--border)' }}>
+            <button onClick={() => readAndSave('read', { name: board.myName || '', username: board.myUsername || '' })} disabled={!canRead || !!busy} className="inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-[13px] font-semibold disabled:opacity-50" style={{ borderColor: 'var(--border)' }}>
               {busy === 'read' ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
               {busy === 'read' ? 'Reading your TRYBE\u2026' : 'Read again'}
             </button>
             {!confirmLeave ? (
-              <button onClick={() => setConfirmLeave(true)} disabled={!!busy} className="rounded-lg border px-3 py-1.5 text-[12.5px] font-semibold disabled:opacity-50" style={{ borderColor: 'var(--border)' }}>Leave the ranking</button>
+              <button onClick={() => setConfirmLeave(true)} disabled={!!busy} className="rounded-lg border px-3 py-1.5 text-[13px] font-semibold disabled:opacity-50" style={{ borderColor: 'var(--border)' }}>Leave the ranking</button>
             ) : (
-              <span className="inline-flex items-center gap-2 text-[12.5px]">
+              <span className="inline-flex items-center gap-2 text-[13px]">
                 Delete your row and leave?
                 <button onClick={leave} disabled={!!busy} className="rounded-lg px-3 py-1.5 font-semibold text-white disabled:opacity-50" style={{ background: '#b91c1c' }}>{busy === 'leave' ? 'Leaving\u2026' : 'Yes, leave'}</button>
                 <button onClick={() => setConfirmLeave(false)} disabled={!!busy} className="rounded-lg border px-3 py-1.5 font-semibold" style={{ borderColor: 'var(--border)' }}>Stay</button>
@@ -241,7 +241,7 @@ export default function TrybeRanking({ canRead }: { canRead: boolean }) {
           </div>
           {board.rows.length > 0 && (
             <div className="overflow-x-auto">
-              <table className="w-full text-[12.5px]">
+              <table className="w-full text-[13px]">
                 <thead>
                   <tr className="text-left" style={soft}>
                     <th className="py-1 pr-3 font-semibold">#</th>
@@ -261,16 +261,16 @@ export default function TrybeRanking({ canRead }: { canRead: boolean }) {
                   ))}
                 </tbody>
               </table>
-              {board.of > board.rows.length && <p className="text-[11.5px] mt-1" style={soft}>Showing the top {board.rows.filter((r) => !r.me || r.place <= 100).length} of {board.of.toLocaleString('en-US')}.</p>}
+              {board.of > board.rows.length && <p className="text-[12px] mt-1" style={soft}>Showing the top {board.rows.filter((r) => !r.me || r.place <= 100).length} of {board.of.toLocaleString('en-US')}.</p>}
             </div>
           )}
-          <p className="text-[11.5px]" style={soft}>Other members&rsquo; sales show as a range. Numbers come from each member&rsquo;s own TRYBE, read by their SCOUT. A number older than {RANK_FRESH_DAYS} days leaves the list until it is read again.</p>
+          <p className="text-[12px]" style={soft}>Other members&rsquo; sales show as a range. Numbers come from each member&rsquo;s own TRYBE, read by their SCOUT. A number older than {RANK_FRESH_DAYS} days leaves the list until it is read again.</p>
         </div>
       )}
 
-      {problem && <p className="text-[12.5px] font-semibold" style={{ color: '#b45309' }}>{problem}</p>}
-      {done && !problem && <p className="text-[12.5px] font-semibold" style={{ color: '#15803d' }}>{done}</p>}
-      {detail && <p className="text-[11.5px] break-words" style={soft}>{detail}</p>}
+      {problem && <p className="text-[13px] font-semibold" style={{ color: '#b45309' }}>{problem}</p>}
+      {done && !problem && <p className="text-[13px] font-semibold" style={{ color: '#15803d' }}>{done}</p>}
+      {detail && <p className="text-[12px] break-words" style={soft}>{detail}</p>}
     </section>
   )
 }

@@ -131,19 +131,19 @@ export default function TrybeAdsGallery({ isAdmin, scoutVersion, canRead, topBra
   }, [data])
 
   const soft = { color: 'var(--text-soft)' }
-  const chip = (on: boolean) => ({ className: 'rounded-full px-3 py-1 text-[12.5px] font-semibold border', style: on ? { background: 'rgb(var(--brand-rgb) / 0.10)', color: PURPLE, borderColor: 'transparent' } : { borderColor: 'var(--border)', color: 'var(--text)' } })
+  const chip = (on: boolean) => ({ className: 'rounded-full px-3 py-1 text-[13px] font-semibold border', style: on ? { background: 'rgb(var(--brand-rgb) / 0.10)', color: PURPLE, borderColor: 'transparent' } : { borderColor: 'var(--border)', color: 'var(--text)' } })
 
   return (
     <section id="ww-ads" className="space-y-3 scroll-mt-24" aria-label="TRYBE brands' longest running Meta ads">
       <div className="flex flex-wrap items-baseline gap-2">
-        <h2 className="text-[22px] font-bold tracking-tight">TRYBE brands&rsquo; longest running Meta ads</h2>
+        <h2 className="text-[22px] font-semibold tracking-tight">TRYBE brands&rsquo; longest running Meta ads</h2>
         {data && data.ads.length > 0 && <span className="text-[12px] font-semibold rounded-full px-2 py-0.5" style={{ background: 'rgba(219,39,119,0.10)', color: PINK }}>{inCat.length} ad cards</span>}
         {data?.at && <span className="text-[12px] font-semibold rounded-full px-2 py-0.5" style={{ background: 'var(--surface-2)', color: 'var(--text-2)' }}>Read {new Date(data.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>}
       </div>
       <p className="text-[13px]" style={soft}>A brand keeps paying for an ad that sells, so the longer an ad runs, the better its video, its hook and its call to action are working. These are the ads TRYBE brands run on Facebook and Instagram, longest running first, copied from Meta&rsquo;s public Ad Library by the MVP team&rsquo;s SCOUT. Only ads the brand runs itself, or a creator runs in paid partnership with it, are shown. Days are counted to when MVP read each ad. Each card links to the ad on Meta.</p>
 
       {isAdmin && (
-        <div className="rounded-xl border border-dashed px-3 py-2.5 text-[12.5px] flex flex-wrap items-center gap-2" style={{ borderColor: 'var(--border)' }}>
+        <div className="rounded-xl border border-dashed px-3 py-2.5 text-[13px] flex flex-wrap items-center gap-2" style={{ borderColor: 'var(--border)' }}>
           <span className="font-semibold">Admin</span>
           {!canRead ? <span style={{ color: AMBER }}>Allow SCOUT on TRYBE first (top of this page).</span>
             : !canCards ? <span style={{ color: AMBER }}>Copying the ads needs SCOUT {SCOUT_META_CARDS_MIN_VERSION}. Yours is {scoutVersion || 'unknown'}; the counts still work.</span>
@@ -209,8 +209,8 @@ export default function TrybeAdsGallery({ isAdmin, scoutVersion, canRead, topBra
 function Stat({ color, big, label }: { color: string; big: string; label: string }) {
   return (
     <div className="rounded-2xl border px-4 py-3" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
-      <p className="text-[24px] font-bold leading-tight tabular-nums" style={{ color }}>{big}</p>
-      <p className="text-[12.5px] mt-0.5" style={{ color: 'var(--text-soft)' }}>{label}</p>
+      <p className="text-[24px] font-semibold leading-tight tabular-nums" style={{ color }}>{big}</p>
+      <p className="text-[13px] mt-0.5" style={{ color: 'var(--text-soft)' }}>{label}</p>
     </div>
   )
 }
@@ -232,28 +232,28 @@ function AdCard({ ad, now }: { ad: MetaAd; now: number }) {
           ? <img src={ad.preview!} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBad(true)} className="absolute inset-0 w-full h-full object-cover" />
           : (
             <div className="p-4 min-h-[11rem] flex flex-col justify-center">
-              <span className="w-10 h-10 rounded-xl inline-flex items-center justify-center text-[17px] font-bold mb-3" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: PURPLE }}>{(ad.brand.trim()[0] || '?').toUpperCase()}</span>
+              <span className="w-10 h-10 rounded-xl inline-flex items-center justify-center text-[17px] font-semibold mb-3" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: PURPLE }}>{(ad.brand.trim()[0] || '?').toUpperCase()}</span>
               <p className="text-[12px] font-semibold" style={{ color: PINK }}>Caption</p>
               <p className="text-[15px] font-semibold leading-snug line-clamp-6" style={{ color: 'var(--text)' }}>{ad.opening ? `“${ad.opening}”` : 'Meta showed no words for this ad.'}</p>
             </div>
           )}
-        {ad.video && <span className="absolute top-2 right-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: 'rgba(0,0,0,0.65)', color: '#fff' }}><Play size={10} /> Video</span>}
+        {ad.video && <span className="absolute top-2 right-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: 'rgba(0,0,0,0.65)', color: '#fff' }}><Play size={10} /> Video</span>}
       </div>
       <div className="p-3 flex-1 flex flex-col gap-1">
-        <p className="text-[12.5px] font-bold" style={{ color: days != null && days >= LONG_RUN_DAYS ? GREEN : 'var(--text)' }}>
+        <p className="text-[13px] font-semibold" style={{ color: days != null && days >= LONG_RUN_DAYS ? GREEN : 'var(--text)' }}>
           {days != null ? `Running ${days} day${days === 1 ? '' : 's'}${asOf}` : ad.startedText ? `Started ${ad.startedText}` : 'Start date not shown'}
         </p>
         {/* THE HOOK IS WHAT IS SAID (Seb, 2026-10-24): the video's first
             spoken sentence, heard by MVP; the caption is said apart. */}
-        {ad.spoken && <p className="text-[13.5px] font-semibold leading-snug line-clamp-3"><span style={{ color: PURPLE }}>Says </span>&ldquo;{ad.spoken}&rdquo;</p>}
+        {ad.spoken && <p className="text-[13px] font-semibold leading-snug line-clamp-3"><span style={{ color: PURPLE }}>Says </span>&ldquo;{ad.spoken}&rdquo;</p>}
         {ad.heard === 'none' && <p className="text-[12px]" style={{ color: 'var(--text-soft)' }}>Says no words: music or text on screen.</p>}
         {ad.heard === 'waiting' && <p className="text-[12px]" style={{ color: 'var(--text-soft)' }}>What it says: MVP listens to it soon.</p>}
-        {pic && ad.opening && <p className="text-[12.5px] leading-snug line-clamp-2"><span className="font-semibold" style={{ color: PINK }}>Caption </span>&ldquo;{ad.opening}&rdquo;</p>}
-        {closing && <p className="text-[12.5px] leading-snug line-clamp-2"><span className="font-semibold" style={{ color: PINK }}>Caption ends </span>&ldquo;{closing}&rdquo;</p>}
+        {pic && ad.opening && <p className="text-[13px] leading-snug line-clamp-2"><span className="font-semibold" style={{ color: PINK }}>Caption </span>&ldquo;{ad.opening}&rdquo;</p>}
+        {closing && <p className="text-[13px] leading-snug line-clamp-2"><span className="font-semibold" style={{ color: PINK }}>Caption ends </span>&ldquo;{closing}&rdquo;</p>}
         {(ad.cta || ad.link) && <p className="text-[12px]" style={{ color: 'var(--text-soft)' }}><span className="font-semibold" style={{ color: 'var(--text)' }}>Button:</span> {[ad.cta, ad.link ? `to ${ad.link}` : null].filter(Boolean).join(' ')}</p>}
-        <p className="text-[12.5px] font-bold">{ad.brand}</p>
+        <p className="text-[13px] font-semibold">{ad.brand}</p>
         {ad.page && ad.page.toLowerCase() !== ad.brand.toLowerCase() && <p className="text-[12px]" style={{ color: 'var(--text-soft)' }}>Run by {ad.page}</p>}
-        {ad.paid && <p className="text-[12px]"><span className="inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10.5px] font-bold" style={{ background: 'rgba(22,163,74,0.12)', color: GREEN }}><Handshake size={10} /> Paid partnership</span></p>}
+        {ad.paid && <p className="text-[12px]"><span className="inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[11px] font-semibold" style={{ background: 'rgba(22,163,74,0.12)', color: GREEN }}><Handshake size={10} /> Paid partnership</span></p>}
         <span className="mt-auto pt-1 inline-flex items-center gap-1 text-[12px] font-semibold" style={{ color: PURPLE }}>See it on Meta <ExternalLink size={11} /></span>
       </div>
     </a>

@@ -34,7 +34,7 @@ export default function TrybeCompare({ brands, onRemove, onClear }: { brands: Ar
         <ArrowLeftRight size={15} style={{ color: PURPLE }} />
         <div className="flex flex-wrap items-center gap-1.5 flex-1 min-w-0">
           {brands.map((b) => (
-            <span key={b.brand_id} className="inline-flex items-center gap-1 rounded-full pl-2.5 pr-1.5 py-0.5 text-[12.5px] font-semibold max-w-[12rem]" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: PURPLE }}>
+            <span key={b.brand_id} className="inline-flex items-center gap-1 rounded-full pl-2.5 pr-1.5 py-0.5 text-[13px] font-semibold max-w-[12rem]" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: PURPLE }}>
               <span className="truncate">{b.name}</span>
               <button onClick={() => onRemove(b.brand_id)} aria-label={`Take ${b.name} out of the comparison`}><X size={12} /></button>
             </span>
@@ -52,7 +52,7 @@ export default function TrybeCompare({ brands, onRemove, onClear }: { brands: Ar
           <div role="dialog" aria-modal="true" aria-label="Brands side by side" onClick={(e) => e.stopPropagation()}
             className="w-full sm:max-w-4xl max-h-[92vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl border" style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}>
             <div className="sticky top-0 z-10 flex items-center gap-2 px-5 py-3 border-b" style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}>
-              <h2 className="text-[17px] font-bold flex-1">Side by side</h2>
+              <h2 className="text-[17px] font-semibold flex-1">Side by side</h2>
               <button onClick={() => setOpen(false)} aria-label="Close" className="p-1 rounded-lg hover:bg-[var(--surface-2)]"><X size={18} /></button>
             </div>
             <div className="overflow-x-auto">
@@ -64,7 +64,7 @@ export default function TrybeCompare({ brands, onRemove, onClear }: { brands: Ar
                       <th key={b.brand_id} className="text-left px-3 py-3 align-bottom">
                         <span className="flex items-center gap-2">
                           <BrandMark name={b.name} website={b.website ?? null} size={30} />
-                          <span className="font-bold text-[14px] leading-tight">{b.name}</span>
+                          <span className="font-semibold text-[14px] leading-tight">{b.name}</span>
                         </span>
                       </th>
                     ))}
@@ -75,7 +75,7 @@ export default function TrybeCompare({ brands, onRemove, onClear }: { brands: Ar
                     <tr key={r.label} className="border-t" style={{ borderColor: 'var(--border)' }}>
                       <th scope="row" className="text-left px-4 py-2.5 align-top font-semibold">
                         {r.label}
-                        <span className="block text-[11.5px] font-normal leading-snug" style={soft}>{r.says}</span>
+                        <span className="block text-[12px] font-normal leading-snug" style={soft}>{r.says}</span>
                       </th>
                       {r.values.map((v, i) => {
                         const best = r.best === i

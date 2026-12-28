@@ -149,14 +149,14 @@ export default function TrybeTopBoard({ scoutOpens, actions, cats, kws, onScript
     return (
       <div className={`${card} p-5`} style={cardStyle}>
         <p className="text-[13px] inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={14} className="mt-0.5 shrink-0" /> {error}</p>
-        <button onClick={() => void load()} className="mt-2 inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-[12.5px] font-semibold" style={{ border: '1px solid var(--border)' }}><RotateCcw size={12} /> Try again</button>
+        <button onClick={() => void load()} className="mt-2 inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-[13px] font-semibold" style={{ border: '1px solid var(--border)' }}><RotateCcw size={12} /> Try again</button>
       </div>
     )
   }
   if (!board) return <p className="text-[13px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={13} className="animate-spin" /> Working out the Top 100 board from the days MVP saved...</p>
   if (!saved) {
     return (
-      <div className={`${card} p-5 text-[13.5px]`} style={{ ...cardStyle, ...soft }}>
+      <div className={`${card} p-5 text-[13px]`} style={{ ...cardStyle, ...soft }}>
         MVP has not saved a day of TRYBE&rsquo;s Top 100 yet. It saves one each day the MVP team reads the Top 100, and the board starts from the first.
       </div>
     )
@@ -172,7 +172,7 @@ export default function TrybeTopBoard({ scoutOpens, actions, cats, kws, onScript
     const f = fits[id]
     const look = FIT_LOOK[notFitOf(id) ? 'skip' : f?.word ?? 'unknown']
     return (
-      <span className="inline-flex items-center gap-1 text-[11.5px] font-bold rounded-full px-2 py-0.5 whitespace-nowrap" style={{ background: look.bg, color: look.fg }}>
+      <span className="inline-flex items-center gap-1 text-[12px] font-semibold rounded-full px-2 py-0.5 whitespace-nowrap" style={{ background: look.bg, color: look.fg }}>
         {fitLabel(id)}
       </span>
     )
@@ -204,7 +204,7 @@ export default function TrybeTopBoard({ scoutOpens, actions, cats, kws, onScript
           From TRYBE&rsquo;s Top 100, saved by MVP every day: {saved} saved day{saved === 1 ? '' : 's'} since {dayWords(board.days[0])}
           {board.notSaved > 0 ? `, ${board.notSaved} not saved` : ''}.
         </p>
-        <p className="ml-auto text-[12.5px] font-semibold" style={{ color: stale ? AMBER : 'var(--text-3)' }}>
+        <p className="ml-auto text-[13px] font-semibold" style={{ color: stale ? AMBER : 'var(--text-3)' }}>
           {stale ? `Last saved ${dayWords(board.latest)}: no newer day was saved yet` : `Last saved ${dayWords(board.latest)}`}
         </p>
       </div>
@@ -212,9 +212,9 @@ export default function TrybeTopBoard({ scoutOpens, actions, cats, kws, onScript
       <div data-tour="top-tiles" className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         {tiles.map((t) => (
           <div key={t.label} className={`${card} px-4 py-3`} style={cardStyle}>
-            <p className="text-[11.5px] font-bold uppercase tracking-wider" style={soft}>{t.label}</p>
-            <p className="text-[26px] font-bold leading-tight tabular-nums mt-1" style={{ color: t.color }}>{t.value}</p>
-            <p className="text-[12.5px]" style={soft}>{t.sub}</p>
+            <p className="text-[12px] font-semibold" style={soft}>{t.label}</p>
+            <p className="text-[26px] font-semibold leading-tight tabular-nums mt-1" style={{ color: t.color }}>{t.value}</p>
+            <p className="text-[13px]" style={soft}>{t.sub}</p>
           </div>
         ))}
       </div>
@@ -223,8 +223,8 @@ export default function TrybeTopBoard({ scoutOpens, actions, cats, kws, onScript
         {/* A: worth contacting this week. */}
         <div data-tour="top-worth" className={`${card} overflow-hidden`} style={cardStyle}>
           <div className="px-4 py-3 border-b" style={{ borderColor: 'var(--border)' }}>
-            <h3 className="text-[16px] font-bold">Worth contacting this week</h3>
-            <p className="text-[12.5px]" style={soft}>Rising in the Top 100, a fit for you, and you have not asked yet</p>
+            <h3 className="text-[16px] font-semibold">Worth contacting this week</h3>
+            <p className="text-[13px]" style={soft}>Rising in the Top 100, a fit for you, and you have not asked yet</p>
           </div>
           {picks.length === 0 ? (
             <p className="px-4 py-4 text-[13px]" style={soft}>
@@ -233,11 +233,11 @@ export default function TrybeTopBoard({ scoutOpens, actions, cats, kws, onScript
           ) : picks.map((b) => (
             <div key={b.id} className="px-4 py-3 border-t first:border-t-0 space-y-1.5" style={{ borderColor: 'var(--border)' }}>
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <BrandName id={b.id} name={name(b.id)} className="text-[15px] font-bold" />
-                <span className="text-[13px] font-bold tabular-nums" style={{ color: b.kind === 'new' ? BLUE : GREEN }}>{moveWords(b)}</span>
-                <span className="text-[12.5px] tabular-nums" style={soft}>{placesWords(b)}</span>
-                {b.back && b.kind !== 'new' && <span className="text-[11px] font-bold rounded-full px-2 py-0.5" style={{ background: 'rgb(194 65 12 / 0.12)', color: ORANGE }}>Back after a gap</span>}
-                <span className="ml-auto inline-flex items-center gap-1.5">{fits[b.id]?.niche && <span className="text-[11px] font-bold rounded-full px-2 py-0.5" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: ACCENT }}>In your niche</span>}{fitPill(b.id)}</span>
+                <BrandName id={b.id} name={name(b.id)} className="text-[15px] font-semibold" />
+                <span className="text-[13px] font-semibold tabular-nums" style={{ color: b.kind === 'new' ? BLUE : GREEN }}>{moveWords(b)}</span>
+                <span className="text-[13px] tabular-nums" style={soft}>{placesWords(b)}</span>
+                {b.back && b.kind !== 'new' && <span className="text-[11px] font-semibold rounded-full px-2 py-0.5" style={{ background: 'rgb(194 65 12 / 0.12)', color: ORANGE }}>Back after a gap</span>}
+                <span className="ml-auto inline-flex items-center gap-1.5">{fits[b.id]?.niche && <span className="text-[11px] font-semibold rounded-full px-2 py-0.5" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: ACCENT }}>In your niche</span>}{fitPill(b.id)}</span>
               </div>
               <p className="text-[13px] leading-snug" style={{ color: 'var(--text-2)' }}>{whyLine(b, saved, fits[b.id]?.reasons)}</p>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
@@ -245,7 +245,7 @@ export default function TrybeTopBoard({ scoutOpens, actions, cats, kws, onScript
                     buttons to the top 100 board too"): written, it stays here with Send now. */}
                 {actions && !blockedOf(b.id) && <RowAction id={b.id} name={name(b.id)} actions={actions} />}
                 {onScripts && (
-                  <button onClick={() => onScripts(b.id, name(b.id))} className="inline-flex items-center gap-1 text-[12.5px] font-semibold" style={{ color: ACCENT }}>
+                  <button onClick={() => onScripts(b.id, name(b.id))} className="inline-flex items-center gap-1 text-[13px] font-semibold" style={{ color: ACCENT }}>
                     <Clapperboard size={12} /> Write scripts
                   </button>
                 )}
@@ -258,31 +258,31 @@ export default function TrybeTopBoard({ scoutOpens, actions, cats, kws, onScript
         {/* C: the race. */}
         <div data-tour="top-race" className={`${card} p-4 space-y-3`} style={cardStyle}>
           <div>
-            <h3 className="text-[16px] font-bold">The race</h3>
-            <p className="text-[12.5px]" style={soft}>Points for every saved day in the Top 100: #1 earns 100, #100 earns 1</p>
+            <h3 className="text-[16px] font-semibold">The race</h3>
+            <p className="text-[13px]" style={soft}>Points for every saved day in the Top 100: #1 earns 100, #100 earns 1</p>
           </div>
           <div className="flex items-center gap-2">
             <button onClick={() => setDay(Math.max(0, idx - 1))} disabled={idx <= 0} aria-label="One saved day back" className="w-8 h-8 rounded-lg border grid place-items-center disabled:opacity-40" style={{ borderColor: 'var(--border)' }}><ChevronLeft size={15} /></button>
             <input type="range" min={0} max={saved - 1} value={idx} onChange={(e) => setDay(Number(e.target.value))} aria-label="Saved day" className="flex-1" style={{ accentColor: 'var(--accent)' }} />
             <button onClick={() => setDay(Math.min(saved - 1, idx + 1))} disabled={idx >= saved - 1} aria-label="One saved day forward" className="w-8 h-8 rounded-lg border grid place-items-center disabled:opacity-40" style={{ borderColor: 'var(--border)' }}><ChevronRight size={15} /></button>
-            <span className="min-w-[6.5rem] text-right text-[13px] font-bold tabular-nums">Day {idx + 1} · {dayWords(board.days[idx])}</span>
+            <span className="min-w-[6.5rem] text-right text-[13px] font-semibold tabular-nums">Day {idx + 1} · {dayWords(board.days[idx])}</span>
           </div>
           <ol className="space-y-1.5">
             {race.map((r, i) => {
               const look = FIT_LOOK[fitOf(r.b.id) ?? 'unknown']
               return (
                 <li key={r.b.id} className="grid items-center gap-2" style={{ gridTemplateColumns: '1.5rem minmax(0, 8.5rem) minmax(0, 1fr) 3.5rem' }}>
-                  <span className="text-[12.5px] font-bold tabular-nums" style={soft}>{i + 1}</span>
+                  <span className="text-[13px] font-semibold tabular-nums" style={soft}>{i + 1}</span>
                   <BrandName id={r.b.id} name={name(r.b.id)} className="block max-w-full text-[13px] font-semibold truncate" />
                   <span className="h-5 rounded-md overflow-hidden" style={{ background: 'var(--surface-2)' }}>
                     <span className="block h-5 rounded-md motion-safe:transition-[width] motion-safe:duration-300" style={{ width: `${Math.max(1, (r.points / raceMax) * 100)}%`, background: look.bar }} />
                   </span>
-                  <span className="text-[12.5px] font-bold tabular-nums text-right">{r.points.toLocaleString()}</span>
+                  <span className="text-[13px] font-semibold tabular-nums text-right">{r.points.toLocaleString()}</span>
                 </li>
               )
             })}
           </ol>
-          <p className="text-[11.5px] flex flex-wrap gap-x-3 gap-y-1" style={soft}>
+          <p className="text-[12px] flex flex-wrap gap-x-3 gap-y-1" style={soft}>
             <span className="inline-flex items-center gap-1"><span className="inline-block w-3 h-2 rounded-sm" style={{ background: GREEN }} /> Strong pick</span>
             <span className="inline-flex items-center gap-1"><span className="inline-block w-3 h-2 rounded-sm" style={{ background: '#D97706' }} /> Worth a look</span>
             <span className="inline-flex items-center gap-1"><span className="inline-block w-3 h-2 rounded-sm" style={{ background: '#94A3B8' }} /> Skip, or not read yet</span>
@@ -299,16 +299,16 @@ export default function TrybeTopBoard({ scoutOpens, actions, cats, kws, onScript
             { title: 'New to the board', icon: Sparkles, color: BLUE, list: movers.fresh, none: 'No brand is new to the Top 100 this week.' },
           ].map((col) => (
             <div key={col.title} className={`${card} px-4 py-3`} style={cardStyle}>
-              <h3 className="text-[14.5px] font-bold inline-flex items-center gap-1.5" style={{ color: col.color }}><col.icon size={15} /> {col.title}</h3>
-              <p className="text-[11.5px] mb-1" style={soft}>Since {dayWords(board.weekDay)}</p>
-              {col.list.length === 0 ? <p className="text-[12.5px] py-2" style={soft}>{col.none}</p> : (
+              <h3 className="text-[14px] font-semibold inline-flex items-center gap-1.5" style={{ color: col.color }}><col.icon size={15} /> {col.title}</h3>
+              <p className="text-[12px] mb-1" style={soft}>Since {dayWords(board.weekDay)}</p>
+              {col.list.length === 0 ? <p className="text-[13px] py-2" style={soft}>{col.none}</p> : (
                 <ul>
                   {col.list.map((b) => (
                     <li key={b.id} className="flex items-center gap-2 py-1.5 border-t" style={{ borderColor: 'var(--border)' }}>
                       <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: FIT_LOOK[fitOf(b.id) ?? 'unknown'].bar }} title={fitLabel(b.id)} />
-                      <BrandName id={b.id} name={name(b.id)} className="block flex-1 min-w-0 truncate text-[13.5px] font-semibold" />
+                      <BrandName id={b.id} name={name(b.id)} className="block flex-1 min-w-0 truncate text-[13px] font-semibold" />
                       <span className="text-[12px] tabular-nums" style={soft}>{placesWords(b)}</span>
-                      <span className="min-w-[2.75rem] text-right text-[13px] font-bold tabular-nums" style={{ color: col.color }}>{moveWords(b)}</span>
+                      <span className="min-w-[2.75rem] text-right text-[13px] font-semibold tabular-nums" style={{ color: col.color }}>{moveWords(b)}</span>
                     </li>
                   ))}
                 </ul>
@@ -323,16 +323,16 @@ export default function TrybeTopBoard({ scoutOpens, actions, cats, kws, onScript
       {/* B: the leaderboard. */}
       <div className={`${card} p-4 space-y-3`} style={cardStyle}>
         <div>
-          <h3 className="text-[18px] font-bold tracking-tight">Leaderboard</h3>
-          <p className="text-[12.5px]" style={soft}>Every brand in the Top 100 on a saved day, ranked by score: its average points a saved day, so every day at #1 is 100.</p>
+          <h3 className="text-[18px] font-semibold tracking-tight">Leaderboard</h3>
+          <p className="text-[13px]" style={soft}>Every brand in the Top 100 on a saved day, ranked by score: its average points a saved day, so every day at #1 is 100.</p>
         </div>
         <div data-tour="top-filters" className="flex flex-wrap items-center gap-2">
           {PAYS.map((p) => (
             <button key={p.id} onClick={() => { setPay(p.id); setLimit(SHOWN) }} aria-pressed={pay === p.id}
-              className="rounded-full px-3 py-1 text-[12.5px] font-semibold border whitespace-nowrap"
+              className="rounded-full px-3 py-1 text-[13px] font-semibold border whitespace-nowrap"
               style={pay === p.id ? { background: 'rgb(var(--brand-rgb) / 0.10)', color: ACCENT, borderColor: 'transparent' } : { borderColor: 'var(--border)', color: 'var(--text)' }}>{p.label}</button>
           ))}
-          <label className="inline-flex items-center gap-1.5 text-[12.5px] ml-1">
+          <label className="inline-flex items-center gap-1.5 text-[13px] ml-1">
             <input type="checkbox" checked={openOnly} onChange={(e) => { setOpenOnly(e.target.checked); setLimit(SHOWN) }} style={{ accentColor: 'var(--accent)' }} /> Only brands I have not asked
           </label>
           {fitError && <span className="text-[12px] inline-flex items-center gap-1" style={{ color: AMBER }}><AlertTriangle size={12} /> Fit not read: {fitError}</span>}
@@ -340,7 +340,7 @@ export default function TrybeTopBoard({ scoutOpens, actions, cats, kws, onScript
         <div className="overflow-x-auto rounded-xl border" style={{ borderColor: 'var(--border)' }}>
           <table className="w-full min-w-[960px] text-[13px]">
             <thead>
-              <tr className="text-left text-[11px] font-bold uppercase tracking-wider" style={{ background: 'var(--surface-2)', color: 'var(--text-3)' }}>
+              <tr className="text-left text-[11px] font-semibold" style={{ background: 'var(--surface-2)', color: 'var(--text-3)' }}>
                 <th className="px-3 py-2">#</th><th className="px-3 py-2">Brand</th><th className="px-3 py-2">Score</th><th className="px-3 py-2">{saved} days</th>
                 <th className="px-3 py-2">Days in</th><th className="px-3 py-2">#1 days</th><th className="px-3 py-2">Best</th><th className="px-3 py-2">Today</th>
                 <th className="px-3 py-2">Pays</th><th className="px-3 py-2">Fit for you</th><th className="px-3 py-2">You</th>
@@ -351,16 +351,16 @@ export default function TrybeTopBoard({ scoutOpens, actions, cats, kws, onScript
                 const inf = board.info[b.id]
                 return (
                   <tr key={b.id} className="border-t align-top" style={{ borderColor: 'var(--border)' }}>
-                    <td className="px-3 py-2.5 font-bold tabular-nums">{i + 1}</td>
+                    <td className="px-3 py-2.5 font-semibold tabular-nums">{i + 1}</td>
                     <td className="px-3 py-2.5 min-w-[11rem]">
-                      <BrandName id={b.id} name={name(b.id)} className="font-bold" />
-                      {inf?.categories.length ? <div className="text-[11.5px]" style={soft}>{inf.categories.slice(0, 2).join(' · ')}</div> : null}
-                      {b.back && b.kind !== 'new' && <div className="text-[11px] font-bold mt-0.5" style={{ color: ORANGE }}>Back after a gap</div>}
+                      <BrandName id={b.id} name={name(b.id)} className="font-semibold" />
+                      {inf?.categories.length ? <div className="text-[12px]" style={soft}>{inf.categories.slice(0, 2).join(' · ')}</div> : null}
+                      {b.back && b.kind !== 'new' && <div className="text-[11px] font-semibold mt-0.5" style={{ color: ORANGE }}>Back after a gap</div>}
                     </td>
                     <td className="px-3 py-2.5">
                       <span className="inline-flex items-center gap-2">
                         <span className="w-12 h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--surface-2)' }}><span className="block h-1.5" style={{ width: `${Math.min(100, b.score)}%`, background: ACCENT }} /></span>
-                        <span className="font-bold tabular-nums">{b.score.toFixed(1)}</span>
+                        <span className="font-semibold tabular-nums">{b.score.toFixed(1)}</span>
                       </span>
                     </td>
                     <td className="px-3 py-2.5">
@@ -385,9 +385,9 @@ export default function TrybeTopBoard({ scoutOpens, actions, cats, kws, onScript
           </table>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <p className="text-[12.5px]" style={soft}>{Math.min(limit, rows.length)} shown of {rows.length} brand{rows.length === 1 ? '' : 's'}{reading ? `. Reading the fit of ${reading}...` : ''}</p>
+          <p className="text-[13px]" style={soft}>{Math.min(limit, rows.length)} shown of {rows.length} brand{rows.length === 1 ? '' : 's'}{reading ? `. Reading the fit of ${reading}...` : ''}</p>
           {rows.length > limit && <button onClick={() => setLimit((n) => n + SHOWN)} className="text-[13px] font-semibold" style={{ color: ACCENT }}>Show {Math.min(SHOWN, rows.length - limit)} more</button>}
-          {fitError && <button onClick={() => { setFitError(null); setRetry((n) => n + 1) }} className="text-[12.5px] font-semibold inline-flex items-center gap-1" style={{ color: ACCENT }}><RotateCcw size={12} /> Read the fit again</button>}
+          {fitError && <button onClick={() => { setFitError(null); setRetry((n) => n + 1) }} className="text-[13px] font-semibold inline-flex items-center gap-1" style={{ color: ACCENT }}><RotateCcw size={12} /> Read the fit again</button>}
         </div>
       </div>
     </section>

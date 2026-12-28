@@ -160,7 +160,7 @@ export default function TrybeRetainersPage({ canSend = false, sendWhy = '' }: { 
           The retainers brands agreed with you and what each one comprises, and the retainer question for every brand you work with on Trybe. Your retainers are yours alone: MVP never shares one, and never puts an amount in a message.
         </p>
       </div>
-      {error && <p className="text-[12.5px] rounded-lg px-3 py-2" style={{ background: 'rgb(220 38 38 / 0.08)', color: RED }}>{error}</p>}
+      {error && <p className="text-[13px] rounded-lg px-3 py-2" style={{ background: 'rgb(220 38 38 / 0.08)', color: RED }}>{error}</p>}
       {note && <p className="text-[12px] rounded-lg px-3 py-2" style={{ background: 'rgb(180 83 9 / 0.08)', color: AMBER }}>{note}</p>}
 
       {/* ── 1. YOUR RETAINERS ── */}
@@ -170,9 +170,9 @@ export default function TrybeRetainersPage({ canSend = false, sendWhy = '' }: { 
           {tableReady && !form && <button onClick={() => setForm(draftOf({ status: 'active', payCurrency: 'USD', payPer: 'month' }))} className="text-[12px] font-semibold px-2.5 py-1 rounded-lg text-white inline-flex items-center gap-1.5" style={{ background: PURPLE }}><Plus size={12} /> Add a retainer</button>}
         </div>
         {!tableReady && <p className="text-[12px] mb-2 rounded-lg px-3 py-2" style={{ background: 'rgb(180 83 9 / 0.08)', color: AMBER }}>Saving retainers needs a database update first (migration 497). Asking brands below works already.</p>}
-        {retainers === null && loading && <p className="text-[12.5px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> Reading your retainers…</p>}
+        {retainers === null && loading && <p className="text-[13px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> Reading your retainers…</p>}
         {totals.count > 0 && (
-          <p className="text-[12.5px] mb-2">
+          <p className="text-[13px] mb-2">
             <span className="font-semibold">{n(totals.count)} {totals.count === 1 ? 'retainer' : 'retainers'} running</span>
             {totals.videos > 0 ? `: ${n(totals.videos)} videos a month` : ''}
             {totals.pay.length ? `, ${totals.pay.map((p) => `${moneyWords(p.amount, p.currency)}`).join(' and ')} a month` : ''}.
@@ -181,7 +181,7 @@ export default function TrybeRetainersPage({ canSend = false, sendWhy = '' }: { 
         )}
         {retainers !== null && fromMyBrands.length > 0 && (
           <ul className="space-y-1.5 mb-2">{fromMyBrands.map((d) => (
-            <li key={`mb-${d.brandId}`} className="rounded-lg px-3 py-2 text-[12.5px] flex flex-wrap items-center gap-2" style={{ background: 'rgb(22 163 74 / 0.08)' }}>
+            <li key={`mb-${d.brandId}`} className="rounded-lg px-3 py-2 text-[13px] flex flex-wrap items-center gap-2" style={{ background: 'rgb(22 163 74 / 0.08)' }}>
               <span className="flex-1 min-w-[12rem]"><span className="font-semibold">{d.name}</span>: {moneyWords(d.amount, 'USD')} for {n(d.videos)} videos ({d.kind === 'smart' ? 'smart retainer' : 'retainer'}), tracked in My brands since {dateWords(d.startedAt.slice(0, 10))}. Add what it comprises so it is kept here too.</span>
               {tableReady && <button onClick={() => setForm(draftOf({ brandName: d.name, brandKey: `t:${d.brandId}`, trybeBrandId: d.brandId, status: 'active', videosPerMonth: d.videos, payAmount: d.amount, payCurrency: 'USD', payPer: 'month', startsOn: d.startedAt.slice(0, 10), notes: d.kind === 'smart' ? 'Smart retainer: my commission counts toward the amount, and the brand tops up the rest.' : null }))} className="text-[12px] font-semibold px-2.5 py-1 rounded-lg border" style={box}>Add its details</button>}
             </li>
@@ -191,7 +191,7 @@ export default function TrybeRetainersPage({ canSend = false, sendWhy = '' }: { 
           <ul className="space-y-1.5 mb-2">{saidYes.map((p) => {
             const a = latestDeal(p.deals.mine, 'retainer')
             return (
-              <li key={p.brandKey} className="rounded-lg px-3 py-2 text-[12.5px] flex flex-wrap items-center gap-2" style={{ background: 'rgb(22 163 74 / 0.08)' }}>
+              <li key={p.brandKey} className="rounded-lg px-3 py-2 text-[13px] flex flex-wrap items-center gap-2" style={{ background: 'rgb(22 163 74 / 0.08)' }}>
                 <span className="flex-1 min-w-[12rem]"><span className="font-semibold">{p.brandName}</span> said yes to a retainer{a?.videosPerMonth ? `, ${a.videosPerMonth} videos a month` : ''}. Add what it comprises so it is kept here.</span>
                 {tableReady && <button onClick={() => setForm(draftOf({ brandName: p.brandName, brandKey: p.brandKey, trybeBrandId: p.brandId, status: 'starting', videosPerMonth: a?.videosPerMonth ?? null, payCurrency: 'USD', payPer: 'month' }))} className="text-[12px] font-semibold px-2.5 py-1 rounded-lg border" style={box}>Add its details</button>}
               </li>
@@ -199,7 +199,7 @@ export default function TrybeRetainersPage({ canSend = false, sendWhy = '' }: { 
           })}</ul>
         )}
         {form && <RetainerForm form={form} setForm={setForm} brands={brands} onSave={() => void save()} />}
-        {retainers && retainers.length === 0 && !form && <p className="text-[12.5px]" style={soft}>No retainers yet. When a brand agrees to one, press Add a retainer and keep what it comprises here: the videos a month, the pay, the dates, what you deliver and how you are paid.</p>}
+        {retainers && retainers.length === 0 && !form && <p className="text-[13px]" style={soft}>No retainers yet. When a brand agrees to one, press Add a retainer and keep what it comprises here: the videos a month, the pay, the dates, what you deliver and how you are paid.</p>}
         <ul className="space-y-2">
           {sorted.map((r) => (
             <li key={r.id}><RetainerCard r={r} today={today} month={r.trybeBrandId ? month[r.trybeBrandId] : undefined} onEdit={() => setForm(draftOf(r))} onDelete={() => void remove(r)} /></li>
@@ -209,7 +209,7 @@ export default function TrybeRetainersPage({ canSend = false, sendWhy = '' }: { 
 
       {/* ── 2. ASK BRANDS ── */}
       {view && <AskBrands programs={view.programs} now={now} canSend={canSend} sendWhy={sendWhy} onChanged={load} />}
-      {!view && loading && <p className="text-[12.5px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> Reading your brands…</p>}
+      {!view && loading && <p className="text-[13px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> Reading your brands…</p>}
     </section>
   )
 }
@@ -219,7 +219,7 @@ function RetainerCard({ r, today, month, onEdit, onDelete }: { r: Retainer; toda
   const tone = r.status === 'active' ? 'ok' : r.status === 'starting' ? 'info' : r.status === 'paused' ? 'warn' : 'info'
   const details: Array<[string, string | null]> = [['What you deliver', r.deliverables], ['Usage rights', r.usageRights], ['How you are paid', r.paymentTerms], ['Contact', r.contact], ['Notes', r.notes]]
   return (
-    <div className="rounded-lg border p-2.5 text-[12.5px]" style={{ ...box, opacity: r.status === 'ended' ? 0.75 : 1 }}>
+    <div className="rounded-lg border p-2.5 text-[13px]" style={{ ...box, opacity: r.status === 'ended' ? 0.75 : 1 }}>
       <div className="flex flex-wrap items-center gap-2">
         <p className="font-semibold text-[13px] flex-1 min-w-[10rem]">{r.brandName}</p>
         <Chip text={STATUS_WORDS[r.status]} tone={tone} />
@@ -246,10 +246,10 @@ function RetainerForm({ form, setForm, brands, onSave }: { form: Draft; setForm:
   const [busy, setBusy] = useState(false)
   const set = (k: keyof Draft, v: string | null) => setForm({ ...form, [k]: v })
   const fromList = brands.find((b) => b.brandKey === form.brandKey)
-  const label = 'inline-flex flex-col gap-0.5 text-[11.5px]'
-  const field = 'rounded border px-2 py-1 text-[12.5px]'
+  const label = 'inline-flex flex-col gap-0.5 text-[12px]'
+  const field = 'rounded border px-2 py-1 text-[13px]'
   return (
-    <div className="rounded-lg border p-3 mb-2 space-y-2 text-[12.5px]" style={box}>
+    <div className="rounded-lg border p-3 mb-2 space-y-2 text-[13px]" style={box}>
       <p className="font-semibold text-[13px]">{form.id ? `Edit the retainer with ${form.brandName}` : 'A retainer a brand agreed'}</p>
       <div className="flex flex-wrap gap-2">
         <label className={label} style={soft}>Brand
@@ -286,7 +286,7 @@ function RetainerForm({ form, setForm, brands, onSave }: { form: Draft; setForm:
       <div className="flex flex-wrap items-center gap-2">
         <button disabled={busy} onClick={async () => { setBusy(true); await Promise.resolve(onSave()); setBusy(false) }} className="text-[12px] font-semibold px-2.5 py-1 rounded-lg text-white inline-flex items-center gap-1.5" style={{ background: PURPLE }}>{busy ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} Save</button>
         <button onClick={() => setForm(null)} className="text-[12px] px-2.5 py-1 rounded-lg border" style={box}>Cancel</button>
-        <span className="text-[11.5px]" style={soft}>Only you see this. MVP never shares a retainer or puts its pay in a message.</span>
+        <span className="text-[12px]" style={soft}>Only you see this. MVP never shares a retainer or puts its pay in a message.</span>
       </div>
     </div>
   )
@@ -378,14 +378,14 @@ function AskBrands({ programs, now, canSend, sendWhy, onChanged }: { programs: P
         <Chip text={`${n(ready.length)} ready to ask`} tone={ready.length ? 'info' : 'ok'} />
         {Object.keys(marks).length > 0 && <button onClick={close} className="text-[12px] underline" style={soft}>Refresh the list</button>}
       </div>
-      <div className="flex flex-wrap gap-3 text-[12.5px] mb-1.5" role="radiogroup" aria-label="Which question">
+      <div className="flex flex-wrap gap-3 text-[13px] mb-1.5" role="radiogroup" aria-label="Which question">
         <label className="inline-flex items-center gap-1.5 cursor-pointer"><input type="radio" disabled={!!run} checked={kind === 'retainer'} onChange={() => { setKind('retainer'); setPicked(new Set()) }} /> Would you work with me on a monthly retainer?</label>
         <label className="inline-flex items-center gap-1.5 cursor-pointer"><input type="radio" disabled={!!run} checked={kind === 'ad_set'} onChange={() => { setKind('ad_set'); setPicked(new Set()) }} /> Do you run ABO, and could I have my own ad set?</label>
       </div>
       {kind === 'retainer' && (
-        <label className="flex flex-wrap items-center gap-2 text-[12.5px] mb-1.5">
+        <label className="flex flex-wrap items-center gap-2 text-[13px] mb-1.5">
           <span>Videos a month you could commit to (optional, goes in every message)</span>
-          <input type="number" min={1} max={RETAINER_COMMIT_MAX} inputMode="numeric" disabled={!!run} value={commit} onChange={(e) => setCommit(e.target.value.replace(/\D/g, '').slice(0, 2))} placeholder="8" aria-label="Videos a month you could commit to" className="rounded border px-2 py-1 text-[12.5px] w-20" style={input} />
+          <input type="number" min={1} max={RETAINER_COMMIT_MAX} inputMode="numeric" disabled={!!run} value={commit} onChange={(e) => setCommit(e.target.value.replace(/\D/g, '').slice(0, 2))} placeholder="8" aria-label="Videos a month you could commit to" className="rounded border px-2 py-1 text-[13px] w-20" style={input} />
         </label>
       )}
       <p className="text-[12px] mb-2" style={soft}>
@@ -400,7 +400,7 @@ function AskBrands({ programs, now, canSend, sendWhy, onChanged }: { programs: P
           {run && <button onClick={() => { stop.current = true }} className="text-[12px] px-2.5 py-1 rounded-lg border inline-flex items-center gap-1.5" style={box}><Square size={11} /> Stop</button>}
         </div>
       )}
-      {run && <p className="text-[12.5px] mb-2 inline-flex items-center gap-1.5"><Loader2 size={12} className="animate-spin" /> {run.wait ? `${n(run.done)} of ${n(run.total)} sent. Next: ${run.on} in ${run.wait} s.` : `Sending to ${run.on} (${n(run.done + 1)} of ${n(run.total)})…`}</p>}
+      {run && <p className="text-[13px] mb-2 inline-flex items-center gap-1.5"><Loader2 size={12} className="animate-spin" /> {run.wait ? `${n(run.done)} of ${n(run.total)} sent. Next: ${run.on} in ${run.wait} s.` : `Sending to ${run.on} (${n(run.done + 1)} of ${n(run.total)})…`}</p>}
       <ul className="space-y-1.5">
         {shown.map((r) => {
           const v = byId.get(r.programId)
@@ -463,7 +463,7 @@ function AskRow({ r, v, kind, text, mark, sendable, canSend, busy: running, pick
   const chip = mark === 'sent' ? 'Sent' : mark === 'put-off' ? 'Put off' : mark === 'closed' ? 'Ready again' : r.state === 'ready' ? null : STATE_WORDS[r.state]
   const tone: 'ok' | 'warn' | 'info' = mark === 'sent' || r.state === 'answered' ? 'ok' : r.state === 'follow-up-due' || r.state === 'other-waiting' ? 'warn' : 'info'
   return (
-    <div className="rounded border px-2 py-1.5 text-[12.5px]" style={box}>
+    <div className="rounded border px-2 py-1.5 text-[13px]" style={box}>
       <div className="flex flex-wrap items-center gap-2">
         {canSend && sendable && <input type="checkbox" checked={picked} disabled={running} onChange={(e) => onPick(e.target.checked)} aria-label={`Tick ${v.brandName}`} />}
         <p className="font-semibold flex-1 min-w-[9rem]">{v.brandName}</p>
@@ -475,7 +475,7 @@ function AskRow({ r, v, kind, text, mark, sendable, canSend, busy: running, pick
           {!editing && <p className="mt-1 truncate" style={soft} title={text}>&ldquo;{text}&rdquo;</p>}
           {editing && (
             <div className="mt-1.5 space-y-1.5">
-              <textarea value={text} onChange={(e) => onEdit(e.target.value)} rows={4} className="w-full rounded border px-2 py-1.5 text-[12.5px] leading-snug" style={input} aria-label={`The message to ${v.brandName}`} />
+              <textarea value={text} onChange={(e) => onEdit(e.target.value)} rows={4} className="w-full rounded border px-2 py-1.5 text-[13px] leading-snug" style={input} aria-label={`The message to ${v.brandName}`} />
               <label className="text-[12px] inline-flex items-center gap-1" style={soft}>If you send it yourself, sent by
                 <select value={channel} onChange={(e) => setChannel(e.target.value)} className="rounded border px-1.5 py-0.5" style={input}>{Object.entries(CHANNEL_WORDS).map(([k, w]) => <option key={k} value={k}>{w}</option>)}</select>
               </label>
