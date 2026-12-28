@@ -10,7 +10,7 @@
 // Every brand's name opens its page. Every figure says the window it covers.
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Loader2, AlertTriangle, Inbox, Send, Package, Search, TrendingUp, TrendingDown, Sparkles, Trophy, ArrowUpRight, RefreshCw, Mail, CalendarClock, ChevronRight, CircleCheck } from 'lucide-react'
+import { Loader2, AlertTriangle, Inbox, Send, Package, Search, TrendingUp, TrendingDown, Trophy, ArrowUpRight, RefreshCw, Mail, CalendarClock, ChevronRight, CircleCheck } from 'lucide-react'
 import { useTrybeSubmissions } from '@/components/labs/useTrybeSubmissions'
 import { ui, Section, Tag, Spark } from '@/components/labs/trybe-ui'
 import { BrandName, BrandOpen } from '@/components/labs/trybe-dossier-context'
@@ -274,26 +274,26 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
       )}
       {/* ── DO THIS NEXT: one thing first, the two after it under Then ── */}
       {mine && (
-        <section data-tour="do-next" className="rounded-[22px] p-5 sm:p-6" style={ui.card} aria-label="Do this next">
-          <p className="text-[11px] font-bold uppercase" style={{ ...ui.soft, letterSpacing: '0.1em' }}>Do this next</p>
-          {!first ? <p className="text-[13.5px] mt-2 inline-flex items-center gap-2" style={ui.soft}><Loader2 size={14} className="animate-spin" /> Working out what needs you first&hellip;</p> : (
+        <section data-tour="do-next" className="rounded-2xl p-5" style={ui.card} aria-label="Do this next">
+          <p className="text-[13px]" style={ui.soft}>Do this next</p>
+          {!first ? <p className="text-[13px] mt-2 inline-flex items-center gap-2" style={ui.soft}><Loader2 size={14} className="animate-spin" /> Working out what needs you first&hellip;</p> : (
             <>
-              <div className="mt-2.5 flex flex-wrap items-center gap-4">
-                <span className="w-12 h-12 shrink-0 rounded-2xl inline-flex items-center justify-center" style={{ background: TONE_BG[first.tone], color: TONE_FG[first.tone] }} aria-hidden="true">{stepIcon(first)}</span>
+              <div className="mt-3 flex flex-wrap items-center gap-4">
+                <span className="w-10 h-10 shrink-0 rounded-xl inline-flex items-center justify-center" style={{ background: TONE_BG[first.tone], color: TONE_FG[first.tone] }} aria-hidden="true">{stepIcon(first)}</span>
                 <div className="min-w-0 flex-1 basis-[14rem]">
-                  <p className="text-[19px] font-extrabold leading-tight" style={{ ...ui.text, textWrap: 'balance' as never }}>{first.title}</p>
-                  <p className="text-[13.5px] mt-1" style={ui.mid}>{first.line}</p>
+                  <p className="text-[16px] font-semibold leading-6" style={{ ...ui.text, textWrap: 'balance' as never }}>{first.title}</p>
+                  <p className="text-[13px] mt-1" style={ui.mid}>{first.line}</p>
                 </div>
-                <button type="button" onClick={() => go(first.tab)} className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-[13.5px] font-bold shrink-0" style={{ background: 'var(--accent)', color: '#fff' }}>{first.cta} <ArrowUpRight size={14} /></button>
+                <button type="button" onClick={() => go(first.tab)} className="inline-flex items-center gap-2 rounded-[10px] px-4 min-h-[40px] text-[13px] font-medium shrink-0" style={{ background: 'var(--accent)', color: '#fff' }}>{first.cta} <ArrowUpRight size={14} /></button>
               </div>
               {steps && steps.length > 1 && (
                 <div className="mt-4 pt-3 flex flex-col gap-1" style={{ borderTop: '1px solid var(--border)' }}>
-                  <p className="text-[11.5px] font-bold uppercase" style={{ ...ui.soft, letterSpacing: '0.08em' }}>Then</p>
+                  <p className="text-[12px]" style={ui.soft}>Then</p>
                   {steps.slice(1, 3).map((s) => (
                     <button key={s.key} type="button" onClick={() => go(s.tab)} className="text-left flex items-center gap-2.5 rounded-lg py-1.5 hover:underline">
-                      <span className="w-2 h-2 rounded-full shrink-0" style={{ background: TONE_FG[s.tone] }} aria-hidden="true" />
-                      <span className="text-[13.5px] font-semibold min-w-0 flex-1" style={ui.text}>{s.title}</span>
-                      <span className="text-[12.5px] inline-flex items-center gap-0.5 shrink-0" style={{ color: 'var(--accent-text, var(--accent))' }}>{s.cta} <ChevronRight size={13} /></span>
+                      <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: TONE_FG[s.tone] }} aria-hidden="true" />
+                      <span className="text-[13px] font-medium min-w-0 flex-1" style={ui.text}>{s.title}</span>
+                      <span className="text-[13px] inline-flex items-center gap-0.5 shrink-0" style={{ color: 'var(--accent-text, var(--accent))' }}>{s.cta} <ChevronRight size={13} /></span>
                     </button>
                   ))}
                 </div>
@@ -305,11 +305,11 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
       {/* ── BRANDS THAT INVITED YOU: the warmest leads, before anything else ── */}
       {mine && invites ? <div className="-mb-3">{invites}</div> : null}
       {/* ── THE WEEK, IN ONE LINE ─────────────────────────────────────────── */}
-      <div className="rounded-[22px] p-6 sm:p-7 relative overflow-hidden" style={{ background: 'linear-gradient(135deg, rgb(var(--brand-rgb) / 0.10), rgb(var(--brand-rgb) / 0.02) 60%), var(--surface)', border: '1px solid var(--border)' }}>
+      <div className="rounded-2xl p-5" style={ui.card}>
         <div className="flex items-start justify-between gap-4 flex-wrap">
           <div className="min-w-0 max-w-[720px]">
-            <p className="text-[11px] font-bold uppercase" style={{ ...ui.soft, letterSpacing: '0.1em' }}>{view === 'today' ? 'Today' : 'This week on TRYBE'}</p>
-            <h2 className="text-[26px] sm:text-[30px] font-bold leading-[1.15] mt-1.5" style={{ ...ui.num, ...ui.text, textWrap: 'balance' as never }}>
+            <p className="text-[13px]" style={ui.soft}>{view === 'today' ? 'Today' : 'This week on TRYBE'}</p>
+            <h2 className="text-[20px] font-semibold leading-7 mt-1" style={{ ...ui.num, ...ui.text, textWrap: 'balance' as never }}>
               {view === 'today'
                 ? (todo.length ? `${todo.join(', ')}.` : inboxRead ? 'You are all caught up.' : 'Here is what waits for you on TRYBE.')
                 : d ? (headline.length ? `${headline.join(', ')}.` : 'A quiet week on TRYBE so far.') : loading ? 'Reading what moved on TRYBE…' : 'What moved on TRYBE'}
@@ -324,7 +324,7 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
               {d ? <>MVP keeps its own copy of TRYBE&rsquo;s brand list: {fmt(d.listed)} brands listed now, checked {ago(d.collectedAt)}.{d.joinedSinceFirst != null && d.firstCountAt ? <> {d.joinedSinceFirst.toLocaleString()} joined since {day(d.firstCountAt)}.</> : null}</> : 'Counted from MVP’s daily copy of TRYBE.'}
             </p>
           </div>
-          <button type="button" onClick={() => void load(true)} disabled={loading} className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold rounded-xl px-3 py-2 disabled:opacity-50" style={{ background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text)' }}>
+          <button type="button" onClick={() => void load(true)} disabled={loading} className="inline-flex items-center gap-2 text-[13px] font-medium rounded-[10px] px-4 min-h-[40px] transition-colors hover:bg-[var(--surface-2)] disabled:opacity-50" style={{ border: '1px solid var(--border)', color: 'var(--text)' }}>
             {loading ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />} {d?.kept ? `Counted ${ago(d.at)}` : 'Count again'}
           </button>
         </div>
@@ -362,13 +362,13 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
               <BrandOpen key={`${c.brand_id}${c.kind}${i}`} id={c.brand_id} name={c.name || ''} className="flex items-start gap-3 px-4 py-3" style={{ borderTop: i ? '1px solid var(--border)' : undefined }}>
                 <span className="text-[12px] w-14 shrink-0 pt-0.5" style={{ ...ui.soft, ...ui.num }}>{day(c.at)}</span>
                 <div className="min-w-0 flex-1">
-                  {c.name ? <BrandName id={c.brand_id} name={c.name} className="text-[13.5px] font-semibold" style={ui.text} /> : <span className="text-[13.5px] font-semibold" style={ui.text}>A brand MVP no longer lists</span>}
+                  {c.name ? <BrandName id={c.brand_id} name={c.name} className="text-[13px] font-medium" style={ui.text} /> : <span className="text-[13px] font-medium" style={ui.text}>A brand MVP no longer lists</span>}
                   <span className="text-[12px] block" style={ui.mid}><span className="font-semibold">{CHANGE_WORDS[c.kind]}:</span> {changeLine(c)}</span>
                 </div>
               </BrandOpen>
             ))}
           </div>
-          <p className="text-[11.5px]" style={ui.soft}>Brands on your list: messaged, written to, or joined.</p>
+          <p className="text-[12px]" style={ui.soft}>Brands on your list: messaged, written to, or joined.</p>
         </Section>
       )}
 
@@ -395,11 +395,11 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
                 const max = Math.max(...d.movers.map((x) => x.to), 1)
                 return (
                   <BrandOpen key={m.brand_id} id={m.brand_id} name={m.name} className="flex items-center gap-3 px-4 py-3" style={{ borderTop: i ? '1px solid var(--border)' : undefined }}>
-                    <span className="w-5 text-[12px] font-bold text-right shrink-0" style={{ ...ui.num, ...ui.soft }}>{i + 1}</span>
+                    <span className="w-5 text-[12px] font-semibold text-right shrink-0" style={{ ...ui.num, ...ui.soft }}>{i + 1}</span>
                     <BrandMark name={m.name} website={m.website} size={34} />
                     <div className="min-w-0 flex-1">
-                      <BrandName id={m.brand_id} name={m.name} className="text-[14px] font-semibold block truncate" style={ui.text} />
-                      <span className="text-[11.5px] block truncate" style={ui.soft}>{[m.categories[0], m.pay].filter(Boolean).join(' · ')}</span>
+                      <BrandName id={m.brand_id} name={m.name} className="text-[14px] font-medium block truncate" style={ui.text} />
+                      <span className="text-[12px] block truncate" style={ui.soft}>{[m.categories[0], m.pay].filter(Boolean).join(' · ')}</span>
                     </div>
                     <div className="hidden sm:block w-[200px] shrink-0">
                       <div className="h-2 rounded-full relative" style={{ background: 'var(--surface-2)' }}>
@@ -408,8 +408,8 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
                       </div>
                     </div>
                     <span className="text-right shrink-0 w-[92px]">
-                      <span className="text-[15px] font-bold block" style={{ ...ui.num, ...ui.text }}>+{m.gain}</span>
-                      <span className="text-[11px] block" style={{ ...ui.num, ...ui.soft }}>{m.from} to {m.to} ads</span>
+                      <span className="text-[15px] font-semibold block" style={{ ...ui.num, ...ui.text }}>+{m.gain}</span>
+                      <span className="text-[12px] block" style={{ ...ui.num, ...ui.soft }}>{m.from} to {m.to} ads</span>
                     </span>
                   </BrandOpen>
                 )
@@ -438,7 +438,7 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
             {d.tiers.length ? (
               <div className="rounded-2xl overflow-hidden" style={ui.card}>
                 {d.tiers.slice(0, 8).map((x, i) => (
-                  <Row key={`${x.brand_id}${i}`} c={x} first={!i} right={<span className="text-[12.5px] font-semibold whitespace-nowrap" style={{ ...ui.num, ...ui.text }}>{x.before || 'None'} <ArrowUpRight size={12} className="inline -mt-0.5" style={{ color: '#10B981' }} /> {x.after}</span>} sub={day(x.at)} />
+                  <Row key={`${x.brand_id}${i}`} c={x} first={!i} right={<span className="text-[13px] font-semibold whitespace-nowrap" style={{ ...ui.num, ...ui.text }}>{x.before || 'None'} <ArrowUpRight size={12} className="inline -mt-0.5" style={{ color: '#10B981' }} /> {x.after}</span>} sub={day(x.at)} />
                 ))}
               </div>
             ) : <Empty>No brand climbed a payout tier in the last 14 days.</Empty>}
@@ -447,7 +447,7 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
             {d.tops.length ? (
               <div className="rounded-2xl overflow-hidden" style={ui.card}>
                 {d.tops.slice(0, 8).map((x, i) => (
-                  <Row key={`${x.brand_id}${i}`} c={x} first={!i} right={<span className="inline-flex items-center gap-1 text-[12.5px] font-semibold" style={{ ...ui.num, ...ui.text }}><Trophy size={13} style={{ color: '#F59E0B' }} />{x.rank ? `#${x.rank}` : 'In'}</span>} sub={day(x.at)} />
+                  <Row key={`${x.brand_id}${i}`} c={x} first={!i} right={<span className="inline-flex items-center gap-1 text-[13px] font-semibold" style={{ ...ui.num, ...ui.text }}><Trophy size={13} style={{ color: '#F59E0B' }} />{x.rank ? `#${x.rank}` : 'In'}</span>} sub={day(x.at)} />
                 ))}
               </div>
             ) : <Empty>No new brands in the Top 100 in the last 14 days.</Empty>}
@@ -464,11 +464,11 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
                 <div className="flex items-center gap-3 min-w-0">
                   <BrandMark name={c.name} website={c.website} size={38} />
                   <div className="min-w-0">
-                    <BrandName id={c.brand_id} name={c.name} className="text-[14px] font-semibold block truncate" style={ui.text} />
-                    <span className="text-[11.5px] block truncate" style={ui.soft}>{c.categories.join(', ') || 'No category'} &middot; joined {day(c.at)}</span>
+                    <BrandName id={c.brand_id} name={c.name} className="text-[14px] font-medium block truncate" style={ui.text} />
+                    <span className="text-[12px] block truncate" style={ui.soft}>{c.categories.join(', ') || 'No category'} &middot; joined {day(c.at)}</span>
                   </div>
                 </div>
-                <p className="text-[12.5px] line-clamp-2 min-h-[2.4em]" style={ui.mid}>{c.pay || 'TRYBE shows no pay for it yet'}</p>
+                <p className="text-[13px] line-clamp-2 min-h-[2.4em]" style={ui.mid}>{c.pay || 'TRYBE shows no pay for it yet'}</p>
                 <div className="flex gap-1.5 flex-wrap">
                   {c.metaTrust === 'capped' ? <Tag>Meta ads: name too common to count</Tag> : c.metaTrust === 'mixed' ? <Tag>Meta ads: mostly other advertisers</Tag> : c.metaAds != null ? <Tag tone={c.metaAds > 0 ? 'good' : 'plain'}>{c.metaAds > 0 ? `${c.metaAds.toLocaleString('en-US')} Meta ads` : 'No Meta ads'}</Tag> : <Tag>Meta ads not counted</Tag>}
                   {c.rating != null && <Tag>{c.rating.toFixed(1)} &#9733;</Tag>}
@@ -483,11 +483,11 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
       {market && d?.payIndex && d.payIndex.rows.length > 0 && (
         <Section id="trybe-pay-index" title="What TRYBE brands pay" aside={`From the pay of ${d.payIndex.read.toLocaleString()} of ${d.payIndex.brands.toLocaleString()} listed brands MVP could read`}>
           <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-3">
-            <div className="rounded-2xl overflow-x-auto" style={ui.card}>
+            <div className="rounded-2xl overflow-x-auto self-start" style={ui.card}>
               <table className="w-full text-[13px]" style={{ fontVariantNumeric: 'tabular-nums' }}>
                 <thead>
-                  <tr className="text-left text-[11px] uppercase" style={{ ...ui.soft, letterSpacing: '0.06em' }}>
-                    <th className="px-4 py-3 font-semibold">Kind of pay</th><th className="px-2 py-3 font-semibold">Brands</th><th className="px-2 py-3 font-semibold w-[28%]">Share</th><th className="px-2 py-3 font-semibold">Middle</th><th className="px-4 py-3 font-semibold">Typical</th>
+                  <tr className="text-left text-[12px]" style={ui.soft}>
+                    <th className="px-4 py-3">Kind of pay</th><th className="px-2 py-3">Brands</th><th className="px-2 py-3 w-[28%]">Share</th><th className="px-2 py-3">Middle</th><th className="px-4 py-3">Typical</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -495,8 +495,8 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
                     <tr key={r.kind} style={{ borderTop: '1px solid var(--border)' }}>
                       <td className="px-4 py-3 font-semibold" style={ui.text}>{r.label}</td>
                       <td className="px-2 py-3" style={ui.mid}>{r.brands.toLocaleString()}</td>
-                      <td className="px-2 py-3"><div className="flex items-center gap-2"><div className="h-1.5 rounded-full flex-1" style={{ background: 'var(--surface-2)' }}><div className="h-full rounded-full" style={{ width: `${r.share}%`, background: 'var(--accent)' }} /></div><span className="text-[11.5px] w-9 text-right" style={ui.soft}>{r.share}%</span></div></td>
-                      <td className="px-2 py-3 font-bold" style={{ ...ui.num, ...ui.text }}>{val(r.median, r.unit)}</td>
+                      <td className="px-2 py-3"><div className="flex items-center gap-2"><div className="h-1.5 rounded-full flex-1" style={{ background: 'var(--surface-2)' }}><div className="h-full rounded-full" style={{ width: `${r.share}%`, background: 'var(--text-3, #71717A)' }} /></div><span className="text-[12px] w-9 text-right" style={ui.soft}>{r.share}%</span></div></td>
+                      <td className="px-2 py-3 font-semibold" style={{ ...ui.num, ...ui.text }}>{val(r.median, r.unit)}</td>
                       <td className="px-4 py-3 whitespace-nowrap" style={ui.mid}>{r.p25 != null && r.p75 != null && r.p25 !== r.p75 ? `${val(r.p25, r.unit)} to ${val(r.p75, r.unit)}` : val(r.median, r.unit)}</td>
                     </tr>
                   ))}
@@ -504,22 +504,22 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
               </table>
             </div>
             <div className="rounded-2xl p-5" style={ui.card}>
-              <p className="text-[12.5px] font-semibold" style={ui.mid}>Flat fees per approved video</p>
+              <p className="text-[13px] font-medium" style={ui.text}>Flat fees per approved video</p>
               <div className="flex items-end gap-2 h-[120px] mt-4">
                 {d.payIndex.flatBands.map((b) => {
                   const max = Math.max(1, ...d.payIndex!.flatBands.map((x) => x.n))
                   return (
                     <div key={b.label} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end">
-                      <span className="text-[11px] font-bold" style={{ ...ui.num, ...ui.text }}>{b.n.toLocaleString()}</span>
-                      <div className="w-full rounded-t-md" style={{ height: `${Math.max(3, (b.n / max) * 100)}%`, background: 'var(--accent)', opacity: 0.35 + 0.65 * (b.n / max) }} />
+                      <span className="text-[12px] font-semibold" style={{ ...ui.num, ...ui.text }}>{b.n.toLocaleString()}</span>
+                      <div className="w-full rounded-t-md" style={{ height: `${Math.max(3, (b.n / max) * 100)}%`, background: 'var(--text-3, #71717A)' }} />
                     </div>
                   )
                 })}
               </div>
               <div className="flex gap-2 mt-2">
-                {d.payIndex.flatBands.map((b) => <span key={b.label} className="flex-1 text-[10.5px] text-center leading-tight" style={ui.soft}>{b.label}</span>)}
+                {d.payIndex.flatBands.map((b) => <span key={b.label} className="flex-1 text-[11px] text-center leading-tight" style={ui.soft}>{b.label}</span>)}
               </div>
-              <p className="text-[11.5px] mt-3" style={ui.soft}>A percent of sales or ad spend pays only when the brand runs your video as an ad. A flat fee pays on approval.</p>
+              <p className="text-[12px] mt-3" style={ui.soft}>A percent of sales or ad spend pays only when the brand runs your video as an ad. A flat fee pays on approval.</p>
             </div>
           </div>
         </Section>
@@ -527,8 +527,8 @@ export default function TrybeHome({ go, unread, queue, repliedWeek, inboxRead, f
 
       {view === 'all' && d && (
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => go('changes')} className="text-[13px] font-semibold rounded-xl px-3.5 py-2" style={{ background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text)' }}>Every change, day by day</button>
-          <button type="button" onClick={() => go('stars')} className="text-[13px] font-semibold rounded-xl px-3.5 py-2" style={{ background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text)' }}>Star brands</button>
+          <button type="button" onClick={() => go('changes')} className="text-[13px] font-medium rounded-[10px] px-4 min-h-[40px] transition-colors hover:bg-[var(--surface-2)]" style={{ border: '1px solid var(--border)', color: 'var(--text)' }}>Every change, day by day</button>
+          <button type="button" onClick={() => go('stars')} className="text-[13px] font-medium rounded-[10px] px-4 min-h-[40px] transition-colors hover:bg-[var(--surface-2)]" style={{ border: '1px solid var(--border)', color: 'var(--text)' }}>Star brands</button>
         </div>
       )}
     </div>
@@ -552,9 +552,9 @@ function Money({ label, value, line }: { label: string; value: string; line: str
   const read = value !== 'Not read'
   return (
     <div className="rounded-2xl p-4 flex flex-col gap-1" style={ui.card}>
-      <span className="text-[11.5px] font-semibold" style={ui.mid}>{label}</span>
-      <span className="font-bold leading-tight" style={{ ...ui.num, ...ui.text, fontSize: read ? 22 : 15, opacity: read ? 1 : 0.55 }}>{value}</span>
-      <span className="text-[11px] leading-snug" style={ui.soft}>{line}</span>
+      <span className="text-[12px]" style={ui.mid}>{label}</span>
+      <span className="font-semibold leading-tight" style={{ ...ui.num, ...ui.text, fontSize: read ? 20 : 14, opacity: read ? 1 : 0.55 }}>{value}</span>
+      <span className="text-[12px] leading-snug" style={ui.soft}>{line}</span>
     </div>
   )
 }
@@ -565,9 +565,9 @@ function Pulse({ label, k, d, good }: { label: string; k: string; d: HomeRead; g
   const better = good == null || diff === 0 ? null : (good === 'up') === diff > 0
   return (
     <div className="rounded-2xl p-4 flex flex-col gap-1.5" style={ui.card}>
-      <span className="text-[11.5px] font-semibold" style={ui.mid}>{label}</span>
-      <span className="text-[24px] font-bold leading-none" style={{ ...ui.num, ...ui.text }}>{w.now.toLocaleString()}</span>
-      <span className="text-[11px] font-semibold inline-flex items-center gap-1" style={{ color: better == null ? 'var(--text-3)' : better ? '#059669' : '#DC2626' }}>
+      <span className="text-[12px]" style={ui.mid}>{label}</span>
+      <span className="text-[20px] font-semibold leading-7" style={{ ...ui.num, ...ui.text }}>{w.now.toLocaleString()}</span>
+      <span className="text-[12px] leading-4 inline-flex items-start gap-1" style={{ color: better == null ? 'var(--text-3)' : better ? '#059669' : '#DC2626' }}>
         {diff > 0 ? <TrendingUp size={11} /> : diff < 0 ? <TrendingDown size={11} /> : null}
         {diff === 0 ? 'Same as the 7 days before' : `${Math.abs(diff).toLocaleString()} ${diff > 0 ? 'more' : 'fewer'} than the 7 days before`}
       </span>
@@ -581,8 +581,8 @@ function Row({ c, right, sub, first }: { c: Card; right: React.ReactNode; sub: s
     <BrandOpen id={c.brand_id} name={c.name} className="flex items-center gap-3 px-4 py-3" style={{ borderTop: first ? undefined : '1px solid var(--border)' }}>
       <BrandMark name={c.name} website={c.website} size={30} />
       <div className="min-w-0 flex-1">
-        <BrandName id={c.brand_id} name={c.name} className="text-[13.5px] font-semibold block truncate" style={ui.text} />
-        <span className="text-[11.5px] block truncate" style={ui.soft}>{[c.categories[0], sub].filter(Boolean).join(' · ')}</span>
+        <BrandName id={c.brand_id} name={c.name} className="text-[13px] font-medium block truncate" style={ui.text} />
+        <span className="text-[12px] block truncate" style={ui.soft}>{[c.categories[0], sub].filter(Boolean).join(' · ')}</span>
       </div>
       {right}
     </BrandOpen>
@@ -598,14 +598,14 @@ function MoveList({ rows, empty, icon }: { rows: HomeRead['pays']; empty: string
           <BrandMark name={p.name} website={p.website} size={30} />
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 flex-wrap">
-              <BrandName id={p.brand_id} name={p.name} className="text-[13.5px] font-semibold" style={ui.text} />
-              <span className="text-[11px]" style={ui.soft}>{day(p.at)}</span>
+              <BrandName id={p.brand_id} name={p.name} className="text-[13px] font-medium" style={ui.text} />
+              <span className="text-[12px]" style={ui.soft}>{day(p.at)}</span>
             </div>
             <span className="text-[12px] block mt-0.5" style={ui.mid}>
               {icon === 'up' ? <TrendingUp size={12} className="inline -mt-0.5 mr-1" style={{ color: '#10B981' }} /> : <TrendingDown size={12} className="inline -mt-0.5 mr-1" style={{ color: p.dir === 'down' ? '#EF4444' : 'var(--text-3)' }} />}
               {p.delta || `${p.before} to ${p.after}`}
             </span>
-            {p.delta && <span className="text-[11px] block mt-0.5 truncate" style={ui.soft}>Now: {p.after}</span>}
+            {p.delta && <span className="text-[12px] block mt-0.5 truncate" style={ui.soft}>Now: {p.after}</span>}
           </div>
         </BrandOpen>
       ))}
@@ -614,5 +614,5 @@ function MoveList({ rows, empty, icon }: { rows: HomeRead['pays']; empty: string
 }
 
 function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="text-[13px] rounded-2xl p-4 inline-flex items-start gap-2" style={{ ...ui.card, ...ui.soft }}><Sparkles size={14} className="mt-0.5 shrink-0" />{children}</p>
+  return <p className="text-[13px] rounded-2xl p-4" style={{ ...ui.card, ...ui.mid }}>{children}</p>
 }
