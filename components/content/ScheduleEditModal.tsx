@@ -179,7 +179,7 @@ export default function ScheduleEditModal({
               {PLATFORMS.map(p => {
                 const on = selected.has(p.key)
                 return (
-                  <div key={p.key} className="rounded-lg border" style={{ borderColor: on ? '#7C3AED' : 'var(--border-2,#e5e5e7)', background: on ? 'rgb(var(--brand-rgb) / 0.06)' : 'transparent' }}>
+                  <div key={p.key} className="rounded-lg border" style={{ borderColor: on ? 'rgb(var(--brand-rgb))' : 'var(--border-2,#e5e5e7)', background: on ? 'rgb(var(--brand-rgb) / 0.06)' : 'transparent' }}>
                     <button
                       type="button"
                       onClick={() => toggle(p.key)}
@@ -187,7 +187,7 @@ export default function ScheduleEditModal({
                       style={{ color: 'var(--text,#1d1d1f)' }}
                     >
                       <span className="font-medium">{p.label}</span>
-                      <span className="text-[10px] font-bold" style={{ color: on ? '#7C3AED' : '#c7c7cc' }}>{on ? 'ON' : 'OFF'}</span>
+                      <span className="text-[10px] font-bold" style={{ color: on ? 'rgb(var(--brand-rgb))' : '#c7c7cc' }}>{on ? 'ON' : 'OFF'}</span>
                     </button>
                     {on && (
                       <div className="px-3 pb-2.5">

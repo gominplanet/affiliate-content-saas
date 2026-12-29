@@ -155,7 +155,7 @@ export default function AutoPilotModal({ onClose, onChange }: { onClose: () => v
                 disabled={saving}
                 onClick={() => setEnabled(!state.enabled)}
                 className="relative inline-flex h-6 w-11 items-center rounded-full transition disabled:opacity-60"
-                style={{ background: state.enabled ? '#7C3AED' : '#c7c7cc' }}
+                style={{ background: state.enabled ? 'rgb(var(--brand-rgb))' : '#c7c7cc' }}
               >
                 <span className="inline-block h-5 w-5 transform rounded-full bg-white transition" style={{ transform: state.enabled ? 'translateX(22px)' : 'translateX(2px)' }} />
               </button>
@@ -180,10 +180,10 @@ export default function AutoPilotModal({ onClose, onChange }: { onClose: () => v
                           disabled={saving}
                           onClick={() => setCadence(o.key)}
                           className="flex w-full items-center justify-between rounded-lg border px-3 py-2 text-sm transition disabled:opacity-60"
-                          style={{ borderColor: on ? '#7C3AED' : 'var(--border-2,#e5e5e7)', background: on ? 'rgb(var(--brand-rgb) / 0.08)' : 'transparent', color: 'var(--text,#1d1d1f)' }}
+                          style={{ borderColor: on ? 'rgb(var(--brand-rgb))' : 'var(--border-2,#e5e5e7)', background: on ? 'rgb(var(--brand-rgb) / 0.08)' : 'transparent', color: 'var(--text,#1d1d1f)' }}
                         >
                           <span>{o.label}</span>
-                          <span className="text-[10px] font-bold" style={{ color: on ? '#7C3AED' : '#c7c7cc' }}>{on ? 'ON' : ''}</span>
+                          <span className="text-[10px] font-bold" style={{ color: on ? 'rgb(var(--brand-rgb))' : '#c7c7cc' }}>{on ? 'ON' : ''}</span>
                         </button>
                         {on && o.cap > 0 && (
                           <div className="mt-1.5 mb-1 pl-1">
@@ -197,7 +197,7 @@ export default function AutoPilotModal({ onClose, onChange }: { onClose: () => v
                                     disabled={saving}
                                     onClick={() => toggleDay(d.n)}
                                     className="rounded-md border px-2 py-1 text-[11px] font-medium transition disabled:opacity-60"
-                                    style={{ borderColor: dOn ? '#7C3AED' : 'var(--border-2,#e5e5e7)', background: dOn ? '#7C3AED' : 'transparent', color: dOn ? '#fff' : 'var(--text-faint,#86868b)' }}
+                                    style={{ borderColor: dOn ? 'rgb(var(--brand-rgb))' : 'var(--border-2,#e5e5e7)', background: dOn ? 'rgb(var(--brand-rgb))' : 'transparent', color: dOn ? '#fff' : 'var(--text-faint,#86868b)' }}
                                   >
                                     {d.label}
                                   </button>
@@ -246,7 +246,7 @@ export default function AutoPilotModal({ onClose, onChange }: { onClose: () => v
                         title={note ? `${s.label}: ${note}` : s.label}
                         className="flex items-center justify-between rounded-lg border px-3 py-2 text-sm transition disabled:cursor-not-allowed"
                         style={{
-                          borderColor: on ? '#7C3AED' : 'var(--border-2,#e5e5e7)',
+                          borderColor: on ? 'rgb(var(--brand-rgb))' : 'var(--border-2,#e5e5e7)',
                           background: on ? 'rgb(var(--brand-rgb) / 0.08)' : 'transparent',
                           color: usable ? 'var(--text,#1d1d1f)' : '#a1a1a6',
                           opacity: usable ? 1 : 0.7,
@@ -255,7 +255,7 @@ export default function AutoPilotModal({ onClose, onChange }: { onClose: () => v
                         <span>{s.label}</span>
                         {note
                           ? <span className="text-[9px] font-medium text-[#a1a1a6]">{note}</span>
-                          : <span className="text-[10px] font-bold" style={{ color: on ? '#7C3AED' : '#c7c7cc' }}>{on ? 'ON' : ''}</span>}
+                          : <span className="text-[10px] font-bold" style={{ color: on ? 'rgb(var(--brand-rgb))' : '#c7c7cc' }}>{on ? 'ON' : ''}</span>}
                       </button>
                     )
                   })}

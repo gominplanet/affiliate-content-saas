@@ -457,7 +457,7 @@ export default function BuyingGuidesPage() {
                 <div className="mt-2 h-2 rounded-full overflow-hidden" style={{ background: 'var(--border)' }}>
                   <div className="h-full rounded-full" style={{
                     width: `${Math.min(100, (locked.current / locked.threshold) * 100)}%`,
-                    background: '#7C3AED',
+                    background: 'rgb(var(--brand-rgb))',
                   }} />
                 </div>
                 <p className="text-xs mt-2" style={{ color: 'var(--text-2)' }}>
@@ -498,7 +498,7 @@ export default function BuyingGuidesPage() {
           onClick={() => setSource('catalogue')}
           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md transition"
           style={{
-            background: source === 'catalogue' ? '#7C3AED' : 'transparent',
+            background: source === 'catalogue' ? 'rgb(var(--brand-rgb))' : 'transparent',
             color: source === 'catalogue' ? '#fff' : 'var(--text-2)',
           }}
         >
@@ -511,7 +511,7 @@ export default function BuyingGuidesPage() {
           onClick={() => setSource('manual')}
           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md transition"
           style={{
-            background: source === 'manual' ? '#7C3AED' : 'transparent',
+            background: source === 'manual' ? 'rgb(var(--brand-rgb))' : 'transparent',
             color: source === 'manual' ? '#fff' : 'var(--text-2)',
           }}
         >
@@ -567,7 +567,7 @@ export default function BuyingGuidesPage() {
                     onClick={() => updateMode('auto')}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md transition"
                     style={{
-                      background: mode === 'auto' ? '#7C3AED' : 'transparent',
+                      background: mode === 'auto' ? 'rgb(var(--brand-rgb))' : 'transparent',
                       color: mode === 'auto' ? '#fff' : 'var(--text-2)',
                     }}
                   >
@@ -580,7 +580,7 @@ export default function BuyingGuidesPage() {
                     onClick={() => updateMode('review')}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md transition"
                     style={{
-                      background: mode === 'review' ? '#7C3AED' : 'transparent',
+                      background: mode === 'review' ? 'rgb(var(--brand-rgb))' : 'transparent',
                       color: mode === 'review' ? '#fff' : 'var(--text-2)',
                     }}
                   >

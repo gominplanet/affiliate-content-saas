@@ -64,7 +64,7 @@ export default function FeatureLockedCard({
   // Brand accents per tier (matches /pricing): Creator teal, Studio pink,
   // Pro violet. Keeps the visual hierarchy consistent across upsell cards.
   const tierAccent =
-    requiredTier === 'pro' ? '#7C3AED' :
+    requiredTier === 'pro' ? 'rgb(var(--brand-rgb))' :
     requiredTier === 'studio' ? '#EC4899' : '#10B981'
   const checkoutHref = requiredTier === 'pro' ? '/billing?plan=pro' : '/billing'
 
@@ -89,7 +89,7 @@ export default function FeatureLockedCard({
       <div className="flex items-start gap-4 mb-4">
         <div
           className="w-14 h-14 rounded-2xl flex items-center justify-center flex-shrink-0 relative"
-          style={{ backgroundColor: `${tierAccent}1F`, color: tierAccent }}
+          style={{ backgroundColor: `color-mix(in srgb, ${tierAccent} 12%, transparent)`, color: tierAccent }}
         >
           {icon}
           <div
@@ -106,7 +106,7 @@ export default function FeatureLockedCard({
             </h2>
             <span
               className="text-[10px] font-bold px-2 py-0.5 rounded-full"
-              style={{ backgroundColor: `${tierAccent}26`, color: tierAccent }}
+              style={{ backgroundColor: `color-mix(in srgb, ${tierAccent} 15%, transparent)`, color: tierAccent }}
             >
               {tierLabel} feature
             </span>

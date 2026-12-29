@@ -35,7 +35,7 @@ export default function UsageChip({ collapsed }: { collapsed?: boolean }) {
   const pct = Math.min(100, Math.round((used / Math.max(1, limit)) * 100))
   const out = remaining === 0
   const near = !out && pct >= 60
-  const color = out ? '#FF3B30' : near ? '#FF9500' : '#7C3AED'
+  const color = out ? '#FF3B30' : near ? '#FF9500' : 'rgb(var(--brand-rgb))'
   const noun = lifetime ? 'free review' : 'post'
   const label = out
     ? `No ${noun}s left`

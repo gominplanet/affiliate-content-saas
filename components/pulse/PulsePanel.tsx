@@ -49,7 +49,7 @@ const fmtHour = (h: number) => { const am = h < 12; const h12 = h % 12 === 0 ? 1
 const fmtWindow = (w: { weekday: number; hour: number }) => `${DOW_SHORT[w.weekday]} ${fmtHour(w.hour)}`
 
 function TagRow({ t, tone }: { t: TagStat; tone: 'up' | 'down' | 'neutral' }) {
-  const color = tone === 'up' ? '#34c759' : tone === 'down' ? '#ff9500' : '#7C3AED'
+  const color = tone === 'up' ? '#34c759' : tone === 'down' ? '#ff9500' : 'rgb(var(--brand-rgb))'
   return (
     <div className="flex items-center justify-between py-1.5 border-b last:border-0" style={{ borderColor: 'rgba(0,0,0,0.06)' }}>
       <span className="text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] truncate">{t.tag}</span>

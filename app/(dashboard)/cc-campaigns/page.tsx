@@ -219,7 +219,7 @@ function CampaignCard({ c, status, onMessage, onActed, saved, onToggleSave, soci
       {onToggleSelect && selectable && (
         <button type="button" onClick={onToggleSelect} aria-label={selected ? 'Deselect' : 'Select for bulk message'} aria-pressed={selected}
           className="absolute top-2 left-2 z-10 w-6 h-6 rounded-md flex items-center justify-center border shadow-sm"
-          style={{ background: selected ? '#7C3AED' : 'rgba(255,255,255,0.92)', borderColor: selected ? '#7C3AED' : 'var(--border)' }}
+          style={{ background: selected ? 'rgb(var(--brand-rgb))' : 'rgba(255,255,255,0.92)', borderColor: selected ? 'rgb(var(--brand-rgb))' : 'var(--border)' }}
           title={selected ? 'Selected: click to remove' : 'Select for bulk message'}>
           {selected && <Check size={15} className="text-white" />}
         </button>

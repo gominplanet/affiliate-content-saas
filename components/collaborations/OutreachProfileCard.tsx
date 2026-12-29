@@ -126,7 +126,7 @@ export default function OutreachProfileCard({ defaultOpen = false }: { defaultOp
                   {GREETINGS.map(g => (
                     <button key={g} type="button" onClick={() => set('greetingStyle', g)}
                       className="text-[11px] px-2 py-1 rounded-md border"
-                      style={{ borderColor: p.greetingStyle === g ? '#7C3AED' : 'var(--border)', color: p.greetingStyle === g ? '#9D6BFF' : 'var(--text-2)' }}>
+                      style={{ borderColor: p.greetingStyle === g ? 'rgb(var(--brand-rgb))' : 'var(--border)', color: p.greetingStyle === g ? '#9D6BFF' : 'var(--text-2)' }}>
                       {g.length > 42 ? g.slice(0, 42) + '…' : g}
                     </button>
                   ))}
@@ -158,7 +158,7 @@ export default function OutreachProfileCard({ defaultOpen = false }: { defaultOp
                   {allCats.map(c => (
                     <button key={c} type="button" onClick={() => toggleCat(c)}
                       className="text-[11px] px-2 py-1 rounded-full border"
-                      style={{ borderColor: p.categories.includes(c) ? '#7C3AED' : 'var(--border)', background: p.categories.includes(c) ? 'rgb(var(--brand-rgb) / 0.12)' : 'transparent', color: p.categories.includes(c) ? '#9D6BFF' : 'var(--text-2)' }}>
+                      style={{ borderColor: p.categories.includes(c) ? 'rgb(var(--brand-rgb))' : 'var(--border)', background: p.categories.includes(c) ? 'rgb(var(--brand-rgb) / 0.12)' : 'transparent', color: p.categories.includes(c) ? '#9D6BFF' : 'var(--text-2)' }}>
                       {c}
                     </button>
                   ))}

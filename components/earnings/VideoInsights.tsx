@@ -126,7 +126,7 @@ export default function VideoInsights({ refreshKey }: { refreshKey: number }) {
   const librarySpan = spanOf(w?.libraryFrom, w?.libraryTo)
   const earningsSpan = spanOf(w?.earningsFrom, w?.earningsTo)
   const findings = data.findings ?? []
-  const toneColour = (t: string) => (t === 'good' ? '#10B981' : t === 'warn' ? '#d97706' : '#7C3AED')
+  const toneColour = (t: string) => (t === 'good' ? '#10B981' : t === 'warn' ? '#d97706' : 'rgb(var(--brand-rgb))')
   const durationKnown = dead?.durationKnown ?? 0
   // How many of those lengths are worked out from watch time rather than
   // reported. It changes what the panel is allowed to claim, so it is never
@@ -170,7 +170,7 @@ export default function VideoInsights({ refreshKey }: { refreshKey: number }) {
     <div className="space-y-3">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[
-          { k: 'Videos on Amazon', v: data.videos.toLocaleString(), accent: '#7C3AED' },
+          { k: 'Videos on Amazon', v: data.videos.toLocaleString(), accent: 'rgb(var(--brand-rgb))' },
           { k: 'Total views', v: num(t?.views), accent: '#0EA5A4' },
           { k: 'Typical video reaches', v: num(t?.medianViews), accent: '#10B981' },
           { k: 'Average watched', v: pct(t?.avgPctViewed), accent: '#d97706' },

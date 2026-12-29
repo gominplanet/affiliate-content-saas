@@ -172,9 +172,9 @@ export default function TrybeRanking({ canRead }: { canRead: boolean }) {
   return (
     <section className="rounded-2xl border px-5 py-4 space-y-3" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }} aria-labelledby="mvp-creator-ranking">
       <div className="flex items-start gap-3">
-        <Trophy className="w-5 h-5 mt-0.5 shrink-0" style={{ color: '#7c3aed' }} />
+        <Trophy className="w-5 h-5 mt-0.5 shrink-0" style={{ color: 'rgb(var(--brand-rgb))' }} />
         <div>
-          <p id="mvp-creator-ranking" className="text-[15px] font-semibold">MVP creator ranking <span className="ml-1 rounded px-1.5 py-0.5 text-[10px] font-semibold align-middle" style={{ background: '#ede9fe', color: '#6d28d9' }}>Labs</span></p>
+          <p id="mvp-creator-ranking" className="text-[15px] font-semibold">MVP creator ranking <span className="ml-1 rounded px-1.5 py-0.5 text-[10px] font-semibold align-middle" style={{ background: '#ede9fe', color: 'rgb(var(--brand-strong-rgb))' }}>Labs</span></p>
           <p className="text-[13px] mt-0.5" style={soft}>
             Your place among MVP members who share their TRYBE sales, ranked by their sales in the last 30 days as TRYBE shows them. Only members who share their own numbers see it.
           </p>
@@ -205,7 +205,7 @@ export default function TrybeRanking({ canRead }: { canRead: boolean }) {
             <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-1" />
             <span>I agree to share these, and I can leave at any time.</span>
           </label>
-          <button onClick={() => readAndSave('join', typed)} disabled={!agree || !canRead || !!busy || !typed.username.trim()} className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-[13px] font-semibold text-white disabled:opacity-50" style={{ background: '#7c3aed' }}>
+          <button onClick={() => readAndSave('join', typed)} disabled={!agree || !canRead || !!busy || !typed.username.trim()} className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-[13px] font-semibold text-white disabled:opacity-50" style={{ background: 'rgb(var(--brand-rgb))' }}>
             {busy === 'join' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trophy className="w-4 h-4" />}
             {busy === 'join' ? 'Reading your TRYBE\u2026' : 'Join the ranking'}
           </button>

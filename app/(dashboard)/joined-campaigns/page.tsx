@@ -342,7 +342,7 @@ export default function JoinedCampaignsPage() {
                 <button key={k} onClick={() => setFilter(k as Filter)}
                   className="px-3 py-1.5 rounded-lg text-[12px] font-semibold border"
                   style={filter === k
-                    ? { borderColor: '#7C3AED', background: 'rgb(var(--brand-rgb) / 0.10)', color: '#7C3AED' }
+                    ? { borderColor: 'rgb(var(--brand-rgb))', background: 'rgb(var(--brand-rgb) / 0.10)', color: 'rgb(var(--brand-rgb))' }
                     : { borderColor: 'var(--border)', color: 'var(--text-soft)' }}>
                   {label}
                 </button>
@@ -370,7 +370,7 @@ export default function JoinedCampaignsPage() {
                   <button key={r.key} onClick={() => setRoute(r.key)} title={r.hint}
                     className="px-3 py-1.5 rounded-lg text-[12px] font-semibold border"
                     style={route === r.key
-                      ? { borderColor: '#7C3AED', background: 'rgb(var(--brand-rgb) / 0.10)', color: '#7C3AED' }
+                      ? { borderColor: 'rgb(var(--brand-rgb))', background: 'rgb(var(--brand-rgb) / 0.10)', color: 'rgb(var(--brand-rgb))' }
                       : { borderColor: 'var(--border)', color: 'var(--text-soft)' }}>
                     {r.label} <span className="tabular-nums opacity-70">{routeCount(r.key)}</span>
                   </button>

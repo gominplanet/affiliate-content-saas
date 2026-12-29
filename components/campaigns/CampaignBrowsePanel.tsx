@@ -377,7 +377,7 @@ export default function CampaignBrowsePanel({
             title="MVP picks uses MVP's proven campaign criteria: 10%+ commission, 90+ days runway, $20 to 2000, 100+ sold/mo, 3★+, a product-carousel video, and no food/pharmacy/clothing."
             className={`h-9 text-sm font-semibold rounded-full px-3.5 inline-flex items-center gap-1.5 border transition-all active:scale-[0.97] ${mvpPicks ? '' : 'bg-white dark:bg-[#1c1c1e]'}`}
             style={mvpPicks
-              ? { background: '#7C3AED', color: '#fff', borderColor: '#7C3AED' }
+              ? { background: 'rgb(var(--brand-rgb))', color: '#fff', borderColor: 'rgb(var(--brand-rgb))' }
               : { color: 'var(--text-soft)', borderColor: 'var(--border)' }}>
             <Sparkles size={14} /> MVP picks
           </button>
@@ -420,7 +420,7 @@ export default function CampaignBrowsePanel({
             onClick={() => setOpenSlotsOnly(v => !v)}
             className="h-9 text-sm font-medium rounded-full border px-3.5 inline-flex items-center gap-1.5 transition-all active:scale-[0.97]"
             style={openSlotsOnly
-              ? { background: '#7C3AED', color: '#fff', borderColor: '#7C3AED' }
+              ? { background: 'rgb(var(--brand-rgb))', color: '#fff', borderColor: 'rgb(var(--brand-rgb))' }
               : { background: 'var(--surface)', color: 'var(--text-soft)', borderColor: 'var(--border)' }}>
             <Users size={14} /> Open slots
           </button>
@@ -599,7 +599,7 @@ function BrowseCard({ c, saved, covered, onToggleSave, onMessageBrand, onDeepDiv
         ]} />
         {/* Stat strip 2 — campaign economics */}
         <StatRow cells={[
-          { label: 'Rate', value: `${c.commissionPct}%`, accent: '#7C3AED' },
+          { label: 'Rate', value: `${c.commissionPct}%`, accent: 'rgb(var(--brand-rgb))' },
           { label: 'Budget', value: c.budgetRemaining != null ? (money(c.budgetRemaining) as string) : '—', sub: c.budget != null ? `of ${money(c.budget)}` : undefined },
           { label: 'Ends', value: dl != null ? `${dl}d` : '—', sub: endsDate || undefined, accent: dlColor },
         ]} />

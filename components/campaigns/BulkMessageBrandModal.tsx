@@ -381,7 +381,7 @@ export default function BulkMessageBrandModal({ campaigns, alreadyMessaged, alre
   const stateChip = (s: SendState) => {
     const map: Record<SendState, { c: string; bg: string; t: string }> = {
       pending: { c: 'var(--text-faint)', bg: 'var(--surface-2)', t: 'Queued' },
-      sending: { c: '#7C3AED', bg: 'rgb(var(--brand-rgb) / 0.12)', t: 'Sending…' },
+      sending: { c: 'rgb(var(--brand-rgb))', bg: 'rgb(var(--brand-rgb) / 0.12)', t: 'Sending…' },
       sent: { c: '#1c7a35', bg: 'rgba(52,199,89,0.15)', t: 'Sent' },
       failed: { c: '#b3261e', bg: 'rgba(255,59,48,0.12)', t: 'Failed' },
       skipped: { c: '#8a6d00', bg: 'rgba(255,204,0,0.15)', t: 'Skipped' },

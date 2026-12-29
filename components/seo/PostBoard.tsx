@@ -22,7 +22,7 @@ import ShareNowModal, { type SharePost } from '@/components/seo/ShareNowModal'
 import type { Tier } from '@/lib/tier'
 
 const TONE: Record<LaneInfo['tone'], string> = {
-  red: '#ff3b30', amber: '#ff9500', violet: '#7C3AED', blue: '#0a84ff', green: '#34c759', grey: '#8e8e93',
+  red: '#ff3b30', amber: '#ff9500', violet: 'rgb(var(--brand-rgb))', blue: '#0a84ff', green: '#34c759', grey: '#8e8e93',
 }
 const DAY = 86_400_000
 const ago = (iso: string) => {
@@ -434,7 +434,7 @@ function StepAction({ step, post, connected, property, canBrandRecap, recentReq,
 
 function BacklinkCard({ verdict, canBrandRecap }: { verdict: ReturnType<typeof backlinkVerdict>; canBrandRecap: boolean }) {
   const [open, setOpen] = useState(false)
-  const tone = verdict.need === 'yes' ? '#7C3AED' : verdict.need === 'not_yet' ? '#ff9500' : '#34c759'
+  const tone = verdict.need === 'yes' ? 'rgb(var(--brand-rgb))' : verdict.need === 'not_yet' ? '#ff9500' : '#34c759'
   return (
     <div id="backlinks" className="scroll-mt-24 rounded-xl border border-gray-200 dark:border-white/10 overflow-hidden">
       <button onClick={() => setOpen((v) => !v)} className="w-full text-left px-4 py-3 flex items-start gap-3">

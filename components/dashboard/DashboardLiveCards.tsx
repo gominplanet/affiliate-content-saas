@@ -62,7 +62,7 @@ export function DashboardLiveCards() {
           </p>
         ) : (
           <div className="flex flex-wrap gap-x-5 gap-y-1.5">
-            <Stat n={seo.striking} label="one push from page 1" tone="#7C3AED" />
+            <Stat n={seo.striking} label="one push from page 1" tone="rgb(var(--brand-rgb))" />
             <Stat n={seo.decaying} label="losing rank" tone="#FF9500" />
             <Stat n={seo.notIndexed} label="not indexed" tone="#ff3b30" />
           </div>
@@ -149,7 +149,7 @@ function Stat({ n, label, tone }: { n: number; label: string; tone: string }) {
 /** Dot colour per click-source kind: YouTube red, blog purple, socials orange. */
 function kindTone(kind: 'youtube' | 'blog' | 'social'): string {
   if (kind === 'youtube') return '#ff3b30'
-  if (kind === 'blog') return '#7C3AED'
+  if (kind === 'blog') return 'rgb(var(--brand-rgb))'
   return '#FF9500'
 }
 

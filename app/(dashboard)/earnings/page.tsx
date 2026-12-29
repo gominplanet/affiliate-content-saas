@@ -499,7 +499,7 @@ function Earnings() {
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               {[
                 { k: 'Total earnings', v: money(totals?.earningsCents), accent: '#10B981' },
-                { k: 'Revenue driven', v: money(totals?.revenueCents), accent: '#7C3AED' },
+                { k: 'Revenue driven', v: money(totals?.revenueCents), accent: 'rgb(var(--brand-rgb))' },
                 { k: 'Clicks', v: num(totals?.clicks), accent: '#0EA5A4' },
                 { k: 'Orders', v: num(totals?.orders), accent: '#d97706' },
               ].map(c => (

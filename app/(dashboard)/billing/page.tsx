@@ -426,7 +426,7 @@ export default function BillingPage() {
               <p className="mt-2 text-[13px] text-[#6e6e73] dark:text-[#ebebf0]">Everything outside TRYBE stays on Pro. {PLUS_TO_PRO_WORDS}</p>
               <div className="flex flex-wrap gap-2 mt-3">
                 {!flowHasPlan && <button type="button" onClick={openPortal} className="rounded-lg px-4 py-2 text-[13px] font-semibold border border-[#d2d2d7] dark:border-[#3a3a3c]">Manage or cancel {TRYBE_PLAN_NAME}</button>}
-                <a href="/trybe" className="rounded-lg px-4 py-2 text-[13px] font-semibold text-white" style={{ background: '#7C3AED' }}>Open TRYBE</a>
+                <a href="/trybe" className="rounded-lg px-4 py-2 text-[13px] font-semibold text-white" style={{ background: 'rgb(var(--brand-rgb))' }}>Open TRYBE</a>
               </div>
             </div>
           )}

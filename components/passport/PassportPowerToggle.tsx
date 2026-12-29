@@ -76,7 +76,7 @@ export default function PassportPowerToggle({ onChange }: { onChange?: (enabled:
         style={{ width: 68, height: 36, background: enabled ? 'linear-gradient(90deg, #7C3AED, #34c759)' : 'var(--surface-2)', border: '1px solid var(--border)' }}
       >
         <span className="absolute top-1/2 -translate-y-1/2 rounded-full flex items-center justify-center transition-all"
-          style={{ width: 28, height: 28, left: enabled ? 36 : 4, background: '#fff', boxShadow: '0 1px 4px rgba(0,0,0,0.35)', color: enabled ? '#7C3AED' : '#9aa0a6' }}>
+          style={{ width: 28, height: 28, left: enabled ? 36 : 4, background: '#fff', boxShadow: '0 1px 4px rgba(0,0,0,0.35)', color: enabled ? 'rgb(var(--brand-rgb))' : '#9aa0a6' }}>
           {saving ? <Loader2 size={14} className="animate-spin" /> : <Power size={13} />}
         </span>
       </button>

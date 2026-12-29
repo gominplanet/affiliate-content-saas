@@ -83,7 +83,7 @@ export default function ShowcaseToggle({ state, setOn, setOverride, compact = fa
     <div className="flex flex-col gap-2">
       <button type="button" onClick={() => setOn(!state.on)}
         className={`w-full text-left rounded-xl border px-3 py-2.5 flex items-start gap-2.5 transition ${state.on ? 'border-[#7C3AED] bg-[#7C3AED]/10' : 'bg-transparent hover:bg-black/[0.03] dark:hover:bg-white/5'}`}
-        style={{ borderColor: state.on ? '#7C3AED' : undefined }}>
+        style={{ borderColor: state.on ? 'rgb(var(--brand-rgb))' : undefined }}>
         <span className={`mt-0.5 inline-flex h-4 w-4 items-center justify-center rounded border shrink-0 ${state.on ? 'bg-[#7C3AED] border-[#7C3AED] text-white' : ''}`}>
           {state.on && <Check size={12} />}
         </span>

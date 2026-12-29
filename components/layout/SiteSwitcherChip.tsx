@@ -159,7 +159,7 @@ export default function SiteSwitcherChip({ currentHostname }: { currentHostname:
                 role="option"
                 aria-selected={active}
               >
-                <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: active ? '#7C3AED' : 'var(--border)' }} />
+                <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: active ? 'rgb(var(--brand-rgb))' : 'var(--border)' }} />
                 <span className="min-w-0 flex-1">
                   <span className="block font-medium truncate">
                     {s.label || hostOf(s.url)}

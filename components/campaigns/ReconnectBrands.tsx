@@ -87,7 +87,7 @@ export default function ReconnectBrands() {
 
 function Guidance({ scout = false }: { scout?: boolean }) {
   return (
-    <div className="rounded-xl p-3 text-[13px] flex gap-2.5" style={{ background: 'rgba(124,58,237,.08)', border: '1px solid rgba(124,58,237,.25)' }}>
+    <div className="rounded-xl p-3 text-[13px] flex gap-2.5" style={{ background: 'rgb(var(--brand-rgb) / .08)', border: '1px solid rgb(var(--brand-rgb) / .25)' }}>
       <Moon size={16} className="shrink-0 mt-0.5" style={{ color: PINK }} />
       <div className="space-y-1">
         <p className="font-semibold">While MVP sends, let it do its thing</p>

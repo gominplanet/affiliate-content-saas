@@ -180,7 +180,7 @@ function SetupModal({ initial, onClose, onSaved }: { initial: Status; onClose: (
                 aria-label="Passport Links"
                 onClick={() => setPassport(v => !v)}
                 className="relative w-11 h-6 rounded-full flex-shrink-0 transition"
-                style={{ backgroundColor: passport ? '#7C3AED' : 'rgba(120,120,128,0.32)' }}
+                style={{ backgroundColor: passport ? 'rgb(var(--brand-rgb))' : 'rgba(120,120,128,0.32)' }}
               >
                 <span className="absolute top-0.5 w-5 h-5 rounded-full bg-white transition-all" style={{ left: passport ? '22px' : '2px' }} />
               </button>

@@ -280,7 +280,7 @@ const LIGHT_VARS: React.CSSProperties = {
   ['--kbd-bg' as string]: 'rgba(0,0,0,0.05)',
   ['--hero-opacity' as string]: '0.18',
   ['--nav-active-bg' as string]: 'rgb(var(--brand-rgb) / 0.10)',
-  ['--nav-active-text' as string]: '#7C3AED',
+  ['--nav-active-text' as string]: 'rgb(var(--brand-rgb))',
 }
 
 // THE TEAL POP LOOK (lib/look; Seb, 2026-11-03: "I like A"). A white menu with
@@ -1777,7 +1777,7 @@ function NavItem({ item, active, collapsed, tint, teal = false }: { item: NavIte
       {/* Left indicator bar — only for active internal items. External
           tools never get the bar even on hover. */}
       {/* The new look marks the page you are on with a solid teal row instead. */}
-      {active && !teal && <span className="absolute -left-2 top-2 bottom-2 w-[3px] rounded-r-full" style={{ background: hl || '#7C3AED' }} />}
+      {active && !teal && <span className="absolute -left-2 top-2 bottom-2 w-[3px] rounded-r-full" style={{ background: hl || 'rgb(var(--brand-rgb))' }} />}
       {/* In the new look each icon wears its section's colour, so a section
           reads as one block at a glance. */}
       <span className="relative flex-shrink-0" style={teal && tint && !active && !hl ? { color: tint } : undefined}>

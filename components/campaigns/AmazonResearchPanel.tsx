@@ -235,7 +235,7 @@ export default function AmazonResearchPanel({ canAct = true, onSavedChange }: { 
             title="MVP picks: MVP's onsite buy-to-review criteria: $25+ price, 3.8★+, 50+ reviews, real monthly demand, and an open video carousel on the product page. Slower (each pick is verified) and paid-only."
             className={`inline-flex items-center gap-1.5 h-9 rounded-full px-3.5 text-sm font-semibold border transition ${mvpPicks ? '' : 'bg-white dark:bg-[#1c1c1e]'}`}
             style={mvpPicks
-              ? { background: '#7C3AED', borderColor: '#7C3AED', color: '#fff' }
+              ? { background: 'rgb(var(--brand-rgb))', borderColor: 'rgb(var(--brand-rgb))', color: '#fff' }
               : { borderColor: 'var(--border)', color: 'var(--text-soft)' }}>
             {canAct ? <Sparkles size={14} /> : <Lock size={12} />} MVP picks
           </button>

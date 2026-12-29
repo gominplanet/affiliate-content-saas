@@ -433,12 +433,12 @@ export default function ArticlesPage() {
                   className="flex items-start gap-2.5 rounded-lg border p-3 text-left transition disabled:opacity-50"
                   style={{
                     background: on ? 'rgb(var(--brand-rgb) / .08)' : 'var(--bg)',
-                    borderColor: on ? '#7C3AED' : 'var(--border)',
+                    borderColor: on ? 'rgb(var(--brand-rgb))' : 'var(--border)',
                   }}
                 >
                   <span
                     className="mt-0.5 flex-shrink-0 w-4 h-4 rounded flex items-center justify-center text-[10px] font-bold"
-                    style={{ background: on ? '#7C3AED' : 'transparent', border: on ? 'none' : '1.5px solid var(--border)', color: '#fff' }}
+                    style={{ background: on ? 'rgb(var(--brand-rgb))' : 'transparent', border: on ? 'none' : '1.5px solid var(--border)', color: '#fff' }}
                   >
                     {on ? '✓' : ''}
                   </span>
@@ -457,7 +457,7 @@ export default function ArticlesPage() {
           <div className="flex items-start gap-3 rounded-xl border p-3.5"
             style={{ borderColor: useMyVoice ? 'rgb(var(--brand-rgb) / 0.35)' : 'var(--border)', background: useMyVoice ? 'linear-gradient(135deg, rgb(var(--brand-rgb) / 0.07), rgba(52,199,89,0.04))' : 'var(--bg)' }}>
             <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
-              style={{ background: useMyVoice ? 'linear-gradient(135deg,#7C3AED,#34c759)' : 'rgb(var(--brand-rgb) / 0.10)', color: useMyVoice ? '#fff' : '#7C3AED' }}>
+              style={{ background: useMyVoice ? 'linear-gradient(135deg,#7C3AED,#34c759)' : 'rgb(var(--brand-rgb) / 0.10)', color: useMyVoice ? '#fff' : 'rgb(var(--brand-rgb))' }}>
               <Sparkles size={15} />
             </div>
             <div className="flex-1 min-w-0">
@@ -470,7 +470,7 @@ export default function ArticlesPage() {
                   disabled={generating}
                   onClick={() => setUseMyVoice(v => !v)}
                   className="relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition disabled:opacity-60"
-                  style={{ background: useMyVoice ? '#7C3AED' : 'var(--border)' }}
+                  style={{ background: useMyVoice ? 'rgb(var(--brand-rgb))' : 'var(--border)' }}
                 >
                   <span className="inline-block h-5 w-5 transform rounded-full bg-white transition" style={{ transform: useMyVoice ? 'translateX(22px)' : 'translateX(2px)' }} />
                 </button>
@@ -519,7 +519,7 @@ export default function ArticlesPage() {
                   title={l.words}
                   className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition"
                   style={{
-                    background: length === l.key ? '#7C3AED' : 'transparent',
+                    background: length === l.key ? 'rgb(var(--brand-rgb))' : 'transparent',
                     color: length === l.key ? '#fff' : 'var(--text-2)',
                   }}
                 >
@@ -576,7 +576,7 @@ export default function ArticlesPage() {
                 onClick={() => setProductMode(m.key)}
                 disabled={generating}
                 className="flex-1 inline-flex items-center justify-center px-3 py-1.5 rounded-md text-xs font-semibold transition"
-                style={{ background: productMode === m.key ? '#7C3AED' : 'transparent', color: productMode === m.key ? '#fff' : 'var(--text-2)' }}
+                style={{ background: productMode === m.key ? 'rgb(var(--brand-rgb))' : 'transparent', color: productMode === m.key ? '#fff' : 'var(--text-2)' }}
               >
                 {m.label}
               </button>
@@ -604,7 +604,7 @@ export default function ArticlesPage() {
                 onClick={() => setHeroStyle(h.key)}
                 disabled={generating}
                 className="flex-1 inline-flex items-center justify-center px-3 py-1.5 rounded-md text-xs font-semibold transition"
-                style={{ background: heroStyle === h.key ? '#7C3AED' : 'transparent', color: heroStyle === h.key ? '#fff' : 'var(--text-2)' }}
+                style={{ background: heroStyle === h.key ? 'rgb(var(--brand-rgb))' : 'transparent', color: heroStyle === h.key ? '#fff' : 'var(--text-2)' }}
               >
                 {h.label}
               </button>
@@ -810,7 +810,7 @@ export default function ArticlesPage() {
                     onClick={() => setVoiceWhyOpen(o => !o)}
                     className="text-[11px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1 transition-opacity hover:opacity-80"
                     title="See why this sounds like you"
-                    style={{ background: 'rgb(var(--brand-rgb) / .15)', color: '#6d28d9' }}
+                    style={{ background: 'rgb(var(--brand-rgb) / .15)', color: 'rgb(var(--brand-strong-rgb))' }}
                   >
                     <Sparkles size={11} /> In your voice
                     <ChevronDown size={11} style={{ transform: voiceWhyOpen ? 'rotate(180deg)' : 'none', transition: 'transform .15s' }} />
@@ -819,15 +819,15 @@ export default function ArticlesPage() {
               </div>
               {preview.voiceUsed && voiceWhyOpen && (
                 <div className="mt-2 rounded-lg border p-3 text-xs" style={{ borderColor: 'rgb(var(--brand-rgb) / 0.25)', background: 'rgb(var(--brand-rgb) / 0.05)', color: 'var(--text)' }}>
-                  <p className="font-semibold mb-1" style={{ color: '#6d28d9' }}>Why this sounds like you</p>
+                  <p className="font-semibold mb-1" style={{ color: 'rgb(var(--brand-strong-rgb))' }}>Why this sounds like you</p>
                   {preview.voiceWhy?.fingerprint && (
                     <p className="leading-relaxed whitespace-pre-wrap" style={{ color: 'var(--text-2)' }}>{preview.voiceWhy.fingerprint}</p>
                   )}
                   <div className="flex flex-wrap gap-1.5 mt-2">
-                    {preview.voiceWhy?.fingerprint && <span className="px-1.5 py-0.5 rounded" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: '#6d28d9' }}>Learned from your videos</span>}
-                    {preview.voiceWhy?.usedLearn && <span className="px-1.5 py-0.5 rounded" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: '#6d28d9' }}>Your Voice Training answers</span>}
-                    {preview.voiceWhy?.usedSample && <span className="px-1.5 py-0.5 rounded" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: '#6d28d9' }}>Your writing sample</span>}
-                    {!!preview.voiceWhy?.usedAvoid && <span className="px-1.5 py-0.5 rounded" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: '#6d28d9' }}>{preview.voiceWhy.usedAvoid} words you avoid</span>}
+                    {preview.voiceWhy?.fingerprint && <span className="px-1.5 py-0.5 rounded" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: 'rgb(var(--brand-strong-rgb))' }}>Learned from your videos</span>}
+                    {preview.voiceWhy?.usedLearn && <span className="px-1.5 py-0.5 rounded" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: 'rgb(var(--brand-strong-rgb))' }}>Your Voice Training answers</span>}
+                    {preview.voiceWhy?.usedSample && <span className="px-1.5 py-0.5 rounded" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: 'rgb(var(--brand-strong-rgb))' }}>Your writing sample</span>}
+                    {!!preview.voiceWhy?.usedAvoid && <span className="px-1.5 py-0.5 rounded" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: 'rgb(var(--brand-strong-rgb))' }}>{preview.voiceWhy.usedAvoid} words you avoid</span>}
                   </div>
                   <p className="mt-2" style={{ color: 'var(--text-2)' }}>
                     Want to shape this? <a href="/learn" className="underline font-medium" style={{ color: 'var(--accent)' }}>Edit your Voice Training</a>.

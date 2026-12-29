@@ -102,7 +102,7 @@ interface UsageInfo {
 
 const STYLE_META: Record<AnyStyle, { label: string; tag: string; runtime: string; icon: typeof Smartphone; accent: string }> = {
   // Selectable styles
-  hands_on:   { label: 'Hands-On Test',    tag: 'Decision moment',     runtime: '3-6 min',    icon: Hand,       accent: '#7C3AED' },
+  hands_on:   { label: 'Hands-On Test',    tag: 'Decision moment',     runtime: '3-6 min',    icon: Hand,       accent: 'rgb(var(--brand-rgb))' },
   long_term:  { label: 'Long-Term Review', tag: 'After weeks of use',  runtime: '8-12 min',   icon: Calendar,   accent: '#34c759' },
   // Legacy / retired — kept for old rows so the recent strip doesn't crash.
   // Not selectable from the style picker.
@@ -341,7 +341,7 @@ export default function ScriptPage() {
                   >
                     <span
                       className="inline-flex items-center justify-center w-7 h-7 rounded-md flex-shrink-0"
-                      style={{ background: `${meta.accent}1f`, color: meta.accent }}
+                      style={{ background: `color-mix(in srgb, ${meta.accent} 12%, transparent)`, color: meta.accent }}
                       aria-hidden
                     >
                       <Icon size={14} strokeWidth={2.5} />
@@ -451,7 +451,7 @@ export default function ScriptPage() {
 function UsageMeter({ used, cap, resetLabel }: { used: number; cap: number; resetLabel: string | null }) {
   const pct = Math.min(100, Math.round((used / cap) * 100))
   const remaining = Math.max(0, cap - used)
-  const accent = pct >= 90 ? '#ff3b30' : pct >= 70 ? '#ff9500' : '#7C3AED'
+  const accent = pct >= 90 ? '#ff3b30' : pct >= 70 ? '#ff9500' : 'rgb(var(--brand-rgb))'
   return (
     <div className="card p-4 mb-5 flex items-center gap-4">
       <div className="flex-1 min-w-0">
@@ -564,7 +564,7 @@ function ScriptOutput({
         )}
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1 flex-wrap">
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold " style={{ background: `${meta.accent}1f`, color: meta.accent }}>
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold " style={{ background: `color-mix(in srgb, ${meta.accent} 12%, transparent)`, color: meta.accent }}>
               {meta.label}
             </span>
             <span className="inline-flex items-center gap-0.5 text-[11px] text-[#6e6e73]"><Clock size={11} /> {fmtDuration(script.totalDurationSec)}</span>

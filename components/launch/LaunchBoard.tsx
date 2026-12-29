@@ -1849,7 +1849,7 @@ export default function LaunchBoard() {
               {thumbsKept} thumbnail{thumbsKept === 1 ? ' was' : 's were'} already built while your videos were prepared, and MVP kept {thumbsKept === 1 ? 'it' : 'them'}. Videos still waiting for a thumbnail get the look you just saved.
             </p>
             <div className="flex flex-wrap gap-2">
-              <button onClick={() => void rebuildThumbs()} disabled={busy === 'batch'} className="rounded-lg px-3 py-1.5 text-[13px] font-semibold disabled:opacity-50" style={{ background: '#7C3AED', color: '#fff' }}>
+              <button onClick={() => void rebuildThumbs()} disabled={busy === 'batch'} className="rounded-lg px-3 py-1.5 text-[13px] font-semibold disabled:opacity-50" style={{ background: 'rgb(var(--brand-rgb))', color: '#fff' }}>
                 Rebuild {thumbsKept === 1 ? 'it' : `all ${thumbsKept}`} in this look
               </button>
               <button onClick={() => setThumbsKept(0)} className="rounded-lg px-3 py-1.5 text-[13px] font-semibold border" style={{ borderColor: 'var(--border)' }}>
@@ -2264,7 +2264,7 @@ export default function LaunchBoard() {
         const when = (iso: string) =>
           new Intl.DateTimeFormat('en-GB', { timeZone: batch.timezone, dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso))
         return (
-        <div className="rounded-2xl border p-4" style={{ borderColor: shade, background: `${shade}12` }}>
+        <div className="rounded-2xl border p-4" style={{ borderColor: shade, background: `color-mix(in srgb, ${shade} 7%, transparent)` }}>
           <p className="text-[13px] font-semibold flex items-center gap-1.5" style={{ color: shade }}>
             {out.tone === 'warn' ? <AlertTriangle size={14} /> : out.tone === 'busy' ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
             {out.headline}
@@ -3253,7 +3253,7 @@ export function ItemRowEditor({
                 <button type="button" disabled={busy || !!thumbTextProblem(thumbText)}
                   onClick={() => void onSave(item.id, { thumbnailText: normalizeThumbText(thumbText) || null })}
                   className="px-3 py-1 rounded-lg text-[12px] font-semibold text-white disabled:opacity-40"
-                  style={{ background: '#7C3AED' }}>
+                  style={{ background: 'rgb(var(--brand-rgb))' }}>
                   {normalizeThumbText(thumbText) ? 'Use my text' : 'Let MVP write it'}
                 </button>
                 <span className="text-[11px]" style={muted}>

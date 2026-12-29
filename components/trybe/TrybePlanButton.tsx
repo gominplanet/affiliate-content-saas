@@ -16,7 +16,7 @@ import { Loader2, ArrowRight } from 'lucide-react'
 import { TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE, TRYBE_PLAN_YEARLY, TRYBE_TRIAL_CTA, TRYBE_TRIAL_UNDER_BUTTON, TRYBE_TRIAL_ONCE, TRYBE_NO_TRIAL_CTA, TRYBE_NO_TRIAL_UNDER_BUTTON } from '@/lib/trybe-plan'
 import { TRYBE_FREE_SIGNUP } from '@/lib/trybe-free'
 
-export default function TrybePlanButton({ accent = '#7C3AED', compact = false }: { accent?: string; compact?: boolean }) {
+export default function TrybePlanButton({ accent = 'rgb(var(--brand-rgb))', compact = false }: { accent?: string; compact?: boolean }) {
   const [period, setPeriod] = useState<'month' | 'year'>('month')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)

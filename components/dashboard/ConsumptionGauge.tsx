@@ -64,7 +64,7 @@ export default function ConsumptionGauge({ embedded = false }: { embedded?: bool
   const unlimited = usage.unlimited || usage.limit === null
   const limit = usage.limit ?? 0
   const pct = unlimited || limit <= 0 ? 0 : Math.min(1, usage.used / limit)
-  const arcColor = unlimited ? '#7C3AED' : colorFor(pct)
+  const arcColor = unlimited ? 'rgb(var(--brand-rgb))' : colorFor(pct)
   const dash = unlimited ? ARC : pct * ARC
   const remaining = usage.remaining ?? 0
 
@@ -92,11 +92,11 @@ export default function ConsumptionGauge({ embedded = false }: { embedded?: bool
           <path
             d={ARC_PATH}
             fill="none"
-            stroke={arcColor}
+            stroke="currentColor"
             strokeWidth={16}
             strokeLinecap="round"
             strokeDasharray={`${dash} ${ARC}`}
-            style={{ transition: 'stroke-dasharray 700ms ease, stroke 400ms ease' }}
+            style={{ color: arcColor, transition: 'stroke-dasharray 700ms ease, stroke 400ms ease' }}
           />
           {/* center readout */}
           {unlimited ? (

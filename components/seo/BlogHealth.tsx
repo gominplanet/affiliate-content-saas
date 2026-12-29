@@ -66,7 +66,7 @@ export default function BlogHealthCard() {
   if (!data) return null
 
   const bad = !!data.collapse
-  const accent = bad ? '#e11d48' : data.stage === 'working' ? '#059669' : '#7C3AED'
+  const accent = bad ? '#e11d48' : data.stage === 'working' ? '#059669' : 'rgb(var(--brand-rgb))'
   const days = data.daily.slice(-60)
   const peak = Math.max(1, ...days.map(d => d.impressions))
 
@@ -77,7 +77,7 @@ export default function BlogHealthCard() {
     >
       <div className="p-4 sm:p-5">
         <div className="flex items-start gap-2.5">
-          <div className="w-8 h-8 rounded-lg grid place-items-center flex-shrink-0" style={{ background: `${accent}1a` }}>
+          <div className="w-8 h-8 rounded-lg grid place-items-center flex-shrink-0" style={{ background: `color-mix(in srgb, ${accent} 10%, transparent)` }}>
             {bad ? <AlertTriangle size={17} style={{ color: accent }} />
               : data.stage === 'working' ? <TrendingUp size={17} style={{ color: accent }} />
               : <Activity size={17} style={{ color: accent }} />}

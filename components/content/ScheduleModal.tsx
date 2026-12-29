@@ -195,8 +195,8 @@ function ScheduleDayCalendar({ selectedYmd, onPickDay }: { selectedYmd: string; 
               className="relative h-8 rounded text-[12px] transition-colors disabled:opacity-30"
               disabled={isPast}
               style={isSel
-                ? { background: '#7C3AED', color: '#fff', fontWeight: 700 }
-                : { color: isToday ? '#7C3AED' : 'var(--text, #F5F5F7)', fontWeight: isToday ? 700 : 400 }}
+                ? { background: 'rgb(var(--brand-rgb))', color: '#fff', fontWeight: 700 }
+                : { color: isToday ? 'rgb(var(--brand-rgb))' : 'var(--text, #F5F5F7)', fontWeight: isToday ? 700 : 400 }}
               title={n > 0 ? `${n} post${n === 1 ? '' : 's'} scheduled` : undefined}
             >
               {day}
@@ -613,7 +613,7 @@ export default function ScheduleModal({
                     key={opt.key}
                     className={`flex items-center gap-2 px-3 py-2 rounded-lg border transition-colors ${usable ? 'cursor-pointer' : 'opacity-60 cursor-not-allowed'}`}
                     style={{
-                      borderColor: isChecked && usable ? '#7C3AED' : 'var(--border, rgba(255,255,255,0.08))',
+                      borderColor: isChecked && usable ? 'rgb(var(--brand-rgb))' : 'var(--border, rgba(255,255,255,0.08))',
                       backgroundColor: isChecked && usable ? 'rgb(var(--brand-rgb) / 0.10)' : 'transparent',
                     }}
                     title={
@@ -726,7 +726,7 @@ export default function ScheduleModal({
             title="Set how many minutes after the blog goes live each social fires"
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium border transition-colors disabled:opacity-40"
             style={{
-              borderColor: showAdvanced ? '#7C3AED' : 'var(--border-bright, rgba(255,255,255,0.14))',
+              borderColor: showAdvanced ? 'rgb(var(--brand-rgb))' : 'var(--border-bright, rgba(255,255,255,0.14))',
               backgroundColor: showAdvanced ? 'rgb(var(--brand-rgb) / 0.10)' : 'transparent',
               color: 'var(--text, #F5F5F7)',
             }}

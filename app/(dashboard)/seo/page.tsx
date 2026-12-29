@@ -718,12 +718,12 @@ export default function SeoPage() {
                     data.summary.unknown ? `${data.summary.unknown} still checking` : null,
                   ].filter(Boolean).join(' · ') || 'Every post checked is in Google'}
                 />
-                <SummaryCard label="Google clicks, 28 days" tip="clicks" value={data.summary.totalClicks.toLocaleString()} accent="#7C3AED" sub="Visits from Google search" />
+                <SummaryCard label="Google clicks, 28 days" tip="clicks" value={data.summary.totalClicks.toLocaleString()} accent="rgb(var(--brand-rgb))" sub="Visits from Google search" />
                 <SummaryCard label="Views in Google, 28 days" tip="impressions" value={data.summary.totalImpressions.toLocaleString()} accent="#5856d6"
                   sub={data.summary.totalImpressions > 0 ? `${Math.round((data.summary.totalClicks / data.summary.totalImpressions) * 1000) / 10}% clicked` : 'Times a post showed in a search'} />
               </>
             ) : (
-              <SummaryCard label="Posts" value={String(data.summary.total)} accent="#7C3AED" sub="Connect Search Console to see what Google does with them" />
+              <SummaryCard label="Posts" value={String(data.summary.total)} accent="rgb(var(--brand-rgb))" sub="Connect Search Console to see what Google does with them" />
             )}
           </div>
         )}

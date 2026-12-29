@@ -155,7 +155,7 @@ export default function ScoutRequired({ tier }: { tier: string }) {
 
   const urgent = phase.kind === 'missing' || phase.kind === 'bg-failed'
   // Asking for TRYBE is an invitation, not a fault: purple, not orange or red.
-  const accent = urgent ? '#ff3b30' : phase.kind === 'trybe' ? '#7C3AED' : '#ff9500'
+  const accent = urgent ? '#ff3b30' : phase.kind === 'trybe' ? 'rgb(var(--brand-rgb))' : '#ff9500'
 
   function hide() { sessionSet(HIDE_KEY, '1'); setHidden(true) }
 
@@ -219,7 +219,7 @@ export default function ScoutRequired({ tier }: { tier: string }) {
     <div
       role="alert"
       className="flex flex-wrap items-center gap-2.5 border-b px-6 py-2 text-[12px]"
-      style={{ borderColor: 'var(--border)', backgroundColor: `${accent}14` }}
+      style={{ borderColor: 'var(--border)', backgroundColor: `color-mix(in srgb, ${accent} 8%, transparent)` }}
     >
       {phase.kind === 'trybe'
         ? <Handshake size={14} style={{ color: accent }} className="flex-shrink-0" />

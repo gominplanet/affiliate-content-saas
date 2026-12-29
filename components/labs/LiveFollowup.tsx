@@ -347,8 +347,8 @@ function Framing(p: { m: LiveMoment; x: number; busy: boolean; disabled: boolean
         </label>
       )}
       <div className="flex items-center gap-2 flex-wrap text-[12px]">
-        <button onClick={() => p.onLayout('center')} className={`rounded-full border px-2.5 py-1 ${m.layout !== 'split' ? 'font-semibold' : ''}`} style={{ borderColor: m.layout !== 'split' ? '#7C3AED' : 'var(--border)', color: m.layout !== 'split' ? '#7C3AED' : 'var(--text-soft)' }}>Crop to the speaker</button>
-        <button onClick={() => p.onLayout('split')} className={`rounded-full border px-2.5 py-1 ${m.layout === 'split' ? 'font-semibold' : ''}`} style={{ borderColor: m.layout === 'split' ? '#7C3AED' : 'var(--border)', color: m.layout === 'split' ? '#7C3AED' : 'var(--text-soft)' }}>Split screen (whole frame below)</button>
+        <button onClick={() => p.onLayout('center')} className={`rounded-full border px-2.5 py-1 ${m.layout !== 'split' ? 'font-semibold' : ''}`} style={{ borderColor: m.layout !== 'split' ? 'rgb(var(--brand-rgb))' : 'var(--border)', color: m.layout !== 'split' ? 'rgb(var(--brand-rgb))' : 'var(--text-soft)' }}>Crop to the speaker</button>
+        <button onClick={() => p.onLayout('split')} className={`rounded-full border px-2.5 py-1 ${m.layout === 'split' ? 'font-semibold' : ''}`} style={{ borderColor: m.layout === 'split' ? 'rgb(var(--brand-rgb))' : 'var(--border)', color: m.layout === 'split' ? 'rgb(var(--brand-rgb))' : 'var(--text-soft)' }}>Split screen (whole frame below)</button>
         <button onClick={p.onFind} disabled={p.disabled} className="underline disabled:opacity-50" style={{ color: 'var(--text-faint)' }}>{p.busy ? 'Finding…' : 'Find the speaker again'}</button>
       </div>
       {status && <p className="text-[12px]" style={{ color: m.framing === 'centre' && !p.edited ? '#ff9500' : 'var(--text-faint)' }}>{status}</p>}

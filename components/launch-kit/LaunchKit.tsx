@@ -539,7 +539,7 @@ function CopyChip({ text, copyText, ck, copied, onCopy, primary, muted }: {
     <button onClick={() => onCopy(copyText ?? text, ck)}
       className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[12px] font-medium transition-colors"
       style={primary
-        ? { background: 'rgb(var(--brand-rgb) / 0.10)', color: '#7C3AED', border: '1px solid rgb(var(--brand-rgb) / 0.35)' }
+        ? { background: 'rgb(var(--brand-rgb) / 0.10)', color: 'rgb(var(--brand-rgb))', border: '1px solid rgb(var(--brand-rgb) / 0.35)' }
         : { background: muted ? 'var(--surface)' : 'var(--surface-2, rgba(0,0,0,0.03))', color: 'var(--text-soft)', border: '1px solid var(--border)' }}>
       {isCopied ? <Check size={11} className="text-[#34c759]" /> : <Copy size={11} />} {text}
     </button>
@@ -549,7 +549,7 @@ function CopyChip({ text, copyText, ck, copied, onCopy, primary, muted }: {
 function CopyMini({ text, ck, copied, onCopy }: { text: string; ck: string; copied: string | null; onCopy: (t: string, k: string, label?: string) => void }) {
   const isCopied = copied === ck
   return (
-    <button onClick={() => onCopy(text, ck)} title="Copy" className="inline-flex items-center gap-1 text-[11px] font-semibold flex-shrink-0" style={{ color: isCopied ? '#34c759' : '#7C3AED' }}>
+    <button onClick={() => onCopy(text, ck)} title="Copy" className="inline-flex items-center gap-1 text-[11px] font-semibold flex-shrink-0" style={{ color: isCopied ? '#34c759' : 'rgb(var(--brand-rgb))' }}>
       {isCopied ? <Check size={12} /> : <Copy size={12} />}
     </button>
   )
@@ -563,7 +563,7 @@ function CopyBox({ text, ck, copied, onCopy }: { text: string; ck: string; copie
       {text || <span style={{ color: 'var(--text-faint)' }}>—</span>}
       <button onClick={() => onCopy(text, ck)}
         className="absolute top-2 right-2 inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold"
-        style={{ background: 'var(--surface-bright, rgba(0,0,0,0.04))', color: isCopied ? '#34c759' : '#7C3AED', border: '1px solid var(--border)' }}>
+        style={{ background: 'var(--surface-bright, rgba(0,0,0,0.04))', color: isCopied ? '#34c759' : 'rgb(var(--brand-rgb))', border: '1px solid var(--border)' }}>
         {isCopied ? <Check size={11} /> : <Copy size={11} />} {isCopied ? 'Copied' : 'Copy'}
       </button>
     </div>

@@ -91,7 +91,7 @@ export default function SocialLinkSettings({ variant, onDone }: { variant: 'card
                 return (
                   <button key={o.key} type="button" onClick={() => setPref(p, { content: o.key })} aria-pressed={active}
                     className="px-3 py-1.5 text-[13px] font-medium transition-colors"
-                    style={{ background: active ? '#7C3AED' : 'transparent', color: active ? '#fff' : 'var(--text-soft)' }}>
+                    style={{ background: active ? 'rgb(var(--brand-rgb))' : 'transparent', color: active ? '#fff' : 'var(--text-soft)' }}>
                     {o.label}
                   </button>
                 )

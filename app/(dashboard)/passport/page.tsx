@@ -254,7 +254,7 @@ export default function PassportPage() {
         <>
           {/* Stat tiles */}
           <div data-tour="pp-stats" className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
-            <Stat icon={<MousePointerClick size={16} />} label="Real clicks" value={total.toLocaleString()} sub={data!.botClicks ? `${data!.botClicks.toLocaleString()} bot ${data!.botClicks === 1 ? 'hit' : 'hits'} excluded` : 'bots excluded'} accent="#7C3AED" />
+            <Stat icon={<MousePointerClick size={16} />} label="Real clicks" value={total.toLocaleString()} sub={data!.botClicks ? `${data!.botClicks.toLocaleString()} bot ${data!.botClicks === 1 ? 'hit' : 'hits'} excluded` : 'bots excluded'} accent="rgb(var(--brand-rgb))" />
             <Stat icon={<MapPin size={16} />} label="Countries reached" value={String(countriesReached)} accent="#0a84ff" />
             <Stat icon={<Globe size={16} />} label="Top country" value={topCountry ? `${cn(topCountry.country).flag} ${cn(topCountry.country).name}` : '—'} sub={topCountry ? `${topCountry.count.toLocaleString()} clicks` : ''} accent="#34c759" />
             <Stat icon={<Package size={16} />} label="Top product" value={topProduct ? (topProduct.label || topProduct.asin || '—') : '—'} sub={topProduct ? `${topProduct.count.toLocaleString()} clicks` : ''} accent="#ff9500" truncate />
@@ -268,7 +268,7 @@ export default function PassportPage() {
             <div className="flex items-end gap-[3px] h-24">
               {data!.byDay.map((d) => (
                 <div key={d.date} className="flex-1 rounded-t" title={`${d.date}: ${d.count}`}
-                  style={{ height: `${Math.max(2, (d.count / peakDay) * 100)}%`, background: d.count ? '#7C3AED' : 'var(--surface-2)', minWidth: 2 }} />
+                  style={{ height: `${Math.max(2, (d.count / peakDay) * 100)}%`, background: d.count ? 'rgb(var(--brand-rgb))' : 'var(--surface-2)', minWidth: 2 }} />
               ))}
             </div>
             <div className="flex justify-between text-[10px] mt-1.5" style={{ color: 'var(--text-faint)' }}>

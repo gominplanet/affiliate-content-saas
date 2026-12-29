@@ -231,7 +231,7 @@ export default function LearnPage() {
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between gap-3 flex-wrap">
                   <p className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">What MVP has learned about your voice</p>
-                  <span className="text-[11px] font-medium px-2 py-0.5 rounded-full" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: '#6d28d9' }}>
+                  <span className="text-[11px] font-medium px-2 py-0.5 rounded-full" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: 'rgb(var(--brand-strong-rgb))' }}>
                     Learned from {learned.sources} {learned.sources === 1 ? 'video' : 'videos'}
                   </span>
                 </div>
@@ -286,7 +286,7 @@ export default function LearnPage() {
                     <div className="min-w-0 flex items-center gap-2">
                       <Sparkles size={14} className="text-[#7C3AED] flex-shrink-0" />
                       <span className="text-sm font-semibold truncate text-[#1d1d1f] dark:text-[#f5f5f7]">{cv.title}</span>
-                      <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full flex-shrink-0" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: '#6d28d9' }}>
+                      <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full flex-shrink-0" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: 'rgb(var(--brand-strong-rgb))' }}>
                         {cv.sources} {cv.sources === 1 ? 'video' : 'videos'}
                       </span>
                     </div>

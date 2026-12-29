@@ -40,7 +40,7 @@ type RowState = { state: 'waiting' | 'writing' | 'scheduled' | 'published' | 'du
 interface QueuedPost { id: string; asin: string; title: string | null; platforms: string[] | null; story: boolean | null; scheduled_at: string; status: string; error_message: string | null; results: Array<{ platform: string; ok: boolean; url?: string; error?: string }> | null }
 const STATUS_WORDS: Record<string, { text: string; color: string }> = {
   pending: { text: 'Waiting for its time', color: 'var(--text-soft)' },
-  processing: { text: 'Posting now', color: '#7C3AED' },
+  processing: { text: 'Posting now', color: 'rgb(var(--brand-rgb))' },
   completed: { text: 'Posted', color: '#047857' },
   failed: { text: 'Failed', color: '#DC2626' },
   skipped: { text: 'Not sent', color: '#B45309' },

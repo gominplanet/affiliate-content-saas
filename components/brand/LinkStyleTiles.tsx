@@ -60,7 +60,7 @@ export default function LinkStyleTiles({
             aria-pressed={on}
             className="relative text-left rounded-xl border p-3.5 transition-all disabled:opacity-70 disabled:cursor-wait focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]/40"
             style={{
-              borderColor: on ? '#7C3AED' : 'var(--border-2,#e5e5e7)',
+              borderColor: on ? 'rgb(var(--brand-rgb))' : 'var(--border-2,#e5e5e7)',
               borderWidth: on ? 2 : 1,
               // Compensate the 1px→2px border so tiles don't jump on select.
               margin: on ? 0 : 1,
@@ -69,7 +69,7 @@ export default function LinkStyleTiles({
           >
             <div className="flex items-start gap-2.5">
               <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
-                style={{ background: on ? 'linear-gradient(135deg,#7C3AED,#34c759)' : 'rgb(var(--brand-rgb) / 0.10)', color: on ? '#fff' : '#7C3AED' }}>
+                style={{ background: on ? 'linear-gradient(135deg,#7C3AED,#34c759)' : 'rgb(var(--brand-rgb) / 0.10)', color: on ? '#fff' : 'rgb(var(--brand-rgb))' }}>
                 <Icon size={15} />
               </div>
               <div className="flex-1 min-w-0">

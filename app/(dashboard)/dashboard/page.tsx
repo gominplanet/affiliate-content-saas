@@ -360,7 +360,7 @@ export default async function DashboardPage() {
                 Facebook group in a new tab (external). */}
             <BigAction href={FACEBOOK_GROUP_URL} external icon={<Facebook size={17} />} title="Join the community" desc="Support, tips & member-only offers (FB group)" accent="#1877F2" />
             <BigAction href="/co-pilot" icon={<Youtube size={17} />} title="YouTube metadata" desc="Description, tags & affiliate link" accent="#F43F5E" />
-            <BigAction href="/content" icon={<PlaySquare size={17} />} title="Blog from a video" desc="Turn a YouTube video into a post" accent="#8B5CF6" />
+            <BigAction href="/content" icon={<PlaySquare size={17} />} title="Blog from a video" desc="Turn a YouTube video into a post" accent="rgb(var(--brand-mid-rgb))" />
             <BigAction href="/content?new=link" icon={<Link2 size={17} />} title="Blog from a link" desc="Paste any product or article URL" accent="#0EA5E9" />
             <BigAction href="/comparison" icon={<Scale size={17} />} title="Comparison post" desc="Rank multiple products head-to-head" accent="#F59E0B" />
             <BigAction href="/buying-guides" icon={<BookOpen size={17} />} title="Buying guide" desc="A multi-product guide post" accent="#10B981" />
@@ -453,7 +453,7 @@ function BigAction({ href, icon, title, desc, accent, external }: { href: string
   // `external` swaps the Next <Link> for a plain anchor that opens in a new
   // tab (used for the Facebook community link).
   const className = "group rounded-xl border border-[color:var(--border)] p-4 flex items-start gap-3 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:border-[color:var(--accent)]"
-  const style = { '--accent': accent, '--accent-soft': `${accent}1f`, backgroundColor: 'var(--surface)', boxShadow: 'var(--card-shadow)' } as React.CSSProperties
+  const style = { '--accent': accent, '--accent-soft': `color-mix(in srgb, ${accent} 12%, transparent)`, backgroundColor: 'var(--surface)', boxShadow: 'var(--card-shadow)' } as React.CSSProperties
   const inner = (
     <>
       <span className="grid place-items-center w-9 h-9 rounded-lg flex-shrink-0 bg-[color:var(--accent-soft)] text-[color:var(--accent)] transition-colors duration-200 group-hover:bg-[color:var(--accent)] group-hover:text-white">

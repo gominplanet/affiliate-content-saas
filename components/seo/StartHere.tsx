@@ -32,7 +32,7 @@ interface Props {
   onGoToGetFound: () => void
 }
 
-const toneColour = (t: SeoStep['tone']) => (t === 'blocked' ? '#e11d48' : t === 'good' ? '#059669' : '#7C3AED')
+const toneColour = (t: SeoStep['tone']) => (t === 'blocked' ? '#e11d48' : t === 'good' ? '#059669' : 'rgb(var(--brand-rgb))')
 
 export default function StartHere({ summary, connected, onGoToGetFound, onRefreshUrls }: Props) {
   const [aio, setAio] = useState<{ scored: number; avgScore: number; topFixes?: { label: string; hint: string; share: number; count: number }[] } | null>(null)
@@ -125,7 +125,7 @@ export default function StartHere({ summary, connected, onGoToGetFound, onRefres
                       MVP can perform itself. */}
                   <span className="text-[11px] font-semibold rounded-full px-2 py-0.5 shrink-0"
                         style={step.who === 'mvp'
-                          ? { background: 'rgb(var(--brand-rgb) / 0.12)', color: '#7C3AED' }
+                          ? { background: 'rgb(var(--brand-rgb) / 0.12)', color: 'rgb(var(--brand-rgb))' }
                           : { background: 'var(--border)', color: 'var(--text-soft)' }}>
                     {step.who === 'mvp' ? 'MVP does this' : 'You do this'}
                   </span>

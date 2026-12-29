@@ -54,7 +54,7 @@ export default function MadeForYouFeed() {
       <button
         onClick={() => setOpen(o => !o)}
         className="w-full flex items-center justify-between gap-3 rounded-2xl border p-3.5 transition-colors hover:brightness-[1.03]"
-        style={{ borderColor: open ? '#7C3AED' : 'rgb(var(--brand-rgb) / 0.35)', background: 'linear-gradient(160deg, rgb(var(--brand-rgb) / 0.10), rgb(var(--brand-rgb) / 0.02))' }}
+        style={{ borderColor: open ? 'rgb(var(--brand-rgb))' : 'rgb(var(--brand-rgb) / 0.35)', background: 'linear-gradient(160deg, rgb(var(--brand-rgb) / 0.10), rgb(var(--brand-rgb) / 0.02))' }}
       >
         <span className="inline-flex items-center gap-2.5 min-w-0">
           <span className="w-8 h-8 rounded-lg grid place-items-center flex-shrink-0 text-white" style={{ background: 'var(--accent)' }}><Sparkles size={16} /></span>

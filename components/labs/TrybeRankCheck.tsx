@@ -112,7 +112,7 @@ export default function TrybeRankCheck({ entries }: { entries: Array<{ rank: num
           Reads, through your own SCOUT, the addresses TRYBE&rsquo;s own pages ask for: your profile, your stats, your sample score and the contexts your login can act as, and the leaderboards of the three brands you earned most from in the last 30 days (or, failing that, of brands in today&rsquo;s Top 100). It shows field names and counts, and values only from your own records, so you can see whether TRYBE gives you a place or a sales range like &ldquo;$20K+&rdquo;. Nothing is saved or sent to MVP.
         </p>
       </div>
-      <button onClick={run} disabled={busy} className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-[13px] font-semibold text-white disabled:opacity-60" style={{ background: '#7c3aed' }}>
+      <button onClick={run} disabled={busy} className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-[13px] font-semibold text-white disabled:opacity-60" style={{ background: 'rgb(var(--brand-rgb))' }}>
         {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
         {busy ? 'Reading TRYBE\u2026' : 'Check what TRYBE shows about creator places'}
       </button>

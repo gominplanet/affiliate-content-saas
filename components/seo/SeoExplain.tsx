@@ -79,7 +79,7 @@ export function SeoSection({ id, index, children, defaultOpen = true, badge }: {
     if (typeof saved[id] === 'boolean') setOpen(saved[id])
   }, [id])
   const toggle = () => setOpen((v) => { const next = !v; writeJson(OPEN_KEY, { ...readJson<Record<string, boolean>>(OPEN_KEY, {}), [id]: next }); return next })
-  const tone = badge?.tone === 'good' ? '#34c759' : badge?.tone === 'bad' ? '#ff3b30' : badge?.tone === 'warn' ? '#ff9500' : '#7C3AED'
+  const tone = badge?.tone === 'good' ? '#34c759' : badge?.tone === 'bad' ? '#ff3b30' : badge?.tone === 'warn' ? '#ff9500' : 'rgb(var(--brand-rgb))'
 
   return (
     <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-24 mb-6">
@@ -88,7 +88,7 @@ export function SeoSection({ id, index, children, defaultOpen = true, badge }: {
         <div className="flex-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h2 id={`${id}-title`} className="text-[17px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7]" style={{ textWrap: 'balance' } as React.CSSProperties}>{info.title}</h2>
-            {badge && <span className="text-[11px] font-semibold rounded-full px-2 py-0.5" style={{ color: tone, background: `${tone}1a` }}>{badge.text}</span>}
+            {badge && <span className="text-[11px] font-semibold rounded-full px-2 py-0.5" style={{ color: tone, background: `color-mix(in srgb, ${tone} 10%, transparent)` }}>{badge.text}</span>}
             <span className="hidden sm:inline-flex gap-1">
               {info.helps.map((h) => <span key={h} className="text-[10px] font-semibold rounded-full px-1.5 py-0.5 bg-black/[0.04] dark:bg-white/[0.06] text-[#6e6e73] dark:text-[#a1a1a6]">{JOURNEY_WORD[h]}</span>)}
             </span>

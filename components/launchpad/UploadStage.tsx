@@ -319,7 +319,7 @@ export default function UploadStage({ onRendered, hidePublish }: { onRendered?: 
             {(['design', 'words', 'upload'] as Source[]).map(o => (
               <button key={o} type="button" onClick={() => setCtaSource(o)}
                 className="px-3 py-1.5 text-[12px] font-medium inline-flex items-center gap-1.5"
-                style={{ background: ctaSource === o ? 'rgba(124,58,237,0.10)' : 'transparent', color: ctaSource === o ? '#7C3AED' : 'var(--text-2)' }}>
+                style={{ background: ctaSource === o ? 'rgb(var(--brand-rgb) / 0.10)' : 'transparent', color: ctaSource === o ? 'rgb(var(--brand-rgb))' : 'var(--text-2)' }}>
                 {o === 'design' ? <><Wand2 size={13} /> CTA designs</> : o === 'words' ? <><Type size={13} /> Your words</> : <><Upload size={13} /> Upload</>}
               </button>
             ))}
@@ -349,7 +349,7 @@ export default function UploadStage({ onRendered, hidePublish }: { onRendered?: 
               return (
                 <button key={s.id} type="button" onClick={() => setStickerId(s.id)} title={s.label}
                   className="rounded-lg border p-1.5 flex items-center justify-center"
-                  style={{ borderColor: on ? '#7C3AED' : 'var(--border)', borderWidth: on ? 2 : 1, background: 'var(--bg)', aspectRatio: '1 / 1' }}>
+                  style={{ borderColor: on ? 'rgb(var(--brand-rgb))' : 'var(--border)', borderWidth: on ? 2 : 1, background: 'var(--bg)', aspectRatio: '1 / 1' }}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={ctaStickerUrl(s.file)} alt={s.label} className="max-w-full max-h-full object-contain" />
                 </button>
@@ -379,7 +379,7 @@ export default function UploadStage({ onRendered, hidePublish }: { onRendered?: 
               {(['simple', 'designed'] as const).map(m => (
                 <button key={m} type="button" onClick={() => { setWordMode(m); setWordBadgeUrl(null) }}
                   className="px-3 py-1.5 text-[12px] font-medium"
-                  style={{ background: wordMode === m ? 'rgba(124,58,237,0.10)' : 'transparent', color: wordMode === m ? '#7C3AED' : 'var(--text-2)' }}>
+                  style={{ background: wordMode === m ? 'rgb(var(--brand-rgb) / 0.10)' : 'transparent', color: wordMode === m ? 'rgb(var(--brand-rgb))' : 'var(--text-2)' }}>
                   {m === 'simple' ? 'Simple pill' : 'Designed badge'}
                 </button>
               ))}
@@ -408,7 +408,7 @@ export default function UploadStage({ onRendered, hidePublish }: { onRendered?: 
                   {BADGE_THEMES.map(th => (
                     <button key={th.key} type="button" onClick={() => setTheme(th.key)}
                       className="px-2.5 py-1.5 rounded-lg border text-[12px] font-medium"
-                      style={{ borderColor: theme === th.key ? '#7C3AED' : 'var(--border)', borderWidth: theme === th.key ? 2 : 1, color: 'var(--text)' }}>
+                      style={{ borderColor: theme === th.key ? 'rgb(var(--brand-rgb))' : 'var(--border)', borderWidth: theme === th.key ? 2 : 1, color: 'var(--text)' }}>
                       {th.label}
                     </button>
                   ))}
@@ -434,7 +434,7 @@ export default function UploadStage({ onRendered, hidePublish }: { onRendered?: 
           {(['lowerthird', 'endcard'] as Style[]).map(s => (
             <button key={s} type="button" onClick={() => setStyle(s)}
               className="flex-1 px-3 py-2 rounded-lg border text-sm font-medium"
-              style={{ borderColor: style === s ? '#7C3AED' : 'var(--border)', borderWidth: style === s ? 2 : 1, color: 'var(--text)' }}>
+              style={{ borderColor: style === s ? 'rgb(var(--brand-rgb))' : 'var(--border)', borderWidth: style === s ? 2 : 1, color: 'var(--text)' }}>
               {s === 'lowerthird' ? 'Show early (~10s)' : 'End card (last 8s)'}
             </button>
           ))}

@@ -215,7 +215,7 @@ export default function SavedCampaignsPage() {
                   aria-label={selected.has(s.id) ? 'Deselect' : 'Select for bulk message'}
                   title={selected.has(s.id) ? 'Selected: click to remove' : 'Select for bulk message'}
                   className="absolute top-2 left-2 z-10 w-6 h-6 rounded-md border flex items-center justify-center"
-                  style={{ background: selected.has(s.id) ? '#7C3AED' : 'var(--surface)', borderColor: selected.has(s.id) ? '#7C3AED' : 'var(--border)' }}>
+                  style={{ background: selected.has(s.id) ? 'rgb(var(--brand-rgb))' : 'var(--surface)', borderColor: selected.has(s.id) ? 'rgb(var(--brand-rgb))' : 'var(--border)' }}>
                   {selected.has(s.id) && <Check size={14} className="text-white" />}
                 </button>
               )}

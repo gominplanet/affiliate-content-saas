@@ -17,7 +17,7 @@ const TUTORIALS = [
     title: 'Step 1: Onboarding Walkthrough',
     description: 'A complete setup guide, from connecting WordPress and YouTube to generating your first blog post and pushing it everywhere.',
     category: 'Getting Started',
-    accent: '#7C3AED',
+    accent: 'rgb(var(--brand-rgb))',
   },
   {
     id: 'QTH5x8KYHnk',

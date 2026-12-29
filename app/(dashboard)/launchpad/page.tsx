@@ -93,7 +93,7 @@ function StepRow({ n, title, icon, state, actions, hint, last, children }: {
       <div className="flex flex-col items-center pt-0.5">
         <div className="w-8 h-8 rounded-full flex items-center justify-center text-[13px] font-bold shrink-0"
           style={{
-            background: done ? '#10B981' : active ? '#7C3AED' : 'transparent',
+            background: done ? '#10B981' : active ? 'rgb(var(--brand-rgb))' : 'transparent',
             color: done || active ? '#fff' : 'var(--text-3)',
             border: locked ? '1.5px solid var(--border-2)' : 'none',
             boxShadow: active ? '0 0 0 4px rgb(var(--brand-rgb) / 0.14)' : 'none',
@@ -1175,7 +1175,7 @@ export default function LaunchpadPage() {
                         {meta.alternatives.length > 0 && (
                           <div className="flex flex-wrap gap-1.5 mt-2">
                             {[meta.title, ...meta.alternatives].slice(0, 5).map((t, i) => (
-                              <button key={i} type="button" onClick={() => setChosenTitle(t)} className="text-[11px] px-2 py-1 rounded-lg border text-left" style={{ borderColor: chosenTitle === t ? '#7C3AED' : 'var(--border)', color: 'var(--text)' }}>{t.length > 48 ? `${t.slice(0, 48)}…` : t}</button>
+                              <button key={i} type="button" onClick={() => setChosenTitle(t)} className="text-[11px] px-2 py-1 rounded-lg border text-left" style={{ borderColor: chosenTitle === t ? 'rgb(var(--brand-rgb))' : 'var(--border)', color: 'var(--text)' }}>{t.length > 48 ? `${t.slice(0, 48)}…` : t}</button>
                             ))}
                           </div>
                         )}
@@ -1224,7 +1224,7 @@ export default function LaunchpadPage() {
 
                       <div className="flex flex-wrap items-center gap-2">
                         {(['draft', 'public'] as const).map(p => (
-                          <button key={p} type="button" onClick={() => setPrivacy(p)} className="px-3 py-2 rounded-lg border text-sm font-medium" style={{ borderColor: privacy === p ? '#7C3AED' : 'var(--border)', borderWidth: privacy === p ? 2 : 1, color: 'var(--text)' }}>{p === 'draft' ? 'Private draft' : 'Public'}</button>
+                          <button key={p} type="button" onClick={() => setPrivacy(p)} className="px-3 py-2 rounded-lg border text-sm font-medium" style={{ borderColor: privacy === p ? 'rgb(var(--brand-rgb))' : 'var(--border)', borderWidth: privacy === p ? 2 : 1, color: 'var(--text)' }}>{p === 'draft' ? 'Private draft' : 'Public'}</button>
                         ))}
                         <button onClick={() => void publish()} disabled={publishing || !chosenTitle.trim()} className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-60" style={{ background: '#FF0000' }}>
                           {publishing ? <><Loader2 size={15} className="animate-spin" /> Publishing…</> : <><Youtube size={15} /> {privacy === 'public' ? 'Publish public' : 'Save as draft'}</>}

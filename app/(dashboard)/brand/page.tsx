@@ -1273,7 +1273,7 @@ export default function BrandPage() {
                 <div>
                   <div className="flex items-center gap-3 mb-2">
                     <div className="w-8 h-8 rounded-lg flex items-center justify-center bg-[#7C3AED]/10 flex-shrink-0">
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" style={{ color: 'rgb(var(--brand-rgb))' }} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Connect Genius Links</p>
@@ -1438,7 +1438,7 @@ export default function BrandPage() {
                 <div>
                   <div className="flex items-center gap-3 mb-2">
                     <div className="w-8 h-8 rounded-lg flex items-center justify-center bg-[#7C3AED]/10 flex-shrink-0">
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88"/><path d="M14.47 14.48 20 20"/><path d="M8.12 8.12 12 12"/></svg>
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" style={{ color: 'rgb(var(--brand-rgb))' }} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88"/><path d="M14.47 14.48 20 20"/><path d="M8.12 8.12 12 12"/></svg>
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Connect Bitly</p>
@@ -1567,7 +1567,7 @@ export default function BrandPage() {
                 the destination of every link MVP makes. It was first shipped as
                 a faint field tucked under the Associates tag and was, fairly,
                 impossible to see. */}
-            <div className="rounded-xl border-2 p-4 mt-3" style={{ borderColor: linkDestination === 'showcase' ? '#7C3AED' : undefined }}>
+            <div className="rounded-xl border-2 p-4 mt-3" style={{ borderColor: linkDestination === 'showcase' ? 'rgb(var(--brand-rgb))' : undefined }}>
               <div className="flex items-center gap-3 mb-2">
                 <div className="w-8 h-8 rounded-lg flex items-center justify-center bg-[#7C3AED]/10 flex-shrink-0">
                   <Store size={15} className="text-[#7C3AED]" />
@@ -1684,7 +1684,7 @@ export default function BrandPage() {
             </p>
             <div className="flex flex-col gap-3">
               <label className="flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors hover:border-[#7C3AED]/40"
-                style={{ borderColor: data.contact_preference === 'website' ? '#7C3AED' : 'var(--border-2, #d2d2d7)' }}>
+                style={{ borderColor: data.contact_preference === 'website' ? 'rgb(var(--brand-rgb))' : 'var(--border-2, #d2d2d7)' }}>
                 <input
                   type="radio"
                   name="contact_preference"
@@ -1700,7 +1700,7 @@ export default function BrandPage() {
                 </div>
               </label>
               <label className="flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors hover:border-[#7C3AED]/40"
-                style={{ borderColor: data.contact_preference === 'email' ? '#7C3AED' : 'var(--border-2, #d2d2d7)' }}>
+                style={{ borderColor: data.contact_preference === 'email' ? 'rgb(var(--brand-rgb))' : 'var(--border-2, #d2d2d7)' }}>
                 <input
                   type="radio"
                   name="contact_preference"

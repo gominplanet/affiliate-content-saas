@@ -16,7 +16,7 @@ import { PackageSearch, Radar, ShoppingBag, Store } from 'lucide-react'
 import { useEffectiveTier } from '@/lib/useEffectiveTier'
 
 const TOOLS = [
-  { href: '/amz-finder', icon: <PackageSearch size={17} />, title: 'Amazon Research', desc: 'Search the whole catalogue by the numbers that matter', accent: '#7C3AED' },
+  { href: '/amz-finder', icon: <PackageSearch size={17} />, title: 'Amazon Research', desc: 'Search the whole catalogue by the numbers that matter', accent: 'rgb(var(--brand-rgb))' },
   { href: '/deal-radar', icon: <Radar size={17} />, title: 'Deal Radar', desc: 'Live, price-verified Amazon deals', accent: '#F43F5E' },
   { href: '/levanta', icon: <ShoppingBag size={17} />, title: 'MVP x Levanta', desc: 'Search your Levanta campaigns', accent: '#22D3EE' },
   { href: '/partnerboost', icon: <Store size={17} />, title: 'MVP x PartnerBoost', desc: 'Search your PartnerBoost campaigns', accent: '#10B981' },
@@ -37,7 +37,7 @@ export default function TrialResearchRow() {
             className="rounded-xl border p-4 flex items-start gap-3 transition-all duration-200 hover:-translate-y-0.5"
             style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--card-shadow)' }}
           >
-            <span className="w-9 h-9 rounded-lg grid place-items-center flex-shrink-0" style={{ background: `${t.accent}1A`, color: t.accent }}>{t.icon}</span>
+            <span className="w-9 h-9 rounded-lg grid place-items-center flex-shrink-0" style={{ background: `color-mix(in srgb, ${t.accent} 10%, transparent)`, color: t.accent }}>{t.icon}</span>
             <span className="min-w-0">
               <span className="block text-[14px] font-semibold" style={{ color: 'var(--text)' }}>{t.title}</span>
               <span className="block text-[12px] leading-snug" style={{ color: 'var(--text-soft)' }}>{t.desc}</span>
