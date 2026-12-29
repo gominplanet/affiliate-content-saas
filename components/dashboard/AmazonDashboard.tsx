@@ -69,7 +69,7 @@ export default function AmazonDashboard({ firstName, today }: { firstName: strin
           }}
         />
         <div className="relative px-6 sm:px-8 pt-10 pb-8">
-          <p className="text-[11px] uppercase tracking-[0.18em] font-semibold mb-3" style={{ color: 'var(--text-subtle)' }}>{today}</p>
+          <p className="text-[11px] font-semibold mb-3" style={{ color: 'var(--text-subtle)' }}>{today}</p>
           <h1 className="text-[36px] sm:text-[40px] leading-[1.05] font-semibold tracking-tight" style={{ color: 'var(--text)' }}>
             Welcome back, {firstName}.
           </h1>
@@ -106,7 +106,7 @@ export default function AmazonDashboard({ firstName, today }: { firstName: strin
                   {t.title}
                   <ArrowRight size={13} className="opacity-0 group-hover:opacity-100 transition-opacity" style={{ color: ACCENT }} />
                 </p>
-                <p className="text-[12.5px] leading-relaxed" style={{ color: 'var(--text-soft)' }}>{t.desc}</p>
+                <p className="text-[13px] leading-relaxed" style={{ color: 'var(--text-soft)' }}>{t.desc}</p>
               </Link>
             ))}
           </div>
@@ -119,7 +119,7 @@ export default function AmazonDashboard({ firstName, today }: { firstName: strin
             <h2 className="text-[15px] font-semibold" style={{ color: 'var(--text)' }}>Grow beyond your storefront</h2>
           </div>
           <div className="rounded-2xl border p-6 h-[calc(100%-2rem)] flex flex-col" style={{ borderColor: `${ACCENT}55`, background: `linear-gradient(180deg, ${ACCENT}14, ${ACCENT}05)` }}>
-            <p className="text-[13.5px] leading-relaxed mb-5" style={{ color: 'var(--text-soft)' }}>
+            <p className="text-[13px] leading-relaxed mb-5" style={{ color: 'var(--text-soft)' }}>
               You&apos;ve got the storefront covered. Pro adds a whole content engine on top of
               everything you already have, so one product can become a blog post, a script and a
               week of social on every network, not just a design.
@@ -129,15 +129,15 @@ export default function AmazonDashboard({ firstName, today }: { firstName: strin
                 <li key={u.title} className="flex items-start gap-3">
                   <span className="w-7 h-7 rounded-lg grid place-items-center flex-shrink-0 mt-0.5" style={{ backgroundColor: `${ACCENT}1F`, color: ACCENT }}>{u.icon}</span>
                   <span>
-                    <span className="block text-[13.5px] font-semibold" style={{ color: 'var(--text)' }}>{u.title}</span>
-                    <span className="block text-[12.5px] leading-relaxed" style={{ color: 'var(--text-soft)' }}>{u.desc}</span>
+                    <span className="block text-[13px] font-semibold" style={{ color: 'var(--text)' }}>{u.title}</span>
+                    <span className="block text-[13px] leading-relaxed" style={{ color: 'var(--text-soft)' }}>{u.desc}</span>
                   </span>
                 </li>
               ))}
             </ul>
             <Link
               href="/billing"
-              className="mt-6 inline-flex items-center justify-center gap-1.5 px-5 py-3 rounded-xl text-[13.5px] font-semibold text-white shadow-sm transition-all hover:shadow-md hover:-translate-y-0.5"
+              className="mt-6 inline-flex items-center justify-center gap-1.5 px-5 py-3 rounded-xl text-[13px] font-semibold text-white shadow-sm transition-all hover:shadow-md hover:-translate-y-0.5"
               style={{ backgroundColor: ACCENT }}
             >
               See upgrade options

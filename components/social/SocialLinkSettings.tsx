@@ -77,7 +77,7 @@ export default function SocialLinkSettings({ variant, onDone }: { variant: 'card
     <p className="text-[13px] py-3" style={{ color: '#B45309' }}>{loadError}</p>
   ) : (
     <div className="space-y-2.5">
-      <div className="hidden sm:grid grid-cols-[7rem_1fr_auto] items-center gap-3 text-[10.5px] uppercase tracking-wide px-1" style={{ color: 'var(--text-faint)' }}>
+      <div className="hidden sm:grid grid-cols-[7rem_1fr_auto] items-center gap-3 text-[11px] px-1" style={{ color: 'var(--text-faint)' }}>
         <span>Platform</span><span>Also link to</span><span>Affiliate link</span>
       </div>
       {LINK_MODE_PLATFORMS.map((p) => {
@@ -90,7 +90,7 @@ export default function SocialLinkSettings({ variant, onDone }: { variant: 'card
                 const active = pref.content === o.key
                 return (
                   <button key={o.key} type="button" onClick={() => setPref(p, { content: o.key })} aria-pressed={active}
-                    className="px-3 py-1.5 text-[12.5px] font-medium transition-colors"
+                    className="px-3 py-1.5 text-[13px] font-medium transition-colors"
                     style={{ background: active ? '#7C3AED' : 'transparent', color: active ? '#fff' : 'var(--text-soft)' }}>
                     {o.label}
                   </button>
@@ -99,14 +99,14 @@ export default function SocialLinkSettings({ variant, onDone }: { variant: 'card
             </div>
             <button type="button" onClick={() => setPref(p, { product: !pref.product })} aria-pressed={pref.product}
               aria-label={`${PLATFORM_LABEL[p]}: affiliate link ${pref.product ? 'on' : 'off'}`}
-              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[12.5px] font-semibold border w-fit justify-self-start sm:justify-self-end"
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[13px] font-semibold border w-fit justify-self-start sm:justify-self-end"
               style={pref.product ? { background: '#16a34a', borderColor: '#16a34a', color: '#fff' } : { borderColor: 'var(--border)', color: 'var(--text-soft)' }}>
               {pref.product ? <Check size={13} /> : null} {pref.product ? 'On' : 'Off'}
             </button>
           </div>
         )
       })}
-      <div className="text-[11.5px] pt-1 space-y-0.5" style={{ color: 'var(--text-faint)' }}>
+      <div className="text-[12px] pt-1 space-y-0.5" style={{ color: 'var(--text-faint)' }}>
         <p>With the affiliate link on, it comes first, with words that name the store (for example &ldquo;Get it on Amazon&rdquo;), wrapped in your Link style.</p>
         <p><b>Review video</b> links to your YouTube video; a post with no video uses the blog link.</p>
         <p>Each post carries one link to your blog at most, and one disclosure line: yours from Brand, or Amazon&rsquo;s.</p>
@@ -136,9 +136,9 @@ export default function SocialLinkSettings({ variant, onDone }: { variant: 'card
     <section className="card p-5 mt-5" aria-label="Link settings">
       <div className="flex items-center gap-2 mb-1" style={{ color: 'var(--accent)' }}>
         <Link2 size={18} />
-        <h2 className="text-[15px] font-bold" style={{ color: 'var(--text)' }}>What your posts link to</h2>
+        <h2 className="text-[15px] font-semibold" style={{ color: 'var(--text)' }}>What your posts link to</h2>
       </div>
-      <p className="text-[12.5px] mb-4" style={{ color: 'var(--text-soft)' }}>
+      <p className="text-[13px] mb-4" style={{ color: 'var(--text-soft)' }}>
         For each platform, choose whether to add your <b>affiliate link</b> and which <b>content link</b> to add: your blog post, your YouTube review video, or none. Applies when you post and when posts go out on schedule. Instagram, TikTok and Pinterest have their own settings.
       </p>
       {body}

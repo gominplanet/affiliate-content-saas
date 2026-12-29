@@ -332,12 +332,12 @@ export default function AssistantPage() {
             </div>
             <p className="text-xs text-[#6e6e73] dark:text-[#ebebf0] mb-3">This is what MVP remembers about you across all chats. It updates itself as you talk, and you can seed it by importing your history from any AI tool you&apos;ve been using.</p>
 
-            <label className="block text-[11px] font-semibold uppercase tracking-wide text-[#86868b] mb-1">Current memory</label>
+            <label className="block text-[11px] font-semibold text-[#86868b] mb-1">Current memory</label>
             <div className="rounded-lg border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-[#0a0a0a] p-3 text-xs text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-pre-wrap min-h-[60px] mb-4">
               {memory || <span className="text-[#86868b]">Nothing yet: chat a bit, or import below.</span>}
             </div>
 
-            <label className="block text-[11px] font-semibold uppercase tracking-wide text-[#86868b] mb-1">Import knowledge</label>
+            <label className="block text-[11px] font-semibold text-[#86868b] mb-1">Import knowledge</label>
             <p className="text-[11px] text-[#86868b] mb-2">Paste anything you want it to know, or upload a text/markdown/JSON export from another AI tool. We distill the durable facts and merge them in (we don&apos;t store the raw dump).</p>
             <textarea
               value={importText}

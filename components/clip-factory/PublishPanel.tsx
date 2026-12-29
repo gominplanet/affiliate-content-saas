@@ -125,25 +125,25 @@ export default function PublishPanel(props: {
       </div>
 
       {!kit && !props.kitError && (
-        <p className="text-[12.5px] text-[#86868b] inline-flex items-center gap-1.5"><Loader2 size={13} className="animate-spin" /> Finding the product link and your links…</p>
+        <p className="text-[13px] text-[#86868b] inline-flex items-center gap-1.5"><Loader2 size={13} className="animate-spin" /> Finding the product link and your links…</p>
       )}
       {props.kitError && (
         <div className="flex items-center gap-2 flex-wrap">
-          <p className="text-[12.5px] text-[#ff3b30]">{props.kitError} Nothing can post until MVP has your disclosure and links.</p>
-          <button onClick={props.onRetry} className="text-[12.5px] font-semibold hover:underline" style={{ color: props.color }}>Try again</button>
+          <p className="text-[13px] text-[#ff3b30]">{props.kitError} Nothing can post until MVP has your disclosure and links.</p>
+          <button onClick={props.onRetry} className="text-[13px] font-semibold hover:underline" style={{ color: props.color }}>Try again</button>
         </div>
       )}
 
       {kit && (<>
         <p className="text-[12px] text-[#6e6e73] dark:text-[#b0b0b5] leading-snug">{props.linkNote ?? rules.linkNote}</p>
         {needsProduct && (
-          <p className="text-[12.5px] font-semibold text-[#ff3b30] leading-snug">{props.requireProductLink}</p>
+          <p className="text-[13px] font-semibold text-[#ff3b30] leading-snug">{props.requireProductLink}</p>
         )}
 
         {platform === 'youtube' && (
           <div className="flex flex-col gap-2">
             <label className="flex flex-col gap-1">
-              <span className="text-[11px] font-semibold uppercase tracking-wide text-[#3a3a3c] dark:text-[#d2d2d7]">Title ({title.length}/100)</span>
+              <span className="text-[11px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7]">Title ({title.length}/100)</span>
               <input value={title} maxLength={100} onChange={(e) => setTitle(e.target.value)}
                 className="w-full rounded-lg border border-black/10 dark:border-white/15 bg-transparent px-2 py-1.5 text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7]" />
             </label>
@@ -156,7 +156,7 @@ export default function PublishPanel(props: {
             const why = o.key === 'bioCta' ? undefined : missing[o.key]
             const on = include[o.key] && !why
             return (
-              <label key={o.key} title={why} className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12.5px] ${why ? 'opacity-50' : 'cursor-pointer'}`}
+              <label key={o.key} title={why} className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[13px] ${why ? 'opacity-50' : 'cursor-pointer'}`}
                 style={{ borderColor: on ? props.color : 'rgba(0,0,0,0.12)', color: on ? props.color : undefined }}>
                 <input type="checkbox" checked={on} disabled={!!why} onChange={(e) => setInclude((p) => ({ ...p, [o.key]: e.target.checked }))} />
                 {o.label}
@@ -177,9 +177,9 @@ export default function PublishPanel(props: {
           : <p className="text-[12px] text-[#ff3b30] leading-snug">No disclosure could be loaded, so this cannot post. Try again.</p>}
 
         <div className="flex flex-col gap-1">
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-[#3a3a3c] dark:text-[#d2d2d7]">Description, exactly as it posts</span>
+          <span className="text-[11px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7]">Description, exactly as it posts</span>
           <textarea value={text} rows={8} onChange={(e) => { setText(e.target.value); setEdited(true) }}
-            className="w-full rounded-lg border border-black/10 dark:border-white/15 bg-transparent p-2 text-[12.5px] text-[#1d1d1f] dark:text-[#f5f5f7]" />
+            className="w-full rounded-lg border border-black/10 dark:border-white/15 bg-transparent p-2 text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7]" />
           <div className="flex items-center justify-between gap-2 flex-wrap">
             {edited ? (
               <span className="text-[12px] text-[#86868b]">
@@ -187,25 +187,25 @@ export default function PublishPanel(props: {
                 <button onClick={() => setEdited(false)} className="font-medium hover:underline" style={{ color: props.color }}>Rebuild from the choices (drops your edits)</button>
               </span>
             ) : <span />}
-            <span className={`text-[11.5px] ${tooLong ? 'text-[#ff3b30] font-semibold' : 'text-[#86868b]'}`}>{text.length}/{limit}{tooLong ? ': too long, the end (your disclosure) would be cut' : ''}</span>
+            <span className={`text-[12px] ${tooLong ? 'text-[#ff3b30] font-semibold' : 'text-[#86868b]'}`}>{text.length}/{limit}{tooLong ? ': too long, the end (your disclosure) would be cut' : ''}</span>
           </div>
           <TagCounts text={text} platform={platform === 'youtube' ? 'youtube_short' : platform} />
-          {platform === 'youtube' && <p className="text-[11.5px] text-[#86868b]">YouTube also gets #Shorts at the end, so it files the clip as a Short.</p>}
+          {platform === 'youtube' && <p className="text-[12px] text-[#86868b]">YouTube also gets #Shorts at the end, so it files the clip as a Short.</p>}
         </div>
 
         {platform === 'youtube' && (
           <div className="flex flex-col gap-1.5">
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-[#3a3a3c] dark:text-[#d2d2d7]">Tags ({tags.length}/15, {tagTotal}/500 characters)</span>
+            <span className="text-[11px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7]">Tags ({tags.length}/15, {tagTotal}/500 characters)</span>
             <p className="text-[12px] text-[#86868b] leading-snug">Tags help YouTube with spellings and related searches; the title and the first lines of the description matter more.</p>
             <div className="flex flex-wrap gap-1.5">
               {tags.map((t) => (
                 <button key={t} onClick={() => setTags(tags.filter((x) => x !== t))} title="Remove"
-                  className="text-[11.5px] rounded-full px-2.5 py-1 border border-black/10 dark:border-white/15 text-[#4b4b4f] dark:text-[#b0b0b5] hover:line-through">{t} ×</button>
+                  className="text-[12px] rounded-full px-2.5 py-1 border border-black/10 dark:border-white/15 text-[#4b4b4f] dark:text-[#b0b0b5] hover:line-through">{t} ×</button>
               ))}
               {tags.length < 15 && (
                 <input value={tagDraft} onChange={(e) => setTagDraft(e.target.value)} placeholder="Add a tag"
                   onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addTag() } }} onBlur={addTag}
-                  className="text-[11.5px] rounded-full px-2.5 py-1 border border-dashed border-black/20 dark:border-white/20 bg-transparent w-28" />
+                  className="text-[12px] rounded-full px-2.5 py-1 border border-dashed border-black/20 dark:border-white/20 bg-transparent w-28" />
               )}
             </div>
           </div>
@@ -218,10 +218,10 @@ export default function PublishPanel(props: {
           <button
             onClick={() => props.onConfirm({ text: text.trim(), ...(platform === 'youtube' ? { title: title.trim(), tags } : {}) })}
             disabled={props.busy || blocked || tooLong || !text.trim() || (platform === 'youtube' && !title.trim())}
-            className="text-[12.5px] font-semibold px-3 py-1.5 rounded-lg text-white disabled:opacity-50" style={{ background: props.color }}>
+            className="text-[13px] font-semibold px-3 py-1.5 rounded-lg text-white disabled:opacity-50" style={{ background: props.color }}>
             {props.busy ? 'Posting…' : props.alreadyPosted ? `${confirmLabel} again` : confirmLabel}
           </button>
-          <button onClick={props.onCancel} disabled={props.busy} className="text-[12.5px] font-semibold px-3 py-1.5 rounded-lg border border-black/10 dark:border-white/15">Cancel</button>
+          <button onClick={props.onCancel} disabled={props.busy} className="text-[13px] font-semibold px-3 py-1.5 rounded-lg border border-black/10 dark:border-white/15">Cancel</button>
         </div>
       </>)}
     </div>

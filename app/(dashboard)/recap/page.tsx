@@ -45,15 +45,15 @@ export default function RecapPage() {
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 flex flex-col gap-6">
       <header className="flex items-end justify-between gap-4 flex-wrap">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em]" style={{ color: 'var(--text-faint)' }}>Week recap</p>
+          <p className="text-[11px] font-semibold " style={{ color: 'var(--text-faint)' }}>Week recap</p>
           <h1 className="text-[26px] font-semibold tracking-tight" style={{ color: 'var(--text)' }}>{back === 0 ? 'Your week' : `The week of ${week.label.split(' to ')[0]}`}</h1>
           <p className="text-[13px]" style={{ color: 'var(--text-soft)' }}>{week.label} (UTC). Everything here happened; nothing is planned or estimated.</p>
         </div>
         <div data-tour="rcp-weeks" className="flex items-center gap-2">
-          <button onClick={() => setBack((b) => Math.min(8, b + 1))} disabled={back >= 8} className="inline-flex items-center gap-1 text-[12.5px] font-semibold px-3 py-1.5 rounded-lg border disabled:opacity-40" style={{ borderColor: 'var(--border)', color: 'var(--text-soft)' }}>
+          <button onClick={() => setBack((b) => Math.min(8, b + 1))} disabled={back >= 8} className="inline-flex items-center gap-1 text-[13px] font-semibold px-3 py-1.5 rounded-lg border disabled:opacity-40" style={{ borderColor: 'var(--border)', color: 'var(--text-soft)' }}>
             <ChevronLeft size={14} /> Earlier
           </button>
-          <button onClick={() => setBack((b) => Math.max(0, b - 1))} disabled={back === 0} className="inline-flex items-center gap-1 text-[12.5px] font-semibold px-3 py-1.5 rounded-lg border disabled:opacity-40" style={{ borderColor: 'var(--border)', color: 'var(--text-soft)' }}>
+          <button onClick={() => setBack((b) => Math.max(0, b - 1))} disabled={back === 0} className="inline-flex items-center gap-1 text-[13px] font-semibold px-3 py-1.5 rounded-lg border disabled:opacity-40" style={{ borderColor: 'var(--border)', color: 'var(--text-soft)' }}>
             Later <ChevronRight size={14} />
           </button>
         </div>
@@ -68,10 +68,10 @@ export default function RecapPage() {
 
       {data && (<>
         {data.unread.length > 0 && (
-          <p className="text-[12.5px] rounded-lg px-3 py-2 text-[#b25e00] bg-[#ff9500]/10">Could not be read: {data.unread.join(', ')}. Those numbers are missing, not zero.</p>
+          <p className="text-[13px] rounded-lg px-3 py-2 text-[#b25e00] bg-[#ff9500]/10">Could not be read: {data.unread.join(', ')}. Those numbers are missing, not zero.</p>
         )}
         {nothing && (
-          <p className="text-[13.5px] rounded-xl border px-4 py-4" style={{ borderColor: 'var(--border)', color: 'var(--text-soft)' }}>
+          <p className="text-[13px] rounded-xl border px-4 py-4" style={{ borderColor: 'var(--border)', color: 'var(--text-soft)' }}>
             Nothing went out this week. A video, a post or a Bulk Amazon upload batch next week will show up here.
           </p>
         )}
@@ -91,7 +91,7 @@ export default function RecapPage() {
           <Section title="Where the social posts went">
             <div data-tour="rcp-platforms" className="flex flex-wrap gap-2">
               {data.social.byPlatform.map((p) => (
-                <span key={p.platform} className="text-[12.5px] rounded-full border px-3 py-1" style={{ borderColor: 'var(--border)', color: 'var(--text-soft)' }}>{p.platform}: <b className="tabular-nums">{p.count}</b></span>
+                <span key={p.platform} className="text-[13px] rounded-full border px-3 py-1" style={{ borderColor: 'var(--border)', color: 'var(--text-soft)' }}>{p.platform}: <b className="tabular-nums">{p.count}</b></span>
               ))}
             </div>
           </Section>
@@ -101,7 +101,7 @@ export default function RecapPage() {
           <Section title="Where the clicks came from">
             <div className="flex flex-wrap gap-2">
               {data.clicks.topCountries.map((c) => (
-                <span key={c.country} className="text-[12.5px] rounded-full border px-3 py-1" style={{ borderColor: 'var(--border)', color: 'var(--text-soft)' }}>{c.country}: <b className="tabular-nums">{c.count}</b></span>
+                <span key={c.country} className="text-[13px] rounded-full border px-3 py-1" style={{ borderColor: 'var(--border)', color: 'var(--text-soft)' }}>{c.country}: <b className="tabular-nums">{c.count}</b></span>
               ))}
             </div>
           </Section>
@@ -125,8 +125,8 @@ function Tile({ label, value, sub, warn }: { label: string; value: number | null
     <div className="rounded-xl border px-4 py-3" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
       <p className="text-[24px] font-semibold tabular-nums leading-tight" style={{ color: 'var(--text)' }}>{value == null ? '?' : value}</p>
       <p className="text-[12px]" style={{ color: 'var(--text-soft)' }}>{label}</p>
-      {value == null && <p className="text-[11.5px] text-[#ff9500]">Could not be read</p>}
-      {sub && <p className={`text-[11.5px] ${warn ? 'text-[#ff3b30]' : ''}`} style={warn ? undefined : { color: 'var(--text-faint)' }}>{sub}</p>}
+      {value == null && <p className="text-[12px] text-[#ff9500]">Could not be read</p>}
+      {sub && <p className={`text-[12px] ${warn ? 'text-[#ff3b30]' : ''}`} style={warn ? undefined : { color: 'var(--text-faint)' }}>{sub}</p>}
     </div>
   )
 }

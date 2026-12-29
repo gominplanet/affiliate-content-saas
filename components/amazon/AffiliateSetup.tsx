@@ -67,7 +67,7 @@ export default function AffiliateSetup() {
   return (
     <div data-tour="as-links" className="mb-6">
       <div className="flex items-center justify-between mb-3">
-        <h2 className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-soft)' }}>Your affiliate links</h2>
+        <h2 className="text-xs font-semibold " style={{ color: 'var(--text-soft)' }}>Your affiliate links</h2>
         <button onClick={() => setOpen(true)} className="inline-flex items-center gap-1 text-[11px] font-medium hover:underline" style={{ color: 'var(--text-soft)' }}>
           <Pencil size={11} /> {active.style === 'none' ? 'Set up' : 'Change'}
         </button>
@@ -90,16 +90,16 @@ export default function AffiliateSetup() {
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-[13px] font-bold" style={{ color: 'var(--text)' }}>{active.label}</span>
+            <span className="text-[13px] font-semibold" style={{ color: 'var(--text)' }}>{active.label}</span>
             {status != null && (active.earning
               ? <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-[#34c759]"><Check size={11} /> Earning</span>
               : <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold" style={{ color: '#d97706' }}><AlertCircle size={11} /> Not earning</span>)}
           </div>
-          <p className="text-[11.5px] leading-relaxed mt-0.5" style={{ color: 'var(--text-soft)' }}>
+          <p className="text-[12px] leading-relaxed mt-0.5" style={{ color: 'var(--text-soft)' }}>
             {status == null ? ' ' : active.detail}
           </p>
           {status != null && active.warning && (
-            <p className="text-[11.5px] leading-relaxed mt-1.5 flex items-start gap-1.5" style={{ color: '#d97706' }}>
+            <p className="text-[12px] leading-relaxed mt-1.5 flex items-start gap-1.5" style={{ color: '#d97706' }}>
               <AlertCircle size={12} className="mt-0.5 flex-shrink-0" />{active.warning}
             </p>
           )}
@@ -155,7 +155,7 @@ function SetupModal({ initial, onClose, onSaved }: { initial: Status; onClose: (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" onClick={onClose}>
       <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#1c1c1e] border border-gray-200 dark:border-white/10 p-5 flex flex-col gap-4 max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between">
-          <h3 className="text-base font-bold" style={{ color: 'var(--text)' }}>Affiliate setup</h3>
+          <h3 className="text-base font-semibold" style={{ color: 'var(--text)' }}>Affiliate setup</h3>
           <button onClick={onClose} className="text-[var(--text-soft)] hover:opacity-70"><X size={18} /></button>
         </div>
         <p className="text-[13px] leading-relaxed" style={{ color: 'var(--text-soft)' }}>
@@ -166,11 +166,11 @@ function SetupModal({ initial, onClose, onSaved }: { initial: Status; onClose: (
         <div className="flex flex-col gap-2 rounded-xl border p-3" style={{ borderColor: initial.passportCanUse ? 'rgb(var(--brand-rgb) / 0.35)' : undefined }}>
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <span className="text-xs font-bold flex items-center gap-1.5" style={{ color: 'var(--text)' }}>
+              <span className="text-xs font-semibold flex items-center gap-1.5" style={{ color: 'var(--text)' }}>
                 <Globe size={13} style={{ color: 'var(--accent)' }} /> {options[0].title}
                 {options[0].recommended && <span className="font-normal" style={{ color: 'var(--accent)' }}>(recommended)</span>}
               </span>
-              <p className="text-[11.5px] leading-relaxed mt-1" style={{ color: 'var(--text-soft)' }}>{options[0].blurb}</p>
+              <p className="text-[12px] leading-relaxed mt-1" style={{ color: 'var(--text-soft)' }}>{options[0].blurb}</p>
             </div>
             {initial.passportCanUse ? (
               <button
@@ -189,7 +189,7 @@ function SetupModal({ initial, onClose, onSaved }: { initial: Status; onClose: (
             )}
           </div>
           {passport && initial.passportCanUse && !amazonTag.trim() && (
-            <p className="text-[11.5px] flex items-start gap-1.5" style={{ color: '#d97706' }}>
+            <p className="text-[12px] flex items-start gap-1.5" style={{ color: '#d97706' }}>
               <AlertCircle size={12} className="mt-0.5 flex-shrink-0" />
               Passport routes the shopper; your Associates tag is what earns. Add it below.
             </p>
@@ -198,9 +198,9 @@ function SetupModal({ initial, onClose, onSaved }: { initial: Status; onClose: (
 
         {/* ── The tag, which every option needs ───────────────────────────── */}
         <div className="flex flex-col gap-2 rounded-xl border border-gray-200 dark:border-white/10 p-3">
-          <span className="text-xs font-bold flex items-center gap-1.5" style={{ color: 'var(--text)' }}><Tag size={13} style={{ color: '#d97706' }} /> {options[1].title}</span>
+          <span className="text-xs font-semibold flex items-center gap-1.5" style={{ color: 'var(--text)' }}><Tag size={13} style={{ color: '#d97706' }} /> {options[1].title}</span>
           <input value={amazonTag} onChange={e => setAmazonTag(e.target.value)} placeholder="yourtag-20" className={`${inputCls} font-mono`} />
-          <span className="text-[11.5px] leading-relaxed" style={{ color: 'var(--text-soft)' }}>{options[1].blurb}</span>
+          <span className="text-[12px] leading-relaxed" style={{ color: 'var(--text-soft)' }}>{options[1].blurb}</span>
         </div>
 
         {/* ── Geniuslink, folded away ─────────────────────────────────────── */}
@@ -210,8 +210,8 @@ function SetupModal({ initial, onClose, onSaved }: { initial: Status; onClose: (
           </button>
         ) : (
           <div className="flex flex-col gap-2 rounded-xl border border-gray-200 dark:border-white/10 p-3">
-            <span className="text-xs font-bold flex items-center gap-1.5" style={{ color: 'var(--text)' }}><Link2 size={13} style={{ color: 'var(--accent)' }} /> {options[2].title}</span>
-            <p className="text-[11.5px] leading-relaxed" style={{ color: 'var(--text-soft)' }}>{options[2].blurb}</p>
+            <span className="text-xs font-semibold flex items-center gap-1.5" style={{ color: 'var(--text)' }}><Link2 size={13} style={{ color: 'var(--accent)' }} /> {options[2].title}</span>
+            <p className="text-[12px] leading-relaxed" style={{ color: 'var(--text-soft)' }}>{options[2].blurb}</p>
             <label className="flex flex-col gap-1">
               <span className="text-[11px] font-medium" style={{ color: 'var(--text-soft)' }}>API key</span>
               <input value={geniuslinkKey} onChange={e => setGeniuslinkKey(e.target.value)} placeholder="Geniuslink API key" className={inputCls} />

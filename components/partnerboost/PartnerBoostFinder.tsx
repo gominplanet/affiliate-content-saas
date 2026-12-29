@@ -275,7 +275,7 @@ export default function PartnerBoostFinder({ onSavedChange }: { onSavedChange?: 
                     {m.brandName ? <span className="font-normal" style={{ color: 'var(--text-faint)' }}> · {m.brandName}</span> : null}
                   </p>
                   <p className="text-[11px] mt-1 flex flex-wrap gap-x-2 gap-y-0.5 items-center" style={{ color: 'var(--text-soft)' }}>
-                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold" style={{ background: 'rgba(14,116,144,0.12)', color: CYAN }}>{m.network}</span>
+                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold" style={{ background: 'rgba(14,116,144,0.12)', color: CYAN }}>{m.network}</span>
                     {m.commissionPct != null && <span style={{ color: '#10B981', fontWeight: 600 }}>{m.commissionPct}% commission</span>}
                     {m.priceNum != null && <span>${m.priceNum}</span>}
                     {m.perSale != null && <span>≈ ${m.perSale}/sale</span>}

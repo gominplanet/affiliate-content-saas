@@ -217,7 +217,7 @@ export default function OlderVideos() {
       </div>
 
       {missingTable && (
-        <div className="card p-3 mb-3 text-[12.5px] border border-[#ff9500]/40 text-[#c93400]">The first comments table is missing (migration 377), so nothing can be posted yet.</div>
+        <div className="card p-3 mb-3 text-[13px] border border-[#ff9500]/40 text-[#c93400]">The first comments table is missing (migration 377), so nothing can be posted yet.</div>
       )}
 
       {counts && (
@@ -231,14 +231,14 @@ export default function OlderVideos() {
           <Search size={14} className="text-[#86868b]" />
           <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Find a video by title" className="bg-transparent outline-none text-[13px] flex-1" />
         </label>
-        <label className="flex items-center gap-1.5 text-[12.5px]">
+        <label className="flex items-center gap-1.5 text-[13px]">
           <input type="checkbox" checked={onlyMissing} onChange={(e) => setOnlyMissing(e.target.checked)} /> Only videos without one
         </label>
         <button type="button" disabled={running || pickable.length === 0} onClick={() => setSelected(new Set(pickable.map((v) => v.youtubeVideoId)))}
           className="btn-secondary text-[12px] disabled:opacity-40">Select all shown ({pickable.length})</button>
         {selected.size > 0 && !running && <button type="button" onClick={() => setSelected(new Set())} className="text-[12px] text-[#86868b]">Clear</button>}
         <button type="button" data-tour="fc-post" disabled={running || chosen === 0} onClick={() => void postAndPin()}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12.5px] font-semibold text-white disabled:opacity-40" style={{ background: ACCENT }}>
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-semibold text-white disabled:opacity-40" style={{ background: ACCENT }}>
           {running ? <Loader2 size={13} className="animate-spin" /> : <Pin size={13} />} Post and pin {chosen || ''}
         </button>
         {toPin.length > 0 && !running && (
@@ -264,13 +264,13 @@ export default function OlderVideos() {
         </div>
       )}
       {hidingMissing && (
-        <div className="card p-3 mb-3 text-[12.5px] border border-[#ff9500]/40 text-[#c93400]">Hiding videos needs migration 447, so every video still shows here.</div>
+        <div className="card p-3 mb-3 text-[13px] border border-[#ff9500]/40 text-[#c93400]">Hiding videos needs migration 447, so every video still shows here.</div>
       )}
       {showHidden && <p className="text-[12px] mb-2 text-[#6e6e73] dark:text-[#aeaeb2]">Hidden videos. Nothing about them was changed on YouTube or in MVP; Show again puts one back on the list.</p>}
 
       {run && <RunProgress items={run} running={running} note={runNote} />}
 
-      {loadError && <div className="card p-3 mb-3 text-[12.5px] text-[#d70015]">{loadError}</div>}
+      {loadError && <div className="card p-3 mb-3 text-[13px] text-[#d70015]">{loadError}</div>}
 
       <ul className="flex flex-col gap-1.5">
         {videos.map((v) => {
@@ -291,22 +291,22 @@ export default function OlderVideos() {
                 // eslint-disable-next-line @next/next/no-img-element
                 ? <img src={v.thumbnailUrl || `https://i.ytimg.com/vi/${v.youtubeVideoId}/mqdefault.jpg`} alt="" width={96} height={54} className="rounded object-cover shrink-0" style={{ width: 96, height: 54 }} />
                 : <div className="rounded bg-black/5 shrink-0" style={{ width: 96, height: 54 }} />}
-              <div className="min-w-0 flex-1 text-[12.5px]">
+              <div className="min-w-0 flex-1 text-[13px]">
                 <a href={`https://www.youtube.com/watch?v=${v.youtubeVideoId}`} target="_blank" rel="noreferrer" className="font-medium block truncate hover:underline" style={{ color: 'var(--text)' }}>{v.title || v.youtubeVideoId}</a>
-                <span className="block text-[11.5px] text-[#86868b] tabular-nums">
+                <span className="block text-[12px] text-[#86868b] tabular-nums">
                   {v.publishedAt ? new Date(v.publishedAt).toLocaleDateString() : 'Date unknown'}
                   {v.views != null ? ` · ${v.views.toLocaleString()} views` : ''}
                   {' · '}{v.gone ? 'YouTube no longer shows this video (deleted, or private on a channel MVP cannot see)' : v.productLink ? 'the comment carries the product link in its description' : v.descriptionKnown === false ? 'MVP could not read this video\'s description from YouTube yet; it reads it again when posting' : 'no product link in its description, so the comment has none'}
                 </span>
-                {status && <span className="block text-[11.5px] mt-0.5" style={{ color: status.c }}>{status.t}</span>}
+                {status && <span className="block text-[12px] mt-0.5" style={{ color: status.c }}>{status.t}</span>}
                 {fc?.text && fc.state !== 'failed' && (isWriterRefusal(fc.text)
                   // The writer asked for details instead of writing: never a comment.
-                  ? <span className="block text-[11.5px] mt-0.5 text-[#86868b]">No comment here: MVP&apos;s writer had no title or description to go on, and nothing was posted. Posting it writes a new one.</span>
-                  : <span className="block text-[11.5px] mt-0.5 text-[#6e6e73] dark:text-[#aeaeb2] line-clamp-2">&ldquo;{fc.text}&rdquo;</span>)}
+                  ? <span className="block text-[12px] mt-0.5 text-[#86868b]">No comment here: MVP&apos;s writer had no title or description to go on, and nothing was posted. Posting it writes a new one.</span>
+                  : <span className="block text-[12px] mt-0.5 text-[#6e6e73] dark:text-[#aeaeb2] line-clamp-2">&ldquo;{fc.text}&rdquo;</span>)}
               </div>
               {!hidingMissing && (
                 <button type="button" disabled={hideBusy || running} onClick={() => void setHidden([v.youtubeVideoId], !showHidden)}
-                  className="shrink-0 text-[11.5px] text-[#86868b] hover:underline disabled:opacity-40">{showHidden ? 'Show again' : 'Hide'}</button>
+                  className="shrink-0 text-[12px] text-[#86868b] hover:underline disabled:opacity-40">{showHidden ? 'Show again' : 'Hide'}</button>
               )}
             </li>
           )

@@ -26,7 +26,7 @@ export default function ThumbTextInput({
   const split = !problem && normalizeThumbText(value) ? splitThumbText(value) : null
   return (
     <div className="flex flex-col gap-1.5">
-      <label className={`flex items-center gap-1.5 font-semibold uppercase tracking-[0.08em] ${compact ? 'text-[10.5px]' : 'text-[11px]'}`}
+      <label className={`flex items-center gap-1.5 font-semibold ${compact ? 'text-[11px]' : 'text-[11px]'}`}
         style={{ color: 'var(--text-2, #6e6e73)' }}>
         <Type size={compact ? 11 : 12} /> {label} <span className="font-normal normal-case tracking-normal">(optional)</span>
       </label>
@@ -38,23 +38,23 @@ export default function ThumbTextInput({
         onChange={(e) => onChange(e.target.value)}
         placeholder="e.g. WORTH THE HYPE?"
         aria-invalid={!!problem}
-        className={`w-full rounded-lg border bg-transparent uppercase tracking-wide focus:outline-none focus:border-[#7C3AED] disabled:opacity-50 ${compact ? 'px-2.5 py-1.5 text-[12px]' : 'px-3 py-2 text-[13px]'}`}
+        className={`w-full rounded-lg border bg-transparent focus:outline-none focus:border-[#7C3AED] disabled:opacity-50 ${compact ? 'px-2.5 py-1.5 text-[12px]' : 'px-3 py-2 text-[13px]'}`}
         style={{ borderColor: problem ? '#DC2626' : 'var(--border, rgba(0,0,0,0.12))', color: 'var(--text, #1d1d1f)' }}
       />
       {problem ? (
-        <p className="text-[11.5px] text-red-700 dark:text-red-300">{problem}</p>
+        <p className="text-[12px] text-red-700 dark:text-red-300">{problem}</p>
       ) : split ? (
-        <p className="text-[11.5px]" style={{ color: 'var(--text-2, #6e6e73)' }}>
+        <p className="text-[12px]" style={{ color: 'var(--text-2, #6e6e73)' }}>
           MVP puts exactly this on the thumbnail:{' '}
           {split.line1 && <><b style={{ color: 'var(--text, #1d1d1f)' }}>{split.line1}</b> / </>}
           <b style={{ color: 'var(--text, #1d1d1f)' }}>{split.line2}</b>
         </p>
       ) : (
-        <p className="text-[11.5px]" style={{ color: 'var(--text-2, #6e6e73)' }}>
+        <p className="text-[12px]" style={{ color: 'var(--text-2, #6e6e73)' }}>
           Leave it empty and MVP writes it. Type a line and MVP uses your words exactly.
         </p>
       )}
-      {note && !problem && <p className="text-[11.5px]" style={{ color: 'var(--text-2, #6e6e73)' }}>{note}</p>}
+      {note && !problem && <p className="text-[12px]" style={{ color: 'var(--text-2, #6e6e73)' }}>{note}</p>}
     </div>
   )
 }

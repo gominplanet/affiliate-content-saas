@@ -38,7 +38,7 @@ const labelOf = (list: Array<{ id: string; label: string }>, id: string | null) 
 function Chip({ on, children, onClick, disabled }: { on: boolean; children: React.ReactNode; onClick: () => void; disabled?: boolean }) {
   return (
     <button type="button" onClick={onClick} disabled={disabled} aria-pressed={on}
-      className="rounded-full px-3.5 py-1.5 text-[13.5px] font-semibold transition-colors disabled:opacity-40"
+      className="rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors disabled:opacity-40"
       style={on ? { background: 'var(--accent)', color: '#fff', border: '1px solid var(--accent)' } : { border: '1px solid var(--border)', color: 'var(--text)', background: 'var(--surface)' }}>
       {children}
     </button>
@@ -48,7 +48,7 @@ function Chip({ on, children, onClick, disabled }: { on: boolean; children: Reac
 function Group({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
     <div>
-      <p className="text-[12px] font-bold uppercase mb-2" style={{ color: 'var(--text-soft)', letterSpacing: '0.07em' }}>{title}{hint && <span className="normal-case font-medium ml-1.5" style={{ letterSpacing: 0 }}>{hint}</span>}</p>
+      <p className="text-[12px] font-semibold mb-2" style={{ color: 'var(--text-soft)' }}>{title}{hint && <span className="normal-case font-medium ml-1.5" style={{ letterSpacing: 0 }}>{hint}</span>}</p>
       <div className="flex flex-wrap gap-2">{children}</div>
     </div>
   )
@@ -57,7 +57,7 @@ function Group({ title, hint, children }: { title: string; hint?: string; childr
 function VoiceLine({ bed }: { bed: Bed }) {
   const color = bed.voice_check === 'clean' ? GREEN : bed.voice_check === 'voices' ? RED : AMBER
   const Icon = bed.voice_check === 'clean' ? ShieldCheck : AlertTriangle
-  return <p className="text-[12.5px] inline-flex items-start gap-1.5" style={{ color }}><Icon size={13} className="mt-0.5 shrink-0" />{voiceWords(bed.voice_check, bed.heard, bed.error)}</p>
+  return <p className="text-[13px] inline-flex items-start gap-1.5" style={{ color }}><Icon size={13} className="mt-0.5 shrink-0" />{voiceWords(bed.voice_check, bed.heard, bed.error)}</p>
 }
 
 function BedCard({ bed, busy, onAct, showPrompt, onShare }: { bed: Bed; busy: boolean; onAct: (action: 'accept' | 'reject' | 'check', id: string) => void; showPrompt: boolean; onShare?: (id: string, shared: boolean) => void }) {
@@ -79,7 +79,7 @@ function BedCard({ bed, busy, onAct, showPrompt, onShare }: { bed: Bed; busy: bo
       )}
       {/* THE MVP MUSIC LIBRARY (migration 478): an accepted track is offered to other members, never with who made it. */}
       {bed.status === 'accepted' && typeof bed.shared === 'boolean' && onShare && (
-        <label className="inline-flex items-center gap-2 text-[12.5px]" style={{ color: 'var(--text-soft)' }}>
+        <label className="inline-flex items-center gap-2 text-[13px]" style={{ color: 'var(--text-soft)' }}>
           <input type="checkbox" checked={bed.shared} disabled={busy} onChange={(e) => onShare(bed.id, e.target.checked)} style={{ accentColor: 'var(--accent)' }} />
           {bed.shared ? 'In the MVP music library: other members can use it in their videos. It never says who made it.' : 'Kept to you: not in the MVP music library.'}
         </label>
@@ -162,7 +162,7 @@ export default function MusicBedMaker({ showEngine = false, defaultSeconds = 30 
         <Group title="Length">
           {LENGTHS.filter((n) => n <= max).map((n) => <Chip key={n} on={seconds === n} onClick={() => setSeconds(n)}>{n} s</Chip>)}
           <label className="inline-flex items-center gap-1.5 text-[13px]" style={{ color: 'var(--text-soft)' }}>or
-            <input type="number" min={MIN_SECONDS} max={max} value={seconds} onChange={(e) => setSeconds(Math.max(MIN_SECONDS, Math.min(max, Math.round(Number(e.target.value) || MIN_SECONDS))))} className="w-20 rounded-xl border bg-transparent px-2.5 py-1.5 text-[13.5px]" style={{ borderColor: 'var(--border)', color: 'var(--text)' }} aria-label="Length in seconds" /> seconds
+            <input type="number" min={MIN_SECONDS} max={max} value={seconds} onChange={(e) => setSeconds(Math.max(MIN_SECONDS, Math.min(max, Math.round(Number(e.target.value) || MIN_SECONDS))))} className="w-20 rounded-xl border bg-transparent px-2.5 py-1.5 text-[13px]" style={{ borderColor: 'var(--border)', color: 'var(--text)' }} aria-label="Length in seconds" /> seconds
           </label>
         </Group>
         {showEngine && (
@@ -171,28 +171,28 @@ export default function MusicBedMaker({ showEngine = false, defaultSeconds = 30 
           </Group>
         )}
         {showEngine && (
-          <p className="text-[12.5px] -mt-3" style={{ color: 'var(--text-soft)' }}>{BED_MODELS[model].says}. Up to {BED_MODELS[model].maxSec} seconds.</p>
+          <p className="text-[13px] -mt-3" style={{ color: 'var(--text-soft)' }}>{BED_MODELS[model].says}. Up to {BED_MODELS[model].maxSec} seconds.</p>
         )}
         <div className="flex flex-wrap items-center gap-3">
           <button type="button" onClick={() => void make()} disabled={making || allow?.left === 0} className="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-[14px] font-semibold disabled:opacity-60" style={{ background: 'var(--accent)', color: '#fff' }}>
             {making ? <Loader2 size={15} className="animate-spin" /> : latest ? <RefreshCw size={15} /> : <Music2 size={15} />} {making ? 'Making your track' : latest ? 'Make another' : 'Make a preview'}
           </button>
-          <span className="text-[12.5px]" style={{ color: 'var(--text-soft)' }}>{making ? 'Usually 10 to 40 seconds, then MVP checks it for voices.' : 'Always instrumental. Every track is checked for voices before you hear it.'}</span>
+          <span className="text-[13px]" style={{ color: 'var(--text-soft)' }}>{making ? 'Usually 10 to 40 seconds, then MVP checks it for voices.' : 'Always instrumental. Every track is checked for voices before you hear it.'}</span>
         </div>
-        {allow?.words && <p className="text-[12.5px]" style={{ color: allow.left === 0 ? AMBER : 'var(--text-soft)' }}>{allow.words}</p>}
+        {allow?.words && <p className="text-[13px]" style={{ color: allow.left === 0 ? AMBER : 'var(--text-soft)' }}>{allow.words}</p>}
         {err && <p className="text-[13px] inline-flex items-start gap-1.5" style={{ color: RED }}><AlertTriangle size={14} className="mt-0.5 shrink-0" /> {err}</p>}
       </section>
 
       {loadErr && <p className="text-[13px] inline-flex items-start gap-1.5" style={{ color: RED }}><AlertTriangle size={14} className="mt-0.5 shrink-0" /> Your tracks did not load: {loadErr}</p>}
       {latest && (
         <section className="flex flex-col gap-2">
-          <h2 className="text-[16px] font-bold" style={{ color: 'var(--text)' }}>Your preview</h2>
+          <h2 className="text-[16px] font-semibold" style={{ color: 'var(--text)' }}>Your preview</h2>
           <BedCard bed={latest} busy={busy === latest.id} onAct={act} showPrompt={showEngine} />
         </section>
       )}
       {accepted.length > 0 && (
         <section className="flex flex-col gap-2">
-          <h2 className="text-[16px] font-bold" style={{ color: 'var(--text)' }}>Accepted</h2>
+          <h2 className="text-[16px] font-semibold" style={{ color: 'var(--text)' }}>Accepted</h2>
           {accepted.map((b) => <BedCard key={b.id} bed={b} busy={busy === b.id} onAct={act} showPrompt={showEngine} onShare={(id, on) => void share(id, on)} />)}
         </section>
       )}

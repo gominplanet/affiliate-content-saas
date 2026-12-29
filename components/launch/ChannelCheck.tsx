@@ -74,13 +74,13 @@ export default function ChannelCheck({ batchId, onChanged }: {
   if (loading && !st) {
     return (
       <div className={box} style={{ borderColor: 'var(--border)' }}>
-        <span className="text-[12.5px] inline-flex items-center gap-2" style={{ color: 'var(--text-2)' }}>
+        <span className="text-[13px] inline-flex items-center gap-2" style={{ color: 'var(--text-2)' }}>
           <Loader2 size={13} className="animate-spin" /> Asking YouTube which channel these will upload to...
         </span>
       </div>
     )
   }
-  if (!st) return err ? <p className="text-[12.5px]" style={{ color: '#ef4444' }}>{err}</p> : null
+  if (!st) return err ? <p className="text-[13px]" style={{ color: '#ef4444' }}>{err}</p> : null
 
   const confirmedOk = !!st.confirmed && st.matches && st.live?.id === st.confirmed
   const wrong = !!st.live && !st.matches
@@ -134,7 +134,7 @@ export default function ChannelCheck({ batchId, onChanged }: {
             YouTube says your saved login uploads to the channel above. Is that where these videos should go?
           </span>
           <button type="button" onClick={() => void confirm(st.live!.id)} disabled={saving}
-            className="self-start inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12.5px] font-semibold text-white disabled:opacity-50"
+            className="self-start inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-semibold text-white disabled:opacity-50"
             style={{ background: '#10B981' }}>
             {saving ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}
             Yes, upload here
@@ -143,7 +143,7 @@ export default function ChannelCheck({ batchId, onChanged }: {
       )}
 
       {confirmedOk && (
-        <span className="text-[11.5px]" style={{ color: 'var(--text-2)' }}>
+        <span className="text-[12px]" style={{ color: 'var(--text-2)' }}>
           Checked with YouTube. MVP asks again when you press Launch and before every upload, and stops if the answer changes.
         </span>
       )}
@@ -162,7 +162,7 @@ export default function ChannelCheck({ batchId, onChanged }: {
         </label>
       )}
       {st.locked && st.confirmed && (
-        <span className="text-[11.5px]" style={{ color: 'var(--text-2)' }}>This batch has launched, so its channel is set.</span>
+        <span className="text-[12px]" style={{ color: 'var(--text-2)' }}>This batch has launched, so its channel is set.</span>
       )}
       {err && <p className="text-[12px]" style={{ color: '#ef4444' }}>{err}</p>}
     </div>

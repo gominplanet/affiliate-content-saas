@@ -252,7 +252,7 @@ function CampaignCard({ c, status, onMessage, onActed, saved, onToggleSave, soci
           <p className="text-[11px] text-[var(--text-3)] truncate">{c.brand || 'Unknown brand'}</p>
           <p className="text-sm font-medium text-[var(--text)] leading-snug line-clamp-2">{c.name || c.repAsin}</p>
           {!c.isFull && runway.best !== 'unknown' && runway.best !== 'closed' && (
-            <p title={runway.headline} className="text-[10.5px] font-semibold mt-1"
+            <p title={runway.headline} className="text-[11px] font-semibold mt-1"
               style={{ color: runway.best === 'social-now' ? '#b3261e' : '#047857' }}>
               {runway.best === 'video-long' ? 'Video window, earns for weeks'
                 : runway.best === 'video' ? (runway.blog.viable ? 'Room for a video or a post' : 'Video yes, blog post too slow')
@@ -291,7 +291,7 @@ function CampaignCard({ c, status, onMessage, onActed, saved, onToggleSave, soci
           {/* An upload age is left out when the latest list already says it:
               a row the upload left unchanged keeps its old import date. */}
           {(c.spotsLive || !latest) && spotAgeWords({ spotsCheckedAt: c.spotsCheckedAt ?? null, spotsLive: !!c.spotsLive }) && (
-            <p className="text-[9.5px] mb-1" style={{ color: c.spotsLive ? '#1c7a35' : 'var(--text-3)' }}>
+            <p className="text-[10px] mb-1" style={{ color: c.spotsLive ? '#1c7a35' : 'var(--text-3)' }}>
               {spotAgeWords({ spotsCheckedAt: c.spotsCheckedAt ?? null, spotsLive: !!c.spotsLive })}
             </p>
           )}
@@ -1225,7 +1225,7 @@ export default function CcCampaignsPage() {
         return (
         <>
           {liveCheck && !joinedOnly && (
-            <p className="text-[11.5px] mb-2" style={{ color: liveCheck.state === 'done' && liveCheck.r.failed && !liveCheck.r.saved ? '#c2410c' : 'var(--text-3)' }}>
+            <p className="text-[12px] mb-2" style={{ color: liveCheck.state === 'done' && liveCheck.r.failed && !liveCheck.r.saved ? '#c2410c' : 'var(--text-3)' }}>
               {liveCheck.state === 'checking'
                 ? `Checking open spots live on Amazon for ${liveCheck.terms.join(', ')}…`
                 : liveCheck.r.failed && !liveCheck.r.found

@@ -180,8 +180,8 @@ export default function StudioLines({ project, brand, settings, trybeLeft, nameP
   return (
     <section className="rounded-2xl border p-4 space-y-3" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }} aria-label="One recording, the planned videos">
       <div>
-        <p className="text-[15px] font-bold inline-flex items-center gap-1.5"><Wand2 size={15} style={{ color: ACCENT }} /> One recording, the {plan.length} planned {plan.length === 1 ? 'video' : 'videos'}</p>
-        <p className="text-[12.5px]" style={soft}>{talking
+        <p className="text-[15px] font-semibold inline-flex items-center gap-1.5"><Wand2 size={15} style={{ color: ACCENT }} /> One recording, the {plan.length} planned {plan.length === 1 ? 'video' : 'videos'}</p>
+        <p className="text-[13px]" style={soft}>{talking
           ? 'Film every line of the sheet once, on camera, vertical, in order. Retakes are fine. MVP finds every line and its good takes, measures where each starts and stops on the sound, joins each planned video line by line with your face on the hook, and lays your B-roll where the sheet\u2019s Film notes ask for it.'
           : 'Read every line of the sheet once, in order. Retakes are fine, and the screen can be black. MVP finds every line and its good takes, measures where each starts and stops on the sound, and joins each planned video\u2019s voice line by line, leveled, over your B-roll.'}</p>
       </div>
@@ -191,20 +191,20 @@ export default function StudioLines({ project, brand, settings, trybeLeft, nameP
           {busy ? <Loader2 size={14} className="animate-spin" /> : <Mic size={14} />} {talking ? (table ? 'Add a new take' : 'Add your take on camera') : table ? 'Add a new recording' : 'Add the recording'}
           <input type="file" accept="audio/*,video/*,.m4a,.mp3,.wav,.aac,.caf" className="hidden" disabled={!!busy} onChange={(e) => { void addRecording(e.target.files); e.target.value = '' }} />
         </label>
-        {busy && <span className="text-[12.5px]" style={soft}>{busy}</span>}
+        {busy && <span className="text-[13px]" style={soft}>{busy}</span>}
       </div>
-      {said && <p className="text-[12.5px] inline-flex items-start gap-1.5" style={{ color: said.tone === 'ok' ? GREEN : said.tone === 'warn' ? AMBER : RED }}>{said.tone === 'ok' ? <Check size={13} className="mt-0.5 shrink-0" /> : <AlertTriangle size={13} className="mt-0.5 shrink-0" />} {said.text}</p>}
+      {said && <p className="text-[13px] inline-flex items-start gap-1.5" style={{ color: said.tone === 'ok' ? GREEN : said.tone === 'warn' ? AMBER : RED }}>{said.tone === 'ok' ? <Check size={13} className="mt-0.5 shrink-0" /> : <AlertTriangle size={13} className="mt-0.5 shrink-0" />} {said.text}</p>}
 
       {table && (
         <>
-          {!said && <p className="text-[12.5px]" style={soft}>{tableWords(table)}</p>}
+          {!said && <p className="text-[13px]" style={soft}>{tableWords(table)}</p>}
           <div className="grid lg:grid-cols-3 gap-2">
             {kinds.map(([k, title]) => (
               <div key={k} className="rounded-xl border p-2.5 space-y-1" style={{ borderColor: 'var(--border)' }}>
-                <p className="text-[11.5px] font-bold uppercase" style={{ ...soft, letterSpacing: '0.07em' }}>{title}</p>
+                <p className="text-[12px] font-semibold " style={{ ...soft }}>{title}</p>
                 {table.lines.filter((l) => l.kind === k).map((l) => (
-                  <div key={l.id} className="text-[12.5px]">
-                    <span className="font-bold" style={{ color: l.takes.length ? ACCENT : RED }}>{l.id}</span>{' '}
+                  <div key={l.id} className="text-[13px]">
+                    <span className="font-semibold" style={{ color: l.takes.length ? ACCENT : RED }}>{l.id}</span>{' '}
                     {l.takes.length
                       ? <span>{l.takes.length > 1 ? `${l.takes.length} takes` : '1 take'}{l.takes.some((t) => t.edges !== 'waveform') ? ', edges from the words' : ''}{l.differs ? <span style={{ color: AMBER }}>, said: &ldquo;{l.takes[l.pick].said}&rdquo;</span> : ''}</span>
                       : <span style={{ color: RED }}>not heard</span>}
@@ -224,13 +224,13 @@ export default function StudioLines({ project, brand, settings, trybeLeft, nameP
               <span className="text-[12px]" style={soft}>Vertical clips. Each is made ready once and looked at, never judged by its name. Kept for 7 days after you last work on this set.</span>
             </div>
             {/* FOOTAGE REMOVED (lib/shot-catalog): said, never a list of clips whose files are gone. */}
-            {!catalog.clips.length && catalog.removed && <p className="text-[12.5px]" style={{ color: AMBER }}>{catalogRemovedWords(catalog.removed)}</p>}
+            {!catalog.clips.length && catalog.removed && <p className="text-[13px]" style={{ color: AMBER }}>{catalogRemovedWords(catalog.removed)}</p>}
             {catalog.clips.length > 0 && (
               <ul className="space-y-1.5">
                 {catalog.clips.map((c) => (
-                  <li key={c.path} className="text-[12.5px] rounded-lg p-2" style={{ background: 'rgb(var(--brand-rgb) / 0.05)' }}>
+                  <li key={c.path} className="text-[13px] rounded-lg p-2" style={{ background: 'rgb(var(--brand-rgb) / 0.05)' }}>
                     <div className="flex items-start gap-2">
-                      <span className="font-bold" style={{ color: ACCENT }}>R{c.n}</span>
+                      <span className="font-semibold" style={{ color: ACCENT }}>R{c.n}</span>
                       <span className="flex-1"><b>{c.name}</b> <span style={soft}>{c.seconds}s{c.looked ? `, looked at in ${c.looked} stills` : ', not looked at yet'}{c.shaky.length ? `, camera moves at ${c.shaky.map(([a, b]) => `${a} to ${b}s`).join(', ')}` : ''}</span></span>
                       <button onClick={() => void removeClip(c.path)} disabled={!!busy} aria-label={`Remove ${c.name}`}><X size={13} /></button>
                     </div>
@@ -246,7 +246,7 @@ export default function StudioLines({ project, brand, settings, trybeLeft, nameP
               <button onClick={() => void checkFootage()} disabled={!!busy} className={btn} style={{ border: '1px solid var(--border)', color: 'var(--text)' }}>{catalog.check ? 'Check the footage again' : 'Check the claims and the shots'}</button>
             )}
             {catalog.check && (
-              <div className="space-y-1.5 text-[12.5px]">
+              <div className="space-y-1.5 text-[13px]">
                 <p style={soft}>{checkWords(catalog.check)}</p>
                 {catalog.check.claims.map((c) => {
                   const line = table.lines.find((l) => l.id === c.line)
@@ -269,7 +269,7 @@ export default function StudioLines({ project, brand, settings, trybeLeft, nameP
           </div>
 
           {/* ONE ROUND OF QUESTIONS (Seb's method, step 2e): only what is the creator's to decide, each with what MVP recommends. */}
-          <div className="rounded-xl border p-3 space-y-1.5 text-[12.5px]" style={{ borderColor: 'var(--border)' }} aria-label="Before MVP makes them">
+          <div className="rounded-xl border p-3 space-y-1.5 text-[13px]" style={{ borderColor: 'var(--border)' }} aria-label="Before MVP makes them">
             <p className="text-[13px] font-semibold">Before MVP makes them</p>
             {(() => {
               const claims = catalog.check?.claims ?? []
@@ -291,18 +291,18 @@ export default function StudioLines({ project, brand, settings, trybeLeft, nameP
           </div>
           <div className="space-y-1">
             {laid.map((x) => (
-              <p key={x.m.id} className="text-[12.5px]"><b>{x.m.id}</b>: {x.pieces.map((p) => p.line).join(', ')}{x.missing.length ? <span style={{ color: AMBER }}> (waiting for {x.missing.join(', ')})</span> : ''}</p>
+              <p key={x.m.id} className="text-[13px]"><b>{x.m.id}</b>: {x.pieces.map((p) => p.line).join(', ')}{x.missing.length ? <span style={{ color: AMBER }}> (waiting for {x.missing.join(', ')})</span> : ''}</p>
             ))}
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <button onClick={() => void make()} disabled={!!busy || !ready.length || (!talking && !catalog.clips.length)} className={btn} style={{ background: ACCENT, color: '#fff', padding: '10px 16px', fontSize: 14 }}>
               <Wand2 size={15} /> Make the {ready.length} {ready.length === 1 ? 'video' : 'videos'}
             </button>
-            {!catalog.clips.length && <span className="text-[12.5px]" style={soft}>{talking ? 'No B-roll yet: the videos are all on your face until you add some.' : 'Add the B-roll first.'}</span>}
-            {catalog.check?.claims.some((c) => !decisions[c.line]) && <span className="text-[12.5px]" style={{ color: AMBER }}>Decide each claim above first, or it is kept as the brand wrote it.</span>}
+            {!catalog.clips.length && <span className="text-[13px]" style={soft}>{talking ? 'No B-roll yet: the videos are all on your face until you add some.' : 'Add the B-roll first.'}</span>}
+            {catalog.check?.claims.some((c) => !decisions[c.line]) && <span className="text-[13px]" style={{ color: AMBER }}>Decide each claim above first, or it is kept as the brand wrote it.</span>}
           </div>
           {made && (
-            <div className="text-[12.5px] space-y-0.5">
+            <div className="text-[13px] space-y-0.5">
               <p style={{ color: made.videos ? GREEN : RED }}>{made.videos ? `${made.videos} ${made.videos === 1 ? 'video is' : 'videos are'} in line to be made, each with its own voice joined line by line. Each shows below as it goes.` : 'Nothing was made.'}</p>
               {made.waiting.length > 0 && <p style={{ color: AMBER }}>Not made yet: {made.waiting.join('; ')}. Record the missing lines and add the recording again.</p>}
               {made.failed.length > 0 && <p style={{ color: RED }}>{made.failed.join(' ')}</p>}

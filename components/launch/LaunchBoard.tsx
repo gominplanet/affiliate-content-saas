@@ -225,8 +225,8 @@ function UploadLine({ u, now, faces, onFace }: {
   return (
     <li className="rounded-lg border px-3 py-2" style={{ borderColor: 'var(--border)' }}>
       <div className="flex items-baseline justify-between gap-2">
-        <span className="truncate text-[12.5px]" style={text}>{u.name}</span>
-        <span className="text-[11.5px] tabular-nums shrink-0" style={{ color }}>
+        <span className="truncate text-[13px]" style={text}>{u.name}</span>
+        <span className="text-[12px] tabular-nums shrink-0" style={{ color }}>
           {u.state === 'done' ? 'Done' : u.state === 'failed' ? 'Failed' : u.state === 'finishing' ? 'Finishing' : `${pct}%`}
         </span>
       </div>
@@ -1441,7 +1441,7 @@ export default function LaunchBoard() {
   if (!batchId || !batch) {
     return (
       <div className="max-w-xl">
-        <p className="text-[13.5px] mb-4" style={muted}>
+        <p className="text-[13px] mb-4" style={muted}>
           Set up to ten videos in one sitting. You choose the CTA and the thumbnail look once, give each
           video its own product, then press Launch and leave it.
         </p>
@@ -1497,7 +1497,7 @@ export default function LaunchBoard() {
     if (!batch) return null
     return (
         <div className="flex flex-col gap-3">
-          <p className="text-[12.5px]" style={muted}>{opts.intro}</p>
+          <p className="text-[13px]" style={muted}>{opts.intro}</p>
           <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))' }}>
             {/* THE US STORE ONLY: Global Storefront shows US videos in the
                 other countries (lib/launch-batch LIFTOFF_AMAZON_MARKET). */}
@@ -1519,7 +1519,7 @@ export default function LaunchBoard() {
                     {on && <Check size={11} color="#fff" />}
                   </span>
                   <span className="min-w-0">
-                    <span className="block text-[12.5px] font-medium truncate" style={text}>{m.country}</span>
+                    <span className="block text-[13px] font-medium truncate" style={text}>{m.country}</span>
                     <span className="block text-[11px]" style={muted}>
                       {/* WHAT THIS COUNTRY ACTUALLY RECEIVES. The thumbnail is
                           the same everywhere, so only the language is said. */}
@@ -1617,7 +1617,7 @@ export default function LaunchBoard() {
           {/* WHY SOME SAY "NOT CHECKED", rather than leaving it to look like
               a verdict. */}
           {avail?.skipped && (
-            <p className="text-[11.5px]" style={{ color: '#d97706' }}>
+            <p className="text-[12px]" style={{ color: '#d97706' }}>
               {avail.skipped === 'low_tokens'
                 ? 'The product lookup service is busy right now, so some countries are not checked yet. Reopen this step in a few minutes.'
                 : 'The product lookup service is not available right now, so some countries are not checked. That is not the same as not sold.'}
@@ -1628,13 +1628,13 @@ export default function LaunchBoard() {
               <button
                 onClick={() => void checkSignin(opts.selected)}
                 disabled={busy === 'signin'}
-                className="inline-flex items-center gap-1.5 text-[12.5px] px-3 py-1.5 rounded-lg border disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 text-[13px] px-3 py-1.5 rounded-lg border disabled:opacity-50"
                 style={{ borderColor: 'var(--border)', ...text }}
               >
                 {busy === 'signin' ? <Loader2 size={12} className="animate-spin" /> : <LogIn size={12} />}
                 Check I am signed in
               </button>
-              <span className="text-[11.5px]" style={muted}>
+              <span className="text-[12px]" style={muted}>
                 MVP uploads through your own Amazon Creator account, so you need to be signed in to each.
               </span>
             </div>
@@ -1702,7 +1702,7 @@ export default function LaunchBoard() {
             <span key={st.id} className="flex items-center gap-2.5">
               <span
                 title={`${st.title}: ${st.detail}`}
-                className="inline-flex items-center justify-center rounded-full text-[10px] font-bold"
+                className="inline-flex items-center justify-center rounded-full text-[10px] font-semibold"
                 style={{
                   width: 18, height: 18,
                   background: st.done ? '#10B981' : st.current ? '#0EA5A4' : 'var(--surface-hover)',
@@ -1726,11 +1726,11 @@ export default function LaunchBoard() {
         {/* HOW LONG, because "press Launch and walk away" is the whole promise
             and nobody walks away from a screen that will not say. */}
         {prepEta(items as unknown as ItemRow[]) && (
-          <p className="text-[12.5px] mt-1 inline-flex items-center gap-1.5" style={{ color: '#0EA5A4' }}>
+          <p className="text-[13px] mt-1 inline-flex items-center gap-1.5" style={{ color: '#0EA5A4' }}>
             <Clock size={12} /> {prepEta(items as unknown as ItemRow[])}
           </p>
         )}
-        <p className="text-[12.5px] mt-1" style={muted}>
+        <p className="text-[13px] mt-1" style={muted}>
           MVP burns your CTA into each one, builds the thumbnails and writes the Amazon title. All of
           that runs on our servers with this tab shut. The one part that needs
           your browser is the Amazon upload, because it goes through your own logged-in Creator account.
@@ -1756,7 +1756,7 @@ export default function LaunchBoard() {
             <span className="block text-[13px] font-medium" style={text}>
               {uploading > 0 ? `Uploading ${uploading} ${uploading === 1 ? 'video' : 'videos'}. Keep this tab open until they finish.` : 'Choose videos'}
             </span>
-            <span className="block text-[11.5px] mt-0.5" style={muted}>
+            <span className="block text-[12px] mt-0.5" style={muted}>
               Pick several at once. Up to {maxItems} per batch, under {sizeWords(BULK_VIDEO_MAX_BYTES)} each.
             </span>
           </label>
@@ -1783,7 +1783,7 @@ export default function LaunchBoard() {
                   style={{ borderColor: 'var(--border)' }}>
                   <div className="flex items-center gap-2">
                     <span className="text-[11px] tabular-nums w-5" style={muted}>{it.position + 1}</span>
-                    <span className="flex-1 min-w-0 truncate text-[12.5px]" style={text}>
+                    <span className="flex-1 min-w-0 truncate text-[13px]" style={text}>
                       {it.title || 'Untitled'}
                     </span>
                     <span className="text-[11px]" style={{ color: TONE[itemStateTone(it.state as never)] }}>
@@ -1844,19 +1844,19 @@ export default function LaunchBoard() {
           onSave={(preset) => void saveLook(preset)}
         />
         {thumbsKept > 0 && (
-          <div className="mt-3 rounded-lg border px-3 py-2.5 text-[12.5px] flex flex-col gap-2" style={{ borderColor: 'var(--border)' }}>
+          <div className="mt-3 rounded-lg border px-3 py-2.5 text-[13px] flex flex-col gap-2" style={{ borderColor: 'var(--border)' }}>
             <p style={text}>
               {thumbsKept} thumbnail{thumbsKept === 1 ? ' was' : 's were'} already built while your videos were prepared, and MVP kept {thumbsKept === 1 ? 'it' : 'them'}. Videos still waiting for a thumbnail get the look you just saved.
             </p>
             <div className="flex flex-wrap gap-2">
-              <button onClick={() => void rebuildThumbs()} disabled={busy === 'batch'} className="rounded-lg px-3 py-1.5 text-[12.5px] font-semibold disabled:opacity-50" style={{ background: '#7C3AED', color: '#fff' }}>
+              <button onClick={() => void rebuildThumbs()} disabled={busy === 'batch'} className="rounded-lg px-3 py-1.5 text-[13px] font-semibold disabled:opacity-50" style={{ background: '#7C3AED', color: '#fff' }}>
                 Rebuild {thumbsKept === 1 ? 'it' : `all ${thumbsKept}`} in this look
               </button>
-              <button onClick={() => setThumbsKept(0)} className="rounded-lg px-3 py-1.5 text-[12.5px] font-semibold border" style={{ borderColor: 'var(--border)' }}>
+              <button onClick={() => setThumbsKept(0)} className="rounded-lg px-3 py-1.5 text-[13px] font-semibold border" style={{ borderColor: 'var(--border)' }}>
                 Keep {thumbsKept === 1 ? 'it' : 'them'}
               </button>
             </div>
-            <p className="text-[11.5px]" style={muted}>A rebuild makes new images, so it counts toward your thumbnails this month.</p>
+            <p className="text-[12px]" style={muted}>A rebuild makes new images, so it counts toward your thumbnails this month.</p>
           </div>
         )}
       </StepCard>
@@ -1885,12 +1885,12 @@ export default function LaunchBoard() {
         current={!!step('products')?.current} open={open === 'products'} onToggle={() => toggle('products')}
       >
         <div className="flex flex-col gap-2">
-          <p className="text-[12.5px]" style={muted}>
+          <p className="text-[13px]" style={muted}>
             The one thing that cannot be shared: every video sells its own product. Paste the ASIN or
             the Amazon link, and MVP will follow a shortened one to the end. Showing a few colours or
             sizes? Paste up to 3, and all of them are tagged on the Amazon video.
           </p>
-          {items.length === 0 && <p className="text-[12.5px]" style={muted}>Add some videos first.</p>}
+          {items.length === 0 && <p className="text-[13px]" style={muted}>Add some videos first.</p>}
           {items.map((it, i) => (
             <ItemRowEditor key={it.id} item={it} busy={busy === it.id} onSave={patchItem}
               onReload={async () => { if (batchId) await load(batchId) }}
@@ -1912,7 +1912,7 @@ export default function LaunchBoard() {
               "skip YouTube" did). Amazon only has no schedule, no notify
               switch and no YouTube options, so they are not on the page. */}
           <div className="rounded-xl border p-3" style={{ borderColor: 'var(--border)' }}>
-            <p className="text-[12.5px] font-medium mb-2" style={text}>Where do these videos go?</p>
+            <p className="text-[13px] font-medium mb-2" style={text}>Where do these videos go?</p>
             <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
               {([
                 [true, batch.amazon_later ? 'YouTube, then Amazon' : 'YouTube and Amazon', batch.amazon_later
@@ -1927,14 +1927,14 @@ export default function LaunchBoard() {
                     onClick={() => { if (!on) void patchBatch({ sendToYouTube: v }) }}
                     className="text-left rounded-lg border px-3 py-2 disabled:opacity-60"
                     style={{ borderColor: on ? '#0EA5A4' : 'var(--border)', background: on ? 'rgba(14,165,164,0.07)' : 'transparent' }}>
-                    <span className="block text-[12.5px] font-semibold" style={text}>{label}</span>
-                    <span className="block text-[11.5px]" style={muted}>{hint}</span>
+                    <span className="block text-[13px] font-semibold" style={text}>{label}</span>
+                    <span className="block text-[12px]" style={muted}>{hint}</span>
                   </button>
                 )
               })}
             </div>
             {!youtubeChoiceAvailable && (
-              <p className="text-[11.5px] mt-2" style={{ color: '#d97706' }}>
+              <p className="text-[12px] mt-2" style={{ color: '#d97706' }}>
                 Amazon only needs a database update (migration 369). Until then batches go to YouTube and Amazon.
               </p>
             )}
@@ -1945,7 +1945,7 @@ export default function LaunchBoard() {
               and nothing else, and the first person to read it asked where
               YouTube was. The two halves behave completely differently and the
               screen has to say so rather than let a creator assume. */}
-          <p className="text-[12.5px] px-3 py-2 rounded-lg" style={{ ...muted, background: 'var(--surface-hover)' }}>
+          <p className="text-[13px] px-3 py-2 rounded-lg" style={{ ...muted, background: 'var(--surface-hover)' }}>
             This is the <strong style={text}>YouTube</strong> schedule. Each video goes up private and
             YouTube makes it public at the time you pick. If a time passes before its video has finished
             uploading, it stays private and its row asks you for a new time. Nothing goes public that you
@@ -1964,11 +1964,11 @@ export default function LaunchBoard() {
               YouTube is given. */}
           {items.length > 0 && (
             <div className="rounded-xl border p-3" style={{ borderColor: 'var(--border)' }}>
-              <p className="text-[12.5px] font-medium mb-0.5" style={text}>
+              <p className="text-[13px] font-medium mb-0.5" style={text}>
                 <Clock size={12} style={{ display: 'inline', marginRight: 4 }} />
                 When each video goes public on YouTube
               </p>
-              <p className="text-[11.5px] mb-2" style={muted}>
+              <p className="text-[12px] mb-2" style={muted}>
                 {ownSchedules
                   ? <>Pick any day and any time for any video. Times are yours: {batch.timezone}.</>
                   // SAID, not hidden. Without migration 364 the columns do not
@@ -2000,7 +2000,7 @@ export default function LaunchBoard() {
                   plan is what made a creator ask whether Amazon was waiting
                   for the same date. */}
               {batch.markets.length > 0 && (
-                <p className="text-[11.5px] mt-2 pt-2" style={{ ...muted, borderTop: '1px solid var(--border)' }}>
+                <p className="text-[12px] mt-2 pt-2" style={{ ...muted, borderTop: '1px solid var(--border)' }}>
                   Amazon is not on this schedule. Your US storefront gets each listing as soon as it is ready,
                   up to {room['amazon.com'] ?? 20} more today.
                 </p>
@@ -2017,8 +2017,8 @@ export default function LaunchBoard() {
           <label className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5 ${notifyAvailable && !scheduleLocked ? 'cursor-pointer' : 'cursor-not-allowed'}`}
             style={{ borderColor: 'var(--border)' }}>
             <span className="min-w-0">
-              <span className="block text-[12.5px] font-medium" style={text}>Notify subscribers</span>
-              <span className="block text-[11.5px]" style={muted}>
+              <span className="block text-[13px] font-medium" style={text}>Notify subscribers</span>
+              <span className="block text-[12px]" style={muted}>
                 {!notifyAvailable
                   ? 'Needs a database update (migration 366). Until then these videos do not notify anyone.'
                   : notifySubs
@@ -2044,9 +2044,9 @@ export default function LaunchBoard() {
               does them in Studio when Finish in Studio is pressed on the
               board, reading each one back. Nothing here runs by itself. */}
           <div className="rounded-xl border p-3 flex flex-col gap-2.5" style={{ borderColor: 'var(--border)' }}>
-            <p className="text-[12.5px] font-medium" style={text}>YouTube options</p>
+            <p className="text-[13px] font-medium" style={text}>YouTube options</p>
             {!ytOptionsAvailable && (
-              <p className="text-[11.5px] px-2 py-1 rounded" style={{ color: '#d97706', background: 'rgba(217,119,6,0.08)' }}>
+              <p className="text-[12px] px-2 py-1 rounded" style={{ color: '#d97706', background: 'rgba(217,119,6,0.08)' }}>
                 Needs a database update (migration 367). Until then no playlist is used and Studio results are not kept after a reload.
               </p>
             )}
@@ -2117,13 +2117,13 @@ export default function LaunchBoard() {
               going out one a day. It governs nothing in that case, so it is not
               on the page; clear any video's own time and it comes back. */}
           {items.length > 0 && items.every((i) => !!i.custom_publish_date && !!i.custom_publish_time) ? (
-            <p className="text-[11.5px] rounded-xl border px-3 py-2.5" style={{ borderColor: 'var(--border)', ...muted }}>
+            <p className="text-[12px] rounded-xl border px-3 py-2.5" style={{ borderColor: 'var(--border)', ...muted }}>
               Every video has its own YouTube date and time, so no daily pattern is used.
             </p>
           ) : (
           <div className="rounded-xl border p-3" style={{ borderColor: 'var(--border)' }}>
-            <p className="text-[12.5px] font-medium mb-0.5" style={text}>YouTube daily pattern, for videos without their own time</p>
-            <p className="text-[11.5px] mb-2" style={muted}>
+            <p className="text-[13px] font-medium mb-0.5" style={text}>YouTube daily pattern, for videos without their own time</p>
+            <p className="text-[12px] mb-2" style={muted}>
               Videos without their own time go out on YouTube on this pattern, in batch order: one per time,
               per day. {slots.length > 0 ? cadenceLabel(slots) + '.' : 'No pattern set.'} Amazon does not follow it.
             </p>
@@ -2157,7 +2157,7 @@ export default function LaunchBoard() {
               did not mean it lost a scheduled launch to a sentence that looked
               like good news. */}
           {goingNow > 0 && (
-            <p className="text-[12.5px] px-3 py-2 rounded-lg" style={{ color: '#d97706', background: 'rgba(217,119,6,0.08)' }}>
+            <p className="text-[13px] px-3 py-2 rounded-lg" style={{ color: '#d97706', background: 'rgba(217,119,6,0.08)' }}>
               {goingNow === items.length
                 ? 'Those times have gone today, so these go public as soon as they are uploaded.'
                 : `${goingNow} of these ${goingNow === 1 ? 'goes' : 'go'} public as soon as ${goingNow === 1 ? 'it is' : 'they are'} uploaded, because ${goingNow === 1 ? 'its time has' : 'those times have'} gone today. The rest wait for theirs.`}
@@ -2168,7 +2168,7 @@ export default function LaunchBoard() {
               would give YouTube the old time while the screen shows the new
               one. */}
           {unsaved.length > 0 && (
-            <p className="text-[12.5px] px-3 py-2 rounded-lg" style={{ color: '#d97706', background: 'rgba(217,119,6,0.08)' }}>
+            <p className="text-[13px] px-3 py-2 rounded-lg" style={{ color: '#d97706', background: 'rgba(217,119,6,0.08)' }}>
               {unsaved.length === 1
                 ? `Video ${unsaved[0]} has a time you changed but have not set. Press Set on it first.`
                 : `Videos ${unsaved.join(', ')} have times you changed but have not set. Press Set on each first.`}
@@ -2185,7 +2185,7 @@ export default function LaunchBoard() {
             <ChannelCheck batchId={batch.id} onChanged={onChannelChanged} />
           )}
           {blocker && !scheduleLocked && (
-            <p className="text-[12.5px] px-3 py-2 rounded-lg" style={{ color: '#d97706', background: 'rgba(217,119,6,0.08)' }}>
+            <p className="text-[13px] px-3 py-2 rounded-lg" style={{ color: '#d97706', background: 'rgba(217,119,6,0.08)' }}>
               {blocker}
             </p>
           )}
@@ -2201,7 +2201,7 @@ export default function LaunchBoard() {
             const est = liftoffEstimate({ bytes: items.map((i) => fileSizes[i.id] ?? null), upMbps: speedOf(kept), youtube: yt, amazon: amazonGoes })
             const where = yt === 'studio' && amazonGoes ? 'to YouTube Studio and to Amazon' : yt === 'studio' ? 'to YouTube Studio' : amazonGoes ? 'to Amazon' : 'into YouTube Studio to finish its settings'
             return (
-              <div className="text-[12.5px] px-3 py-2.5 rounded-lg flex flex-col gap-1" style={{ background: 'rgba(14,165,164,0.08)' }}>
+              <div className="text-[13px] px-3 py-2.5 rounded-lg flex flex-col gap-1" style={{ background: 'rgba(14,165,164,0.08)' }}>
                 <p className="font-semibold" style={text}>
                   {estimateWords(est.minutes).replace(/^about/, 'About')} of uploading for {items.length} {items.length === 1 ? 'video' : 'videos'} ({sizeWords(est.totalBytes)}{est.unknownSizes ? ', some sizes estimated' : ''}).
                 </p>
@@ -2211,7 +2211,7 @@ export default function LaunchBoard() {
                 </p>
                 {overnightWorthy(est.minutes) && <p style={text}>A good one to start before bed: launch tonight and it is done by morning.</p>}
                 {est.amazonNextDay > 0 && <p style={{ color: '#d97706' }}>Amazon takes {AMAZON_US_PER_DAY} a day on the US store, so {est.amazonNextDay} go the next day.</p>}
-                <p className="text-[11.5px]" style={muted}>
+                <p className="text-[12px]" style={muted}>
                   {est.measured
                     ? `Based on your upload speed, about ${est.upMbps} Mbps, measured when you added videos in this browser.`
                     : `Assumes a typical home upload of ${est.upMbps} Mbps. MVP measures yours the next time you add videos in this browser.`}
@@ -2265,7 +2265,7 @@ export default function LaunchBoard() {
           new Intl.DateTimeFormat('en-GB', { timeZone: batch.timezone, dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso))
         return (
         <div className="rounded-2xl border p-4" style={{ borderColor: shade, background: `${shade}12` }}>
-          <p className="text-[13.5px] font-semibold flex items-center gap-1.5" style={{ color: shade }}>
+          <p className="text-[13px] font-semibold flex items-center gap-1.5" style={{ color: shade }}>
             {out.tone === 'warn' ? <AlertTriangle size={14} /> : out.tone === 'busy' ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
             {out.headline}
           </p>
@@ -2273,14 +2273,14 @@ export default function LaunchBoard() {
               schedule under a batch where nothing published is the plan
               reported as the result, one line lower down. */}
           {out.onYouTube > 0 && firstAt && lastAt && (
-            <p className="text-[12.5px] mt-1" style={muted}>
+            <p className="text-[13px] mt-1" style={muted}>
               {firstAt === lastAt
                 ? `Public on ${when(firstAt)}.`
                 : `First on ${when(firstAt)}, last on ${when(lastAt)}.`}
             </p>
           )}
           {out.blocked > 0 && (
-            <p className="text-[12.5px] mt-1" style={muted}>
+            <p className="text-[13px] mt-1" style={muted}>
               The board below says what stopped each one, and Try again puts it back in the queue.
             </p>
           )}
@@ -2289,7 +2289,7 @@ export default function LaunchBoard() {
               Launch refused a second press. */}
           {latecomers.length > 0 && (
             <div className="mt-2 flex items-center gap-3 flex-wrap rounded-lg px-3 py-2" style={{ background: 'rgba(217,119,6,0.08)' }}>
-              <span className="text-[12.5px] flex-1 min-w-0" style={{ color: '#d97706' }}>
+              <span className="text-[13px] flex-1 min-w-0" style={{ color: '#d97706' }}>
                 {latecomers.length === 1 ? 'Video' : 'Videos'} {latecomers.map((i) => i.position + 1).join(', ')} {latecomers.length === 1 ? 'is' : 'are'} ready
                 but not launched yet. {batch.send_to_youtube === false
                   ? `${latecomers.length === 1 ? 'It goes' : 'They go'} to Amazon as soon as ${latecomers.length === 1 ? 'it is' : 'they are'} launched.`
@@ -2299,7 +2299,7 @@ export default function LaunchBoard() {
                 {blocker && <span className="block mt-0.5" style={{ color: 'var(--text)' }}>{blocker}</span>}
               </span>
               <button onClick={() => void launch()} disabled={busy === 'launch' || unsaved.length > 0 || !!blocker}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12.5px] font-semibold text-white disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-semibold text-white disabled:opacity-50"
                 style={{ background: '#0EA5A4' }}>
                 {busy === 'launch' ? <Loader2 size={13} className="animate-spin" /> : <Rocket size={13} />}
                 Launch {latecomers.length === 1 ? 'this one' : `these ${latecomers.length}`} too
@@ -2317,7 +2317,7 @@ export default function LaunchBoard() {
             {youtubeOn && <div className="rounded-lg px-3 py-2.5" style={{ background: 'var(--surface)' }}>
               {studioUpload ? (<>
                 <p className="text-[12px] font-semibold" style={text}>YouTube: SCOUT uploads in Studio, no API</p>
-                <p className="text-[11.5px] mt-1" style={muted}>
+                <p className="text-[12px] mt-1" style={muted}>
                   SCOUT uploads each video through YouTube Studio in your Chrome, signed in as you (Studio comes to the front once per video while SCOUT fills it in, then you are put back): the file, title, description,
                   tags, thumbnail and playlist, paid promotion and AI use, then schedules it for the time you picked. Nothing goes
                   through YouTube&apos;s API except one quick check that paid promotion and the time stuck. The pinned comment is posted
@@ -2325,7 +2325,7 @@ export default function LaunchBoard() {
                 </p>
               </>) : (<>
                 <p className="text-[12px] font-semibold" style={text}>YouTube: automatic</p>
-                <p className="text-[11.5px] mt-1" style={muted}>
+                <p className="text-[12px] mt-1" style={muted}>
                   Each video is uploaded for you, private, with paid promotion and AI use set through YouTube&apos;s own API and read back,
                   and YouTube makes it public at the time you picked. What only Studio can set (the notify box, monetization,
                   the ad rating, the end screen) SCOUT does by itself as each video reaches YouTube, while Chrome is open.
@@ -2334,7 +2334,7 @@ export default function LaunchBoard() {
             </div>}
             {amazonOn && <div className="rounded-lg px-3 py-2.5" style={{ background: 'var(--surface)' }}>
               <p className="text-[12px] font-semibold" style={text}>Amazon: automatic while Chrome is open</p>
-              <p className="text-[11.5px] mt-1" style={muted}>
+              <p className="text-[12px] mt-1" style={muted}>
                 Not on the YouTube schedule. Once a video is launched and ready, SCOUT sends it to your US storefront by itself.
                 Amazon has no way for MVP to upload from its servers, so SCOUT does it in your Chrome, signed in as you: on this page while it is open, and in a pinned background tab when it is closed (the switch below).
                 Amazon takes 20 a day on the US store and 10 a day on each other one, which is its rule, not ours.
@@ -2354,7 +2354,7 @@ export default function LaunchBoard() {
               {amazonBusy ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
               {amazonBusy ? 'Sending to Amazon…' : 'Send to Amazon now (US store)'}
             </button>
-            <span className="text-[11.5px] min-w-0 flex-1" style={out.amazonBlocker ? { color: '#d97706' } : muted}>
+            <span className="text-[12px] min-w-0 flex-1" style={out.amazonBlocker ? { color: '#d97706' } : muted}>
               {out.amazonBlocker
                 ?? `${batch.markets.map((m) => m.country).join(', ')}. SCOUT uses your own signed-in Creator account, so keep this tab open while it runs.`}
             </span>
@@ -2369,8 +2369,8 @@ export default function LaunchBoard() {
           {scoutReady && (
             <div className="mt-3 flex items-start justify-between gap-3 rounded-lg px-3 py-2.5" style={{ background: 'var(--surface)' }}>
               <span className="min-w-0">
-                <span className="block text-[12.5px] font-medium" style={text}>Keep going when this page is closed</span>
-                <span className="block text-[11.5px]" style={
+                <span className="block text-[13px] font-medium" style={text}>Keep going when this page is closed</span>
+                <span className="block text-[12px]" style={
                   bgPref && bgState && (bgState.ok === false || !bgState.hasAlarms || bgState.lastRun === 'signed-out' || bgState.lastRun === 'timed-out') ? { color: '#d97706' } : muted}>
                   {!bgPref
                     ? (studioUpload ? 'Off: SCOUT only uploads to YouTube, and to Amazon, while this page is open.' : 'Off: the Studio steps and Amazon uploads only run while this page is open.')
@@ -2401,7 +2401,7 @@ export default function LaunchBoard() {
           )}
           {/* WHAT THE AUTOMATIC SEND IS DOING, in its own words, so "on" and
               "stopped" and "nothing ready yet" never look the same. */}
-          {amazonOn && <p className="mt-2 text-[11.5px]" style={amazonNote?.error || amazonAuto === 'stopped' || scoutReady === false ? { color: '#d97706' } : muted}>
+          {amazonOn && <p className="mt-2 text-[12px]" style={amazonNote?.error || amazonAuto === 'stopped' || scoutReady === false ? { color: '#d97706' } : muted}>
             {scoutReady === false
               ? 'SCOUT is not installed in this browser, so Amazon cannot go by itself. Install SCOUT, then reload this page.'
               : amazonAuto === 'stopped'
@@ -2426,34 +2426,34 @@ export default function LaunchBoard() {
         return (
           <div className="rounded-2xl border p-4 flex flex-col gap-3" style={{ borderColor: yt.done ? '#FF9900' : 'var(--border)', background: 'var(--surface)' }}>
             <div className="flex items-center gap-2">
-              <span className="text-[10.5px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full" style={{ background: 'rgba(255,153,0,0.14)', color: '#C2410C' }}>Part 2</span>
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full" style={{ background: 'rgba(255,153,0,0.14)', color: '#C2410C' }}>Part 2</span>
               <p className="text-[14px] font-semibold" style={text}>Amazon</p>
             </div>
             {!scheduleLocked ? (
-              <p className="text-[12.5px]" style={muted}>
+              <p className="text-[13px]" style={muted}>
                 Starts by itself once YouTube is done. Launch your videos first; there is nothing to press here afterwards.
               </p>
             ) : !yt.done && !(yt.held > 0 && yt.waiting === yt.held) ? (
-              <p className="text-[12.5px] inline-flex items-center gap-1.5" style={muted}>
+              <p className="text-[13px] inline-flex items-center gap-1.5" style={muted}>
                 <Loader2 size={12} className="animate-spin" />
                 Starts by itself when YouTube is done. {yt.onYouTube} of {items.length} scheduled or public on YouTube so far{yt.waiting > 0 ? `, ${yt.waiting} still going up or waiting for paid promotion to be confirmed` : ''}.
               </p>
             ) : !yt.done && yt.onYouTube === 0 ? (
               // ONLY HELD VIDEOS LEFT, and nothing else is coming: said as a
               // thing to do, without a spinner over work that will not happen.
-              <p className="text-[12.5px]" style={{ color: '#d97706' }}>
+              <p className="text-[13px]" style={{ color: '#d97706' }}>
                 {yt.heldForQuota === yt.held
                   ? <>{yt.held === 1 ? 'Your video is' : `All ${yt.held} videos are`} kept private for now: YouTube&apos;s daily API allowance is used up, so MVP could not check paid promotion. Each row below says whether SCOUT read it back in Studio. MVP asks again after midnight Pacific and schedules {yt.held === 1 ? 'it' : 'them'} then; Amazon opens after that.</>
                   : <>{yt.held === 1 ? 'Your video is' : `All ${yt.held} videos are`} kept private because YouTube has not confirmed paid promotion. Tick Paid promotion in YouTube Studio (or run Studio again from the row below); MVP schedules {yt.held === 1 ? 'it' : 'them'} within ten minutes, and Amazon opens then.</>}
               </p>
             ) : (<>
               {!yt.done && (
-                <p className="text-[12.5px]" style={{ color: '#d97706' }}>
+                <p className="text-[13px]" style={{ color: '#d97706' }}>
                   {yt.held} {yt.held === 1 ? 'video is' : 'videos are'} kept private because YouTube has not confirmed paid promotion (tick it in Studio and MVP schedules {yt.held === 1 ? 'it' : 'them'}). You can start Amazon now for the {yt.onYouTube} on YouTube.
                 </p>
               )}
               <div className="rounded-xl px-3 py-2.5" style={{ background: yt.done ? 'rgba(16,185,129,0.08)' : 'rgba(217,119,6,0.08)' }}>
-                <p className="text-[13.5px] font-semibold flex items-center gap-1.5" style={{ color: yt.done ? '#10B981' : '#d97706' }}>
+                <p className="text-[13px] font-semibold flex items-center gap-1.5" style={{ color: yt.done ? '#10B981' : '#d97706' }}>
                   {yt.done ? <><Check size={14} /> YouTube is done.</> : <>On YouTube so far</>}
                 </p>
                 <p className="text-[12px] mt-0.5" style={muted}>
@@ -2473,7 +2473,7 @@ export default function LaunchBoard() {
                   ))}
                 </ul>
               </div>
-              <p className="text-[12.5px]" style={muted}>
+              <p className="text-[13px]" style={muted}>
                 {startedDomains.length > 0
                   ? 'Amazon started for your US storefront. Each video goes up once its product is checked; the board below shows each one.'
                   : 'MVP starts Amazon by itself within a few minutes, or press Start Amazon now. Each video goes to your US storefront: your original video without the CTA, and the same thumbnail as YouTube. Amazon\u2019s Global Storefront shows it in the other countries.'}
@@ -2494,7 +2494,7 @@ export default function LaunchBoard() {
                   {amazonStarting ? 'Starting…' : startedDomains.length > 0 ? 'Amazon started' : 'Start Amazon now (US store)'}
                 </button>
                 {scoutReady === false && (
-                  <span className="text-[11.5px]" style={{ color: '#d97706' }}>SCOUT is not installed in this browser. MVP prepares everything, but the uploads need SCOUT.</span>
+                  <span className="text-[12px]" style={{ color: '#d97706' }}>SCOUT is not installed in this browser. MVP prepares everything, but the uploads need SCOUT.</span>
                 )}
               </div>
             </>)}
@@ -2529,7 +2529,7 @@ export default function LaunchBoard() {
               { ...batch, markets: batch.markets.map((m) => m.domain) } as never,
               items as unknown as ItemRow[],
             ).map((line) => (
-              <li key={line} className="text-[12.5px] flex gap-2" style={muted}>
+              <li key={line} className="text-[13px] flex gap-2" style={muted}>
                 <Check size={13} style={{ color: '#0EA5A4', flexShrink: 0, marginTop: 2 }} />
                 <span>{line}</span>
               </li>
@@ -2606,8 +2606,8 @@ export default function LaunchBoard() {
                       style={{ width: 64, height: 36, objectFit: 'cover', borderRadius: 4 }} />
                   : <span className="shrink-0 rounded" style={{ width: 64, height: 36, background: 'var(--surface-hover)' }} />}
                 <span className="flex-1 min-w-0">
-                  <span className="block text-[12.5px] truncate" style={text}>{it.title || 'Untitled'}</span>
-                  <span className="block text-[11.5px]" style={{ color: TONE[itemProgressTone(it as never)] }}>
+                  <span className="block text-[13px] truncate" style={text}>{it.title || 'Untitled'}</span>
+                  <span className="block text-[12px]" style={{ color: TONE[itemProgressTone(it as never)] }}>
                     {itemProgressLabel(it as never)}
                     {/* THE LOOK THAT WAS ACTUALLY USED, at a glance. The reason
                         below says it in a sentence, but a creator scanning ten
@@ -2670,7 +2670,7 @@ export default function LaunchBoard() {
                       sent yet each read differently; a batch whose every
                       upload failed used to look the same as one that went. */}
                   {(it.amazon?.length ?? 0) > 0 && (
-                    <span className="block text-[11.5px] mt-0.5">
+                    <span className="block text-[12px] mt-0.5">
                       {it.amazon!.map((a, i) => {
                         const c = MARKETS.find((m) => m.domain === a.domain)?.country ?? a.domain
                         const [word, colour] = a.state === 'delivered' ? ['on Amazon', '#10B981']
@@ -2691,7 +2691,7 @@ export default function LaunchBoard() {
                     </span>
                   )}
                   {it.amazon?.some((a) => (a.state === 'failed' || a.state === 'grid:blocked') && a.detail) && (
-                    <span className="block text-[11.5px] mt-0.5 px-2 py-1 rounded" style={{ color: '#ef4444', background: 'rgba(239,68,68,0.08)' }}>
+                    <span className="block text-[12px] mt-0.5 px-2 py-1 rounded" style={{ color: '#ef4444', background: 'rgba(239,68,68,0.08)' }}>
                       {it.amazon.filter((a) => (a.state === 'failed' || a.state === 'grid:blocked') && a.detail).map((a) =>
                         `${MARKETS.find((m) => m.domain === a.domain)?.country ?? a.domain}: ${a.detail}`).join(' · ')}
                     </span>
@@ -2699,7 +2699,7 @@ export default function LaunchBoard() {
                   {/* THE PLAYLIST, as YouTube answered. A video missing from
                       its playlist must not look like one that is in it. */}
                   {it.youtube_video_id && playlistId && (it.playlist_added_at || it.playlist_error) && (
-                    <span className="block text-[11.5px]" style={{ color: it.playlist_added_at ? '#10B981' : '#d97706' }}>
+                    <span className="block text-[12px]" style={{ color: it.playlist_added_at ? '#10B981' : '#d97706' }}>
                       {it.playlist_added_at ? 'In the playlist' : `Not added to the playlist: ${it.playlist_error}`}
                     </span>
                   )}
@@ -2709,10 +2709,10 @@ export default function LaunchBoard() {
                   {it.youtube_video_id && (() => {
                     const run = liveRuns[it.id] ?? it.studio_finish ?? null
                     if (studioBusy === it.id) {
-                      return <span className="block text-[11.5px] mt-0.5" style={{ color: '#0EA5A4' }}>SCOUT is in YouTube Studio with this video…</span>
+                      return <span className="block text-[12px] mt-0.5" style={{ color: '#0EA5A4' }}>SCOUT is in YouTube Studio with this video…</span>
                     }
                     if (!run) {
-                      return <span className="block text-[11.5px] mt-0.5" style={{ color: '#d97706' }}>
+                      return <span className="block text-[12px] mt-0.5" style={{ color: '#d97706' }}>
                         {scoutCanStudio
                           ? 'Studio steps not done yet. SCOUT does them by itself while this page is open.'
                           : scoutReady === true
@@ -2723,7 +2723,7 @@ export default function LaunchBoard() {
                     const asResult = { ok: run.ok, steps: run.steps, error: run.error ?? undefined, path: run.path ?? undefined }
                     return (
                       <details className="mt-0.5">
-                        <summary className="text-[11.5px] cursor-pointer select-none" style={{ color: studioRunSettled(run) ? '#10B981' : '#d97706' }}>
+                        <summary className="text-[12px] cursor-pointer select-none" style={{ color: studioRunSettled(run) ? '#10B981' : '#d97706' }}>
                           {studioRunHeadline(asResult)}
                         </summary>
                         <ul className="mt-1 flex flex-col gap-0.5 pl-1">
@@ -2761,7 +2761,7 @@ export default function LaunchBoard() {
                   {/* A NOTE, NOT A FAILURE. The video is on the channel; only
                       the image we designed for it is not. */}
                   {it.thumbnail_error && !it.reason && (
-                    <span className="block text-[11.5px] mt-1 px-2 py-1 rounded"
+                    <span className="block text-[12px] mt-1 px-2 py-1 rounded"
                       style={{ color: '#d97706', background: 'rgba(217,119,6,0.08)' }}>
                       The video is up, but YouTube would not take the thumbnail we made: {it.thumbnail_error}
                     </span>
@@ -2769,7 +2769,7 @@ export default function LaunchBoard() {
                   {/* THE REASON STAYS. A video that could not go looks exactly
                       like one nobody picked unless the row says otherwise. */}
                   {it.reason && (
-                    <span className="block text-[11.5px] mt-1 px-2 py-1 rounded"
+                    <span className="block text-[12px] mt-1 px-2 py-1 rounded"
                       style={{ color: '#d97706', background: 'rgba(217,119,6,0.08)' }}>
                       {it.reason}
                     </span>
@@ -2786,14 +2786,14 @@ export default function LaunchBoard() {
                 {/* Nor for one whose file was removed: there is nothing to send. */}
                 {it.state === 'blocked' && !/^Kept private\./.test(it.reason || '') && !(it.reason || '').startsWith(FILES_REMOVED) && (
                   <button onClick={() => void retryItem(it.id)} disabled={busy === 'batch'}
-                    className="text-[11.5px] px-2.5 py-1 rounded-lg border shrink-0 disabled:opacity-50"
+                    className="text-[12px] px-2.5 py-1 rounded-lg border shrink-0 disabled:opacity-50"
                     style={{ borderColor: '#d97706', color: '#d97706' }}>
                     Try again
                   </button>
                 )}
                 {it.youtube_video_id && scoutCanStudio && (
                   <button onClick={() => void finishInStudio(it)} disabled={!!studioBusy || amazonBusy}
-                    className="text-[11.5px] px-2.5 py-1 rounded-lg border shrink-0 disabled:opacity-50"
+                    className="text-[12px] px-2.5 py-1 rounded-lg border shrink-0 disabled:opacity-50"
                     style={{ borderColor: '#0EA5A4', color: '#0EA5A4' }}>
                     {(liveRuns[it.id] ?? it.studio_finish) ? 'Run Studio again' : 'Finish in Studio'}
                   </button>
@@ -2801,7 +2801,7 @@ export default function LaunchBoard() {
                 {it.youtube_video_id && (
                   <a href={`https://studio.youtube.com/video/${it.youtube_video_id}/edit`}
                     target="_blank" rel="noopener noreferrer"
-                    className="text-[11.5px] underline shrink-0" style={{ color: '#0EA5A4' }}>
+                    className="text-[12px] underline shrink-0" style={{ color: '#0EA5A4' }}>
                     Open
                   </a>
                 )}
@@ -2850,7 +2850,7 @@ export function OwnThumbnails({ items, onReload }: { items: Item[]; onReload: ()
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="min-w-0">
           <p className="text-[13px] font-semibold" style={{ color: 'var(--text)' }}>Have your own thumbnails?</p>
-          <p className="text-[11.5px]" style={muted}>
+          <p className="text-[12px]" style={muted}>
             {ownCount > 0
               ? `${ownCount} of ${items.length} ${items.length === 1 ? 'video uses' : 'videos use'} your own. The rest get the look below.`
               : 'Upload one for any video. Those skip the look below and go to YouTube and Amazon exactly as you made them.'}
@@ -2942,20 +2942,20 @@ function ItemThumbnail({ item, onReload, bare = false }: { item: Item; onReload:
           {item.thumbnail_url
             // eslint-disable-next-line @next/next/no-img-element
             ? <img src={item.thumbnail_url} alt="" className="h-14 w-auto rounded border" style={{ borderColor: 'var(--border)' }} />
-            : <span className="text-[11.5px]" style={muted}>MVP builds one while it prepares the video.</span>}
+            : <span className="text-[12px]" style={muted}>MVP builds one while it prepares the video.</span>}
           {!onYouTube && (
             <span className="flex items-center gap-2">
               <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden"
                 onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void upload(f) }} />
               <button type="button" onClick={() => inputRef.current?.click()} disabled={!!working}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11.5px] disabled:opacity-40"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[12px] disabled:opacity-40"
                 style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>
                 {working === 'up' ? <Loader2 size={11} className="animate-spin" /> : <Upload size={11} />}
                 {own ? 'Use a different one' : 'Use my own'}
               </button>
               {own && (
                 <button type="button" onClick={() => void backToMvp()} disabled={!!working}
-                  className="text-[11.5px] underline disabled:opacity-40" style={muted}>
+                  className="text-[12px] underline disabled:opacity-40" style={muted}>
                   {working === 'back' ? 'Switching…' : 'Let MVP build it instead'}
                 </button>
               )}
@@ -2967,7 +2967,7 @@ function ItemThumbnail({ item, onReload, bare = false }: { item: Item; onReload:
             : own ? 'Your own thumbnail. It goes to YouTube and Amazon as you uploaded it, and MVP never builds over it.'
             : 'JPG or PNG, at least 640 wide (1280 by 720 is best). It goes to YouTube and Amazon as you upload it.'}
         </span>
-        {err && <span className="block text-[11.5px] mt-1" style={{ color: '#dc2626' }}>{err}</span>}
+        {err && <span className="block text-[12px] mt-1" style={{ color: '#dc2626' }}>{err}</span>}
       </div>
     </div>
   )
@@ -3130,14 +3130,14 @@ export function ItemRowEditor({
           </button>
         </span>
         <span className="flex-1 min-w-0">
-          <span className="block text-[12.5px] truncate" style={text}>{title || 'Untitled'}</span>
+          <span className="block text-[13px] truncate" style={text}>{title || 'Untitled'}</span>
           <span className="block text-[11px] font-mono truncate" style={muted}>
             {product || 'No product yet'}
             {faceLabel && <span className="font-sans"> · {faceLabel}</span>}
           </span>
         </span>
         <button type="button" onClick={() => setOpenRow(true)}
-          className="text-[11.5px] underline shrink-0" style={muted}>
+          className="text-[12px] underline shrink-0" style={muted}>
           Edit
         </button>
       </div>
@@ -3175,12 +3175,12 @@ export function ItemRowEditor({
             value={title}
             onChange={(e) => { dirty.current = true; setTitle(e.target.value) }}
             placeholder="What this video is about"
-            className="w-full px-2.5 py-1.5 rounded-lg border text-[12.5px] bg-transparent"
+            className="w-full px-2.5 py-1.5 rounded-lg border text-[13px] bg-transparent"
             style={{ borderColor: titleIsAsin ? '#d97706' : 'var(--border)', ...text }}
           />
           {/* BESIDE THE BOX IT IS ABOUT. */}
           {titleIsAsin && (
-            <span className="block text-[11.5px] mt-1" style={{ color: '#d97706' }}>
+            <span className="block text-[12px] mt-1" style={{ color: '#d97706' }}>
               That is the ASIN, not a title. It would go on YouTube exactly as it reads and be translated into every country.
             </span>
           )}
@@ -3188,7 +3188,7 @@ export function ItemRowEditor({
             title={!product.trim()
               ? 'Paste the ASIN or the Amazon link first. The title is written from what the product is.'
               : 'Writes a title from the product. Saves the product first if you have not.'}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 mt-1.5 rounded-lg border text-[11.5px] disabled:opacity-40"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 mt-1.5 rounded-lg border text-[12px] disabled:opacity-40"
             style={{ borderColor: 'var(--border)', ...text }}>
             {writing ? <Loader2 size={11} className="animate-spin" /> : <Wand2 size={11} />}
             Write it for me
@@ -3205,7 +3205,7 @@ export function ItemRowEditor({
             value={amazonTitle}
             onChange={(e) => { dirty.current = true; setAmazonTitle(e.target.value) }}
             placeholder="Leave empty and MVP writes one before it goes to Amazon"
-            className="w-full px-2.5 py-1.5 rounded-lg border text-[12.5px] bg-transparent"
+            className="w-full px-2.5 py-1.5 rounded-lg border text-[13px] bg-transparent"
             style={{ borderColor: 'var(--border)', ...text }}
           />
           <span className="block text-[11px] mt-1" style={muted}>
@@ -3215,7 +3215,7 @@ export function ItemRowEditor({
             title={!product.trim()
               ? 'Paste the ASIN or the Amazon link first. The title is written from what the product is.'
               : 'Writes storefront titles in the style of your own storefront.'}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 mt-1.5 rounded-lg border text-[11.5px] disabled:opacity-40"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 mt-1.5 rounded-lg border text-[12px] disabled:opacity-40"
             style={{ borderColor: 'var(--border)', ...text }}>
             {writingAmz ? <Loader2 size={11} className="animate-spin" /> : <Wand2 size={11} />}
             Write it for me
@@ -3279,7 +3279,7 @@ export function ItemRowEditor({
                   <button key={c.key} type="button" disabled={busy || faceLocked}
                     onClick={() => { if (!on) void onSave(item.id, { thumbnailFace: c.value }) }}
                     title={faceLocked ? 'This one is queued for YouTube or on it, so its thumbnail is set.' : undefined}
-                    className="px-2.5 py-1 rounded-full text-[11.5px] disabled:opacity-40"
+                    className="px-2.5 py-1 rounded-full text-[12px] disabled:opacity-40"
                     style={on
                       ? { background: '#0EA5A4', color: '#fff' }
                       : { background: 'var(--surface-2)', color: 'var(--text-2)' }}>
@@ -3332,7 +3332,7 @@ export function ItemRowEditor({
             value={product}
             onChange={(e) => { dirty.current = true; setProduct(e.target.value) }}
             placeholder="ASIN or Amazon link (up to 3)"
-            className="w-full px-2.5 py-1.5 rounded-lg border text-[12.5px] font-mono bg-transparent"
+            className="w-full px-2.5 py-1.5 rounded-lg border text-[13px] font-mono bg-transparent"
             style={{ borderColor: 'var(--border)', ...text }}
           />
         </label>
@@ -3348,7 +3348,7 @@ export function ItemRowEditor({
             somebody has not saved loses it without saying so. */}
         <button type="button" onClick={() => setOpenRow(false)} disabled={changed || incomplete}
           title={changed ? 'Save first' : incomplete ? 'This one still needs a product and a title' : 'Fold this one away'}
-          className="text-[11.5px] underline shrink-0 disabled:opacity-30" style={muted}>
+          className="text-[12px] underline shrink-0 disabled:opacity-30" style={muted}>
           Done
         </button>
       </div>
@@ -3402,7 +3402,7 @@ export function SlotEditor({
       <div className="flex items-center gap-2">
         <input
           type="time" value={draft} onChange={(e) => setDraft(e.target.value)}
-          className="px-2.5 py-1.5 rounded-lg border text-[12.5px] bg-transparent"
+          className="px-2.5 py-1.5 rounded-lg border text-[13px] bg-transparent"
           style={{ borderColor: 'var(--border)', ...text }}
         />
         <button
@@ -3475,7 +3475,7 @@ export function ScheduleRow({
   const editable = available && !locked
 
   return (
-    <li className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] py-1" style={muted}>
+    <li className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] py-1" style={muted}>
       <span className="tabular-nums w-5">{n}</span>
       <span className="flex-1 min-w-[8rem] truncate" style={text}>{title || 'Untitled'}</span>
       {editable ? (
@@ -3498,13 +3498,13 @@ export function ScheduleRow({
           />
           {dirty ? (
             <button type="button" disabled={busy} onClick={() => onSet(d, t)}
-              className="px-2.5 py-1 rounded-md text-[11.5px] font-semibold text-white disabled:opacity-50"
+              className="px-2.5 py-1 rounded-md text-[12px] font-semibold text-white disabled:opacity-50"
               style={{ background: '#d97706' }}>
               {busy ? <Loader2 size={11} className="animate-spin" /> : 'Set'}
             </button>
           ) : sched?.own ? (
             <>
-              <span className="px-1.5 py-0.5 rounded text-[10.5px] font-semibold"
+              <span className="px-1.5 py-0.5 rounded text-[11px] font-semibold"
                 style={{ background: 'rgba(14,165,164,0.12)', color: '#0EA5A4' }}>Own time</span>
               <button type="button" disabled={busy} onClick={onReset}
                 title="Put this video back on the daily pattern"
@@ -3513,11 +3513,11 @@ export function ScheduleRow({
               </button>
             </>
           ) : sched ? (
-            <span className="text-[10.5px]" style={muted}>from pattern</span>
+            <span className="text-[11px]" style={muted}>from pattern</span>
           ) : (
             // NO TIME, SAID AS NO TIME. An empty pair of inputs with nothing
             // beside it reads as a glitch rather than as a question.
-            <span className="text-[10.5px]" style={{ color: '#d97706' }}>needs a time</span>
+            <span className="text-[11px]" style={{ color: '#d97706' }}>needs a time</span>
           )}
         </span>
       ) : (locked && fixedAt) || sched ? (

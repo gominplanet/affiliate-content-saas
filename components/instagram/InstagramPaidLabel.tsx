@@ -63,7 +63,7 @@ export default function InstagramPaidLabel() {
           <div>
             <div className="text-sm font-semibold flex flex-wrap items-center gap-1.5" style={{ color: 'var(--text)' }}>
               Instagram&apos;s Paid partnership label
-              <span className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded" style={{ background: 'var(--border)', color: 'var(--text-faint)' }}>Labs</span>
+              <span className="text-[10px] px-1.5 py-0.5 rounded" style={{ background: 'var(--border)', color: 'var(--text-faint)' }}>Labs</span>
               <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full" style={{ background: status.bg, color: status.fg }}>{status.text}</span>
             </div>
             <p className="text-xs mt-0.5" style={{ color: 'var(--text-faint)' }}>

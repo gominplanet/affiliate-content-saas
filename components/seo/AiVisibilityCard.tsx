@@ -58,8 +58,8 @@ export default function AiVisibilityCard() {
               <Bot size={17} style={{ color: allGood ? '#059669' : '#d97706' }} />
             </div>
             <div>
-              <p className="text-[14px] font-bold" style={{ color: 'var(--text)' }}>AI search visibility</p>
-              <p className="text-[12.5px] mt-0.5 leading-relaxed" style={{ color: 'var(--text-soft)' }}>
+              <p className="text-[14px] font-semibold" style={{ color: 'var(--text)' }}>AI search visibility</p>
+              <p className="text-[13px] mt-0.5 leading-relaxed" style={{ color: 'var(--text-soft)' }}>
                 {allGood
                   ? 'ChatGPT, Perplexity, Google and Claude are all allowed to read your blog, so your posts can be quoted when someone asks one of them for a recommendation. Nothing to do here.'
                   : `${blocked} of ${crawlers.length} AI crawlers are blocked by your robots.txt. Blocked engines can't quote your content. Allow them in robots.txt (or your SEO plugin's crawler settings) to be eligible.`}
@@ -84,7 +84,7 @@ export default function AiVisibilityCard() {
                 ? <Check size={13} style={{ color: '#059669', flexShrink: 0 }} />
                 : <X size={13} style={{ color: '#e11d48', flexShrink: 0 }} />}
               <div className="min-w-0">
-                <div className="text-[11.5px] font-semibold truncate" style={{ color: 'var(--text)' }}>{c.label}</div>
+                <div className="text-[12px] font-semibold truncate" style={{ color: 'var(--text)' }}>{c.label}</div>
                 <div className="text-[10px] truncate" style={{ color: 'var(--text-faint)' }}>{c.serves}</div>
               </div>
             </div>
@@ -94,7 +94,7 @@ export default function AiVisibilityCard() {
         {allGood && (
           <button
             onClick={() => setShowAll(v => !v)}
-            className="text-[11.5px] mt-2 font-medium"
+            className="text-[12px] mt-2 font-medium"
             style={{ color: 'var(--text-faint)' }}
           >
             {showAll ? 'Hide the list' : `See which ${crawlers.length} engines were checked`}

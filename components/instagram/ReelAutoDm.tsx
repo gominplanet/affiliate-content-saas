@@ -168,7 +168,7 @@ export default function ReelAutoDm({
               onChange={(e) => setKeyword(e.target.value.replace(/\s+/g, '').slice(0, 30))}
               placeholder="LINK"
               aria-label="Word to comment"
-              className="flex-1 text-sm px-2.5 py-1.5 rounded-md border border-gray-200 dark:border-white/10 bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] uppercase"
+              className="flex-1 text-sm px-2.5 py-1.5 rounded-md border border-gray-200 dark:border-white/10 bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] "
             />
           </div>
           <p className="text-[10px] text-[#86868b] -mt-1">One word, any capitals. &quot;link&quot;, &quot;Link!&quot; and &quot;LINK please&quot; all count.</p>
@@ -208,7 +208,7 @@ export default function ReelAutoDm({
           {/* The DM itself, as the person who comments gets it. */}
           {isLink(link) && (
             <div className="rounded-md bg-black/[0.03] dark:bg-white/[0.06] p-2.5 flex flex-col gap-1.5">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-[#3a3a3c] dark:text-[#d2d2d7] inline-flex items-center gap-1">
+              <p className="text-[10px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7] inline-flex items-center gap-1">
                 <MessageCircle size={11} /> Anyone who comments {word.toUpperCase()} gets this DM
               </p>
               {previewing && !preview && (

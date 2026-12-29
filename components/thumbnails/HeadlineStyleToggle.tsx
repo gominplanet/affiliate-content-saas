@@ -66,7 +66,7 @@ export function HeadlineStyleToggle({
   return (
     <div className="flex flex-col gap-1.5">
       {!compact && (
-        <span className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: 'var(--text-soft, #86868b)' }}>
+        <span className="text-[11px] font-semibold " style={{ color: 'var(--text-soft, #86868b)' }}>
           Headline style
         </span>
       )}

@@ -95,14 +95,14 @@ export default function PassportGroups({
     : undefined
 
   const Num = ({ children }: { children: React.ReactNode }) => (
-    <td className="px-3 py-2 text-right tabular-nums text-[12.5px]" style={{ color: 'var(--text-soft)' }}>{children}</td>
+    <td className="px-3 py-2 text-right tabular-nums text-[13px]" style={{ color: 'var(--text-soft)' }}>{children}</td>
   )
 
   return (
     <div data-tour="pp-groups" className="card p-0 overflow-hidden mb-5">
       <div className="flex items-center gap-2 px-4 py-2.5" style={{ borderBottom: '1px solid var(--border)' }}>
         <Layers size={14} style={{ color: 'var(--accent)' }} />
-        <span className="text-[11px] uppercase tracking-wide font-semibold" style={{ color: 'var(--text-faint)' }}>Groups</span>
+        <span className="text-[11px] font-semibold" style={{ color: 'var(--text-faint)' }}>Groups</span>
         {loading && <Loader2 size={12} className="animate-spin" style={{ color: 'var(--text-faint)' }} />}
         <button onClick={() => { setCreating((v) => !v); setNewName('') }} className="ml-auto inline-flex items-center gap-1 text-[12px] font-semibold" style={{ color: 'var(--accent)' }}>
           <Plus size={13} /> New group
@@ -113,7 +113,7 @@ export default function PassportGroups({
         <div className="flex items-center gap-2 px-4 py-2.5" style={{ borderBottom: '1px solid var(--border)', background: 'var(--surface-2)' }}>
           <input autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Group name (e.g. Holiday campaign)"
             onKeyDown={(e) => { if (e.key === 'Enter') void create(); if (e.key === 'Escape') { setCreating(false); setNewName('') } }}
-            className="input-field text-[12.5px] py-1 flex-1 min-w-0 max-w-xs" />
+            className="input-field text-[13px] py-1 flex-1 min-w-0 max-w-xs" />
           <button onClick={create} disabled={busy || !newName.trim()} className="text-[12px] font-semibold px-2.5 py-1 rounded-md text-white disabled:opacity-50" style={{ background: 'var(--accent)' }}>
             {busy ? <Loader2 size={13} className="animate-spin" /> : 'Add'}
           </button>
@@ -124,7 +124,7 @@ export default function PassportGroups({
       <div className="overflow-x-auto">
         <table className="w-full border-collapse">
           <thead>
-            <tr className="text-[10px] uppercase tracking-wide" style={{ color: 'var(--text-faint)' }}>
+            <tr className="text-[10px] " style={{ color: 'var(--text-faint)' }}>
               <th className="px-4 py-2 text-left font-semibold">Group</th>
               <th className="px-3 py-2 text-right font-semibold">Links</th>
               <th className="px-3 py-2 text-right font-semibold">Clicks</th>
@@ -135,9 +135,9 @@ export default function PassportGroups({
           <tbody>
             {/* All groups */}
             <tr onClick={() => onSelect('')} className="cursor-pointer border-t" style={{ borderColor: 'var(--border)', ...rowStyle('') }}>
-              <td className="px-4 py-2 text-[12.5px] font-semibold" style={{ color: 'var(--text)' }}>
+              <td className="px-4 py-2 text-[13px] font-semibold" style={{ color: 'var(--text)' }}>
                 All groups
-                {countsIncomplete && <span className="block text-[10.5px] font-normal" style={{ color: '#b45309' }}>Some link counts could not be read just now, so these are at least the numbers shown.</span>}
+                {countsIncomplete && <span className="block text-[11px] font-normal" style={{ color: '#b45309' }}>Some link counts could not be read just now, so these are at least the numbers shown.</span>}
               </td>
               <Num>{countsIncomplete ? `${totalLinks.toLocaleString()}+` : totalLinks.toLocaleString()}</Num>
               <Num>{totalClicks.toLocaleString()}</Num>
@@ -152,17 +152,17 @@ export default function PassportGroups({
                     <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                       <input autoFocus value={editName} onChange={(e) => setEditName(e.target.value)}
                         onKeyDown={(e) => { if (e.key === 'Enter') void rename(g.id); if (e.key === 'Escape') setEditing(null) }}
-                        className="input-field text-[12.5px] py-0.5 max-w-[180px]" />
+                        className="input-field text-[13px] py-0.5 max-w-[180px]" />
                       <button onClick={() => rename(g.id)} disabled={busy} title="Save" style={{ color: '#34c759' }}><Check size={15} /></button>
                       <button onClick={() => setEditing(null)} title="Cancel" style={{ color: 'var(--text-faint)' }}><X size={15} /></button>
                     </div>
                   ) : (
-                    <span className="text-[12.5px] font-medium" style={{ color: 'var(--text)' }}>{g.name}</span>
+                    <span className="text-[13px] font-medium" style={{ color: 'var(--text)' }}>{g.name}</span>
                   )}
                 </td>
                 <Num>{g.links.toLocaleString()}</Num>
                 <Num>{clicksFor(g.id).toLocaleString()}</Num>
-                <td className="px-3 py-2 text-right text-[11.5px] whitespace-nowrap" style={{ color: 'var(--text-faint)' }}>{fmtDate(g.createdAt)}</td>
+                <td className="px-3 py-2 text-right text-[12px] whitespace-nowrap" style={{ color: 'var(--text-faint)' }}>{fmtDate(g.createdAt)}</td>
                 <td className="px-3 py-2">
                   {editing !== g.id && (
                     <div className="flex items-center justify-end gap-2 opacity-60" onClick={(e) => e.stopPropagation()}>
@@ -176,7 +176,7 @@ export default function PassportGroups({
 
             {(ungrouped > 0 || active === 'none') && (
               <tr onClick={() => onSelect('none')} className="cursor-pointer border-t" style={{ borderColor: 'var(--border)', ...rowStyle('none') }}>
-                <td className="px-4 py-2 text-[12.5px]" style={{ color: 'var(--text-soft)' }}>Ungrouped</td>
+                <td className="px-4 py-2 text-[13px]" style={{ color: 'var(--text-soft)' }}>Ungrouped</td>
                 <Num>{ungrouped.toLocaleString()}</Num>
                 <Num>{clicksFor(null).toLocaleString()}</Num>
                 <td className="px-3 py-2"></td>
@@ -186,7 +186,7 @@ export default function PassportGroups({
 
             {!loading && groups.length === 0 && ungrouped === 0 && (
               <tr className="border-t" style={{ borderColor: 'var(--border)' }}>
-                <td colSpan={5} className="px-4 py-6 text-center text-[12.5px]" style={{ color: 'var(--text-faint)' }}>
+                <td colSpan={5} className="px-4 py-6 text-center text-[13px]" style={{ color: 'var(--text-faint)' }}>
                   No groups yet. Your links auto-group by channel as you create them, or add a campaign group above.
                 </td>
               </tr>

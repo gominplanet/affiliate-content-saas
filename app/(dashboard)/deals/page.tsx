@@ -695,7 +695,7 @@ export default function DealsHubPage() {
             {/* ── Header ─────────────────────────────────────────────────── */}
             <div className="flex items-start justify-between gap-4 flex-wrap">
               <div>
-                <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2" style={{ color: 'var(--text)' }}>
+                <h1 className="text-2xl font-semibold tracking-tight flex items-center gap-2" style={{ color: 'var(--text)' }}>
                   <BadgePercent className="w-7 h-7" style={{ color: 'var(--accent)' }} />
                   Deals Hub
                   <DealsHubGuide />
@@ -904,10 +904,10 @@ create index if not exists blog_posts_deal_meta_gin
                     <span className="text-sm line-through text-[#86868b]">{preview.product.priceWas}</span>
                   )}
                   {(preview.product.priceSale || preview.product.price) && (
-                    <span className="text-lg font-bold text-[#34c759]">{preview.product.priceSale || preview.product.price}</span>
+                    <span className="text-lg font-semibold text-[#34c759]">{preview.product.priceSale || preview.product.price}</span>
                   )}
                   {preview.deal.savingsLine && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold text-white bg-[#FF3B30]">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold text-white bg-[#FF3B30]">
                       {preview.deal.savingsLine}
                     </span>
                   )}
@@ -929,7 +929,7 @@ create index if not exists blog_posts_deal_meta_gin
             {/* Editable knobs */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wide mb-1 text-[#86868b]">Occasion</label>
+                <label className="block text-[11px] font-semibold mb-1 text-[#86868b]">Occasion</label>
                 <select
                   value={previewOccasion}
                   onChange={(e) => setPreviewOccasion(e.target.value)}
@@ -942,7 +942,7 @@ create index if not exists blog_posts_deal_meta_gin
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wide mb-1 text-[#86868b]">Deal end date (optional)</label>
+                <label className="block text-[11px] font-semibold mb-1 text-[#86868b]">Deal end date (optional)</label>
                 <input
                   type="date"
                   value={previewDealEnd.slice(0, 10)}
@@ -951,7 +951,7 @@ create index if not exists blog_posts_deal_meta_gin
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wide mb-1 text-[#86868b]">Promo code (optional)</label>
+                <label className="block text-[11px] font-semibold mb-1 text-[#86868b]">Promo code (optional)</label>
                 <input
                   type="text"
                   placeholder="SAVE20"
@@ -961,7 +961,7 @@ create index if not exists blog_posts_deal_meta_gin
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wide mb-1 text-[#86868b]">Special promo URL (optional)</label>
+                <label className="block text-[11px] font-semibold mb-1 text-[#86868b]">Special promo URL (optional)</label>
                 <input
                   type="url"
                   placeholder="https://amzn.to/special-deal"
@@ -971,7 +971,7 @@ create index if not exists blog_posts_deal_meta_gin
                 />
               </div>
               <div className="md:col-span-2">
-                <label className="block text-[11px] font-semibold uppercase tracking-wide mb-1 text-[#86868b]">
+                <label className="block text-[11px] font-semibold mb-1 text-[#86868b]">
                   <Clock size={11} className="inline mr-1" /> Schedule publish (optional)
                 </label>
                 <div className="flex items-center gap-2 flex-wrap">
@@ -1010,7 +1010,7 @@ create index if not exists blog_posts_deal_meta_gin
         {!preview && (
           <form data-tour="dh-form" onSubmit={handleSubmit} className="card p-6 flex flex-col gap-4">
             <div>
-              <label className="block text-[11px] font-semibold uppercase tracking-wide mb-1.5 text-[#86868b]" htmlFor="deal-product">
+              <label className="block text-[11px] font-semibold mb-1.5 text-[#86868b]" htmlFor="deal-product">
                 Product link or Amazon ASIN
               </label>
               <div className="relative">
@@ -1033,7 +1033,7 @@ create index if not exists blog_posts_deal_meta_gin
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wide mb-1.5 text-[#86868b]" htmlFor="deal-promo-code">
+                <label className="block text-[11px] font-semibold mb-1.5 text-[#86868b]" htmlFor="deal-promo-code">
                   <Tag size={11} className="inline mr-1" /> Promo code (optional)
                 </label>
                 <input
@@ -1047,7 +1047,7 @@ create index if not exists blog_posts_deal_meta_gin
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wide mb-1.5 text-[#86868b]" htmlFor="deal-promo-url">
+                <label className="block text-[11px] font-semibold mb-1.5 text-[#86868b]" htmlFor="deal-promo-url">
                   <LinkIcon size={11} className="inline mr-1" /> Special promo URL (optional)
                 </label>
                 <input
@@ -1061,7 +1061,7 @@ create index if not exists blog_posts_deal_meta_gin
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wide mb-1.5 text-[#86868b]" htmlFor="deal-occasion">
+                <label className="block text-[11px] font-semibold mb-1.5 text-[#86868b]" htmlFor="deal-occasion">
                   <Sparkles size={11} className="inline mr-1" /> Occasion
                 </label>
                 <select
@@ -1078,7 +1078,7 @@ create index if not exists blog_posts_deal_meta_gin
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wide mb-1.5 text-[#86868b]" htmlFor="deal-end-date">
+                <label className="block text-[11px] font-semibold mb-1.5 text-[#86868b]" htmlFor="deal-end-date">
                   <Calendar size={11} className="inline mr-1" /> Deal end date (optional)
                 </label>
                 <input
@@ -1096,7 +1096,7 @@ create index if not exists blog_posts_deal_meta_gin
                 flow. Writes the post now, holds it as a WP 'future' post, and
                 WordPress flips it live at exactly the picked time. */}
             <div data-tour="dh-schedule" className="rounded-lg border p-3" style={{ borderColor: 'var(--border-2)', background: 'var(--surface-2)' }}>
-              <label className="block text-[11px] font-semibold uppercase tracking-wide mb-1.5 text-[#86868b]" htmlFor="deal-schedule">
+              <label className="block text-[11px] font-semibold mb-1.5 text-[#86868b]" htmlFor="deal-schedule">
                 <Clock size={11} className="inline mr-1" /> Schedule publish (optional)
               </label>
               <div className="flex items-center gap-2 flex-wrap">

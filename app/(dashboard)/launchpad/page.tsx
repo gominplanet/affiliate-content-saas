@@ -91,7 +91,7 @@ function StepRow({ n, title, icon, state, actions, hint, last, children }: {
     <div className="flex gap-3.5">
       {/* Spine: node + connecting line */}
       <div className="flex flex-col items-center pt-0.5">
-        <div className="w-8 h-8 rounded-full flex items-center justify-center text-[13px] font-bold shrink-0"
+        <div className="w-8 h-8 rounded-full flex items-center justify-center text-[13px] font-semibold shrink-0"
           style={{
             background: done ? '#10B981' : active ? '#7C3AED' : 'transparent',
             color: done || active ? '#fff' : 'var(--text-3)',
@@ -1052,11 +1052,11 @@ export default function LaunchpadPage() {
               onChange={e => { const f = e.target.files?.[0]; if (f) void onPickThumbnail(f); e.currentTarget.value = '' }} />
             <div className="flex flex-wrap items-center gap-2 mb-3 pb-3" style={{ borderBottom: '1px solid var(--border)' }}>
               <button type="button" onClick={() => thumbFileRef.current?.click()} disabled={thumbUploading || thumbBusy}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12.5px] font-medium border disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium border disabled:opacity-60"
                 style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>
                 {thumbUploading ? <><Loader2 size={13} className="animate-spin" /> Uploading…</> : <><Upload size={13} /> Upload my own thumbnail</>}
               </button>
-              <span className="text-[11.5px]" style={muted}>
+              <span className="text-[12px]" style={muted}>
                 Already made one? Use it instead of generating. JPG or PNG, 1280 by 720, under 2MB.
               </span>
             </div>
@@ -1241,11 +1241,11 @@ export default function LaunchpadPage() {
                           <p className="text-[13px] leading-relaxed" style={label}>{publishError}</p>
                           <div className="flex flex-wrap items-center gap-3">
                             <button type="button" onClick={() => setYtOpen('skipped')}
-                              className="text-[12.5px] font-semibold px-3 py-1.5 rounded-lg text-white" style={{ background: 'var(--accent)' }}>
+                              className="text-[13px] font-semibold px-3 py-1.5 rounded-lg text-white" style={{ background: 'var(--accent)' }}>
                               Skip YouTube, continue to Amazon
                             </button>
                             <button type="button" onClick={() => void publish()} disabled={publishing}
-                              className="text-[12.5px] font-medium underline disabled:opacity-50" style={muted}>
+                              className="text-[13px] font-medium underline disabled:opacity-50" style={muted}>
                               Try YouTube again
                             </button>
                           </div>
@@ -1347,10 +1347,10 @@ export default function LaunchpadPage() {
                   markets that get a dub. */}
               {intlState !== 'done' && (
                 <div className="mb-4 rounded-xl border p-4" style={{ borderColor: 'var(--border)' }}>
-                  <p className="text-[13.5px] font-semibold" style={{ color: 'var(--text)' }}>
+                  <p className="text-[13px] font-semibold" style={{ color: 'var(--text)' }}>
                     Selling outside the English stores?
                   </p>
-                  <p className="mt-1 text-[12.5px] leading-snug" style={muted}>
+                  <p className="mt-1 text-[13px] leading-snug" style={muted}>
                     Germany, France, Spain, Italy and Japan are not checked by default. Add them and MVP
                     looks up whether your product is listed there, translates the title, and dubs the audio
                     into each language.
@@ -1380,7 +1380,7 @@ export default function LaunchpadPage() {
                 const unsure = intl.filter(g => g.status === 'unknown')
                 return (
                   <div className="mb-4 rounded-xl border p-3" style={{ borderColor: 'var(--border)' }}>
-                    <p className="text-[12.5px]" style={muted}>
+                    <p className="text-[13px]" style={muted}>
                       {found.length > 0
                         ? <>Checked Germany, France, Spain, Italy and Japan. Your product is listed in{' '}
                             <strong style={{ color: 'var(--text)' }}>

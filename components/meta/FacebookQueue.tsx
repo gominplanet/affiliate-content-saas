@@ -129,9 +129,9 @@ export default function FacebookQueue({ groups, onChanged }: {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {it.image_url && <img src={it.image_url} alt="" className="w-16 h-16 rounded-md object-cover flex-shrink-0" />}
               <div className="min-w-0 flex-1">
-                <p className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: FB }}>{SOURCE_LABEL[it.source] || 'Post'} · {new Date(it.created_at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</p>
+                <p className="text-[11px] font-semibold " style={{ color: FB }}>{SOURCE_LABEL[it.source] || 'Post'} · {new Date(it.created_at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</p>
                 <p className="text-[13px] font-semibold truncate" style={{ color: 'var(--text)' }}>{it.title || it.body.split('\n')[0]}</p>
-                <button onClick={() => setOpen(open === it.id ? null : it.id)} className="text-[11.5px] underline" style={{ color: 'var(--text-2)' }}>{open === it.id ? 'Hide the post' : 'See the post'}</button>
+                <button onClick={() => setOpen(open === it.id ? null : it.id)} className="text-[12px] underline" style={{ color: 'var(--text-2)' }}>{open === it.id ? 'Hide the post' : 'See the post'}</button>
                 {open === it.id && <p className="text-[12px] mt-1 whitespace-pre-line" style={{ color: 'var(--text)' }}>{it.body}</p>}
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   {groups.length > 1 && (

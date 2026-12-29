@@ -504,8 +504,8 @@ function Earnings() {
                 { k: 'Orders', v: num(totals?.orders), accent: '#d97706' },
               ].map(c => (
                 <div key={c.k} className="card p-4">
-                  <p className="text-[11px] font-medium uppercase tracking-wide" style={muted}>{c.k}</p>
-                  <p className="text-[22px] font-bold mt-1 tabular-nums" style={{ color: c.accent }}>{c.v}</p>
+                  <p className="text-[11px] font-medium " style={muted}>{c.k}</p>
+                  <p className="text-[22px] font-semibold mt-1 tabular-nums" style={{ color: c.accent }}>{c.v}</p>
                 </div>
               ))}
             </div>
@@ -521,7 +521,7 @@ function Earnings() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="card p-4">
                 <p className="text-[12px] font-semibold mb-2 inline-flex items-center gap-1.5" style={label}><Store size={14} /> Onsite</p>
-                <p className="text-[20px] font-bold tabular-nums" style={label}>{money(totals?.onsiteCents)}</p>
+                <p className="text-[20px] font-semibold tabular-nums" style={label}>{money(totals?.onsiteCents)}</p>
                 {/* The distinction is about WHERE the sale started, not which
                     programme paid for it. Onsite is always a video of yours
                     playing on Amazon itself, whether the commission came through
@@ -532,7 +532,7 @@ function Earnings() {
               </div>
               <div className="card p-4">
                 <p className="text-[12px] font-semibold mb-2 inline-flex items-center gap-1.5" style={label}><Globe size={14} /> Offsite</p>
-                <p className="text-[20px] font-bold tabular-nums" style={label}>{money(totals?.offsiteCents)}</p>
+                <p className="text-[20px] font-semibold tabular-nums" style={label}>{money(totals?.offsiteCents)}</p>
                 {/* Offsite is everything that started somewhere else and walked
                     in through a link. Amazon does not say which of those places
                     it was, so neither do we. */}
@@ -629,7 +629,7 @@ function Earnings() {
                           </td>
                           <td className="py-2 pr-3 text-right tabular-nums font-semibold" style={label}>{num(sub.clicks)}</td>
                           <td className="py-2 pr-3 text-right tabular-nums font-semibold" style={label}>{num(sub.orders)}</td>
-                          <td className="py-2 text-right tabular-nums font-bold" style={label}>{money(sub.earningsCents)}</td>
+                          <td className="py-2 text-right tabular-nums font-semibold" style={label}>{money(sub.earningsCents)}</td>
                         </tr>,
                       ]
                     })}

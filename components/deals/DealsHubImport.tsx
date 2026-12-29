@@ -296,7 +296,7 @@ export default function DealsHubImport({ onPosted, pinterestEnabled = false, ins
 
       {phase === 'reading' && progress && (
         <div className="mt-4">
-          <div className="flex items-center justify-between text-[12.5px]" style={soft}>
+          <div className="flex items-center justify-between text-[13px]" style={soft}>
             <span className="inline-flex items-center gap-1.5"><Loader2 size={13} className="animate-spin" /> Reading {fileName}: {mb(progress.bytes)} of {mb(progress.total)}, {progress.rows.toLocaleString()} deals so far</span>
             <button type="button" onClick={() => { cancelRead.current = true }} className="inline-flex items-center gap-1 text-[12px] font-semibold" style={{ color: RED }}><X size={12} /> Stop</button>
           </div>
@@ -307,7 +307,7 @@ export default function DealsHubImport({ onPosted, pinterestEnabled = false, ins
       )}
 
       {error && (
-        <div className="mt-4 rounded-lg border px-3 py-2.5 text-[12.5px]" style={{ borderColor: 'rgba(220,38,38,0.3)', background: 'rgba(220,38,38,0.05)' }}>
+        <div className="mt-4 rounded-lg border px-3 py-2.5 text-[13px]" style={{ borderColor: 'rgba(220,38,38,0.3)', background: 'rgba(220,38,38,0.05)' }}>
           <p className="flex items-start gap-1.5" style={{ color: RED }}><AlertTriangle size={13} className="mt-0.5 flex-shrink-0" /> {error.text}</p>
           {error.columns && <p className="mt-1.5 break-words" style={soft}>Columns in your file: {error.columns.slice(0, 40).join(', ')}</p>}
         </div>
@@ -315,40 +315,40 @@ export default function DealsHubImport({ onPosted, pinterestEnabled = false, ins
 
       {phase === 'ready' && progress && (
         <>
-          <p className="mt-4 text-[12.5px] leading-relaxed" style={soft}>
+          <p className="mt-4 text-[13px] leading-relaxed" style={soft}>
             Read all {mb(progress.total)} of {fileName}: {progress.rows.toLocaleString()} deals, {progress.kept.toLocaleString()} still to come or live
             {progress.ended ? `, ${progress.ended.toLocaleString()} already ended` : ''}.
             {progress.noAsin + progress.noStart > 0 && <span style={{ color: AMBER }}> {(progress.noAsin + progress.noStart).toLocaleString()} could not be read{progress.noStart ? ` (${progress.noStart.toLocaleString()} with a start time MVP could not read${badStarts.length ? `, like "${badStarts[0]}"` : ''})` : ''}.</span>}
             {' '}Showing the best 250 in each of {counts.length} categories.
           </p>
 
-          <div className="mt-3 flex flex-wrap items-center gap-2 text-[12.5px]">
-            <select value={filter.category || ''} onChange={(e) => { setFilter((f) => ({ ...f, category: e.target.value || null })); setShown(PAGE) }} className="input-field !py-1.5 !text-[12.5px] max-w-[14rem]">
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-[13px]">
+            <select value={filter.category || ''} onChange={(e) => { setFilter((f) => ({ ...f, category: e.target.value || null })); setShown(PAGE) }} className="input-field !py-1.5 !text-[13px] max-w-[14rem]">
               <option value="">Every category</option>
               {counts.map(([c, n]) => <option key={c} value={c}>{c} ({n.toLocaleString()})</option>)}
             </select>
-            <select value={filter.when || 'any'} onChange={(e) => setFilter((f) => ({ ...f, when: e.target.value as HubFilter['when'] }))} className="input-field !py-1.5 !text-[12.5px] max-w-[10rem]">
+            <select value={filter.when || 'any'} onChange={(e) => setFilter((f) => ({ ...f, when: e.target.value as HubFilter['when'] }))} className="input-field !py-1.5 !text-[13px] max-w-[10rem]">
               <option value="any">Live or upcoming</option>
               <option value="upcoming">Upcoming only</option>
               <option value="live">Live now</option>
             </select>
-            <select value={String(filter.minDiscount || 0)} onChange={(e) => setFilter((f) => ({ ...f, minDiscount: Number(e.target.value) }))} className="input-field !py-1.5 !text-[12.5px] max-w-[9rem]">
+            <select value={String(filter.minDiscount || 0)} onChange={(e) => setFilter((f) => ({ ...f, minDiscount: Number(e.target.value) }))} className="input-field !py-1.5 !text-[13px] max-w-[9rem]">
               {[0, 20, 30, 40, 50].map((n) => <option key={n} value={n}>{n ? `${n}% off or more` : 'Any discount'}</option>)}
             </select>
-            <select value={String(filter.minCommission || 0)} onChange={(e) => setFilter((f) => ({ ...f, minCommission: Number(e.target.value) }))} className="input-field !py-1.5 !text-[12.5px] max-w-[10rem]">
+            <select value={String(filter.minCommission || 0)} onChange={(e) => setFilter((f) => ({ ...f, minCommission: Number(e.target.value) }))} className="input-field !py-1.5 !text-[13px] max-w-[10rem]">
               {[0, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n ? `${n}% commission or more` : 'Any commission'}</option>)}
             </select>
             <label className="inline-flex items-center gap-1.5" style={soft}>
               <input type="checkbox" checked={!!filter.belowYtdOnly} onChange={(e) => setFilter((f) => ({ ...f, belowYtdOnly: e.target.checked }))} /> Below this year&apos;s low
             </label>
-            <select value={sort} onChange={(e) => setSort(e.target.value as HubSort)} className="input-field !py-1.5 !text-[12.5px] max-w-[10rem]">
+            <select value={sort} onChange={(e) => setSort(e.target.value as HubSort)} className="input-field !py-1.5 !text-[13px] max-w-[10rem]">
               <option value="best">Best deals first</option>
               <option value="discount">Biggest discount</option>
               <option value="commission">Highest commission</option>
               <option value="reviews">Most reviews</option>
               <option value="soonest">Starting soonest</option>
             </select>
-            <input value={filter.search || ''} onChange={(e) => setFilter((f) => ({ ...f, search: e.target.value }))} placeholder="Search name, brand or ASIN" className="input-field !py-1.5 !text-[12.5px] max-w-[14rem]" />
+            <input value={filter.search || ''} onChange={(e) => setFilter((f) => ({ ...f, search: e.target.value }))} placeholder="Search name, brand or ASIN" className="input-field !py-1.5 !text-[13px] max-w-[14rem]" />
           </div>
 
           <p className="mt-2 text-[12px]" style={faint}>{visible.length.toLocaleString()} deals match. Pick up to {HUB_MAX_BATCH} at a time.</p>
@@ -371,7 +371,7 @@ export default function DealsHubImport({ onPosted, pinterestEnabled = false, ins
                       {d.commissionPct != null && <span>{d.commissionPct}% commission</span>}
                       {d.belowYtd && <span style={{ color: GREEN }}>Below this year&apos;s low</span>}
                     </p>
-                    <p className="text-[11.5px] mt-0.5 inline-flex items-center gap-1" style={faint}>
+                    <p className="text-[12px] mt-0.5 inline-flex items-center gap-1" style={faint}>
                       <CalendarClock size={11} />
                       {upcoming ? `Starts ${when(d.startsAt as number)}` : 'Live now'}{d.endsAt ? `, ends ${when(d.endsAt)}` : ''}
                     </p>
@@ -385,10 +385,10 @@ export default function DealsHubImport({ onPosted, pinterestEnabled = false, ins
                 </li>
               )
             })}
-            {!visible.length && <li className="px-3 py-4 text-[12.5px]" style={soft}>No deal matches these filters.</li>}
+            {!visible.length && <li className="px-3 py-4 text-[13px]" style={soft}>No deal matches these filters.</li>}
           </ul>
           {visible.length > shown && (
-            <button type="button" onClick={() => setShown((n) => n + PAGE)} className="mt-2 text-[12.5px] font-semibold" style={{ color: PURPLE }}>Show {Math.min(PAGE, visible.length - shown)} more</button>
+            <button type="button" onClick={() => setShown((n) => n + PAGE)} className="mt-2 text-[13px] font-semibold" style={{ color: PURPLE }}>Show {Math.min(PAGE, visible.length - shown)} more</button>
           )}
 
           {/* SOCIAL FIRST: where the picked deals go, and how far apart. */}
@@ -421,7 +421,7 @@ export default function DealsHubImport({ onPosted, pinterestEnabled = false, ins
               )}
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-3">
-              <select value={intervalMins} onChange={(e) => setIntervalMins(Number(e.target.value))} disabled={running} className="input-field !py-1.5 !text-[12.5px] max-w-[11rem]">
+              <select value={intervalMins} onChange={(e) => setIntervalMins(Number(e.target.value))} disabled={running} className="input-field !py-1.5 !text-[13px] max-w-[11rem]">
                 {HUB_INTERVALS.map((m) => <option key={m} value={m}>{m < 60 ? `${m} minutes apart` : `${m / 60} hour${m === 60 ? '' : 's'} apart`}</option>)}
               </select>
               <button type="button" onClick={() => void scheduleSocials()} disabled={!picked.size || running}
@@ -435,16 +435,16 @@ export default function DealsHubImport({ onPosted, pinterestEnabled = false, ins
           {/* A blog post per deal: the second option, for the few worth one. */}
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <button type="button" onClick={() => void writePosts()} disabled={!picked.size || running}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-[12.5px] font-semibold disabled:opacity-50" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-[13px] font-semibold disabled:opacity-50" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>
               <FileText size={13} /> Write blog posts instead
             </button>
-            {running && <button type="button" onClick={() => { stopBatch.current = true }} className="text-[12.5px] font-semibold" style={{ color: RED }}>Stop after this one</button>}
+            {running && <button type="button" onClick={() => { stopBatch.current = true }} className="text-[13px] font-semibold" style={{ color: RED }}>Stop after this one</button>}
             <p className="text-[12px] max-w-xl" style={faint}>
               A blog post per deal uses one from your monthly allowance and takes a minute or two each, up to {MAX_PER_BATCH} at a time. Keep this page open until they are done.
             </p>
           </div>
           {batchNote && (
-            <p className="mt-2 text-[12.5px]" style={{ color: batchNote.tone === 'ok' ? GREEN : batchNote.tone === 'warn' ? AMBER : RED }}>{batchNote.text}</p>
+            <p className="mt-2 text-[13px]" style={{ color: batchNote.tone === 'ok' ? GREEN : batchNote.tone === 'warn' ? AMBER : RED }}>{batchNote.text}</p>
           )}
         </>
       )}
@@ -459,7 +459,7 @@ export default function DealsHubImport({ onPosted, pinterestEnabled = false, ins
               const st = STATUS_WORDS[q.status] || { text: q.status, color: 'var(--text-soft)' }
               const nets = (q.platforms || []).map((k) => networkOptions.find((n) => n.key === k)?.label || k).concat(q.story ? ['Story'] : []).join(', ')
               return (
-                <li key={q.id} className="px-3 py-2 text-[12.5px] flex items-start gap-3" style={{ borderColor: 'var(--border)' }}>
+                <li key={q.id} className="px-3 py-2 text-[13px] flex items-start gap-3" style={{ borderColor: 'var(--border)' }}>
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-semibold" style={{ color: 'var(--text)' }}>{q.title || q.asin}</p>
                     <p className="mt-0.5" style={soft}>{when(Date.parse(q.scheduled_at))} · {nets} · <span style={{ color: st.color }}>{st.text}</span></p>

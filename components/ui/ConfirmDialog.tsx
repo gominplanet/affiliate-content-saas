@@ -200,7 +200,7 @@ export function ConfirmDialog({
               spellCheck={false}
               autoCorrect="off"
               autoCapitalize="characters"
-              className="w-full px-3 py-2.5 rounded-lg border border-gray-300 dark:border-white/10 bg-white dark:bg-white/5 text-[14px] font-mono uppercase tracking-wider text-[#1d1d1f] dark:text-[#f5f5f7] focus:outline-none focus:border-[#7C3AED]"
+              className="w-full px-3 py-2.5 rounded-lg border border-gray-300 dark:border-white/10 bg-white dark:bg-white/5 text-[14px] font-mono text-[#1d1d1f] dark:text-[#f5f5f7] focus:outline-none focus:border-[#7C3AED]"
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !confirmDisabled) {
                   void onConfirm()

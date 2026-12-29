@@ -149,9 +149,9 @@ function CopyBlock({ title, text, children }: { title: string; text: string; chi
   return (
     <div className="rounded-xl border p-3" style={{ borderColor: 'var(--border)' }}>
       <div className="flex items-center justify-between gap-2 mb-1.5">
-        <span className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: 'var(--text-soft)' }}>{title}</span>
+        <span className="text-[11px] font-semibold " style={{ color: 'var(--text-soft)' }}>{title}</span>
         <button type="button" onClick={() => { navigator.clipboard.writeText(text).then(() => toast.success('Copied'), () => toast.error('Could not copy. Select the text and copy it by hand.')) }}
-          className="inline-flex items-center gap-1 text-[11.5px] px-2 py-0.5 rounded-md border" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>
+          className="inline-flex items-center gap-1 text-[12px] px-2 py-0.5 rounded-md border" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>
           <Copy size={11} /> Copy
         </button>
       </div>
@@ -268,7 +268,7 @@ function ProductCard({ p, onShare, onPosted, lastComment, lastShare, selectable,
           : <div className="w-16 h-16 rounded-xl shrink-0" style={{ background: 'var(--surface-hover)' }} />}
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="inline-flex items-center gap-1 text-[12px] font-bold px-2 py-0.5 rounded-full" style={{ background: 'rgba(228,87,46,0.12)', color: ACCENT }}>
+            <span className="inline-flex items-center gap-1 text-[12px] font-semibold px-2 py-0.5 rounded-full" style={{ background: 'rgba(228,87,46,0.12)', color: ACCENT }}>
               {p.verdict.basis === 'lightning' ? <Zap size={11} /> : <Tag size={11} />} {label(p.verdict)}
             </span>
             {money(p.verdict.nowCents) && (
@@ -313,7 +313,7 @@ function ProductCard({ p, onShare, onPosted, lastComment, lastShare, selectable,
         )}
         {!promo && !ended && (
           <button type="button" onClick={() => void write()} disabled={writing}
-            className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12.5px] font-semibold text-white disabled:opacity-60"
+            className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-[13px] font-semibold text-white disabled:opacity-60"
             style={{ background: ACCENT }}>
             {writing ? <Loader2 size={13} className="animate-spin" /> : <Wand2 size={13} />}
             {writing ? 'Writing…' : 'Write the promo'}
@@ -392,7 +392,7 @@ function ProductCard({ p, onShare, onPosted, lastComment, lastShare, selectable,
                 </div>
               )}
               {posted && pin && !pin.pinned && pin.error && (
-                <p className="text-[11.5px] mt-1.5" style={{ color: '#d97706' }}>Not pinned: {pin.error}</p>
+                <p className="text-[12px] mt-1.5" style={{ color: '#d97706' }}>Not pinned: {pin.error}</p>
               )}
               {posted && !posted.trackError && (
                 <p className="text-[11px] mt-1.5" style={{ color: 'var(--text-faint)' }}>
@@ -400,7 +400,7 @@ function ProductCard({ p, onShare, onPosted, lastComment, lastShare, selectable,
                 </p>
               )}
               {posted?.trackError && (
-                <p className="text-[11.5px] mt-1.5" style={{ color: '#d97706' }}>
+                <p className="text-[12px] mt-1.5" style={{ color: '#d97706' }}>
                   Posted, but MVP could not save it, so it will not take the sale out when the sale ends ({posted.trackError}). Edit the comment by hand then.
                 </p>
               )}
@@ -410,16 +410,16 @@ function ProductCard({ p, onShare, onPosted, lastComment, lastShare, selectable,
               </div>
             </CopyBlock>
           ) : promo.videoNotPublic ? (
-            <div className="rounded-xl border p-3 text-[12.5px]" style={{ borderColor: 'var(--border)', color: 'var(--text-soft)' }}>
-              <span className="text-[11px] font-semibold uppercase tracking-wide block mb-1" style={{ color: 'var(--text-soft)' }}>YouTube comment</span>
+            <div className="rounded-xl border p-3 text-[13px]" style={{ borderColor: 'var(--border)', color: 'var(--text-soft)' }}>
+              <span className="text-[11px] font-semibold block mb-1" style={{ color: 'var(--text-soft)' }}>YouTube comment</span>
               {promo.videoNotPublic.visibility === 'short'
                 ? <>Your video &quot;{promo.videoNotPublic.title}&quot; is a Short, and YouTube does not make links in Shorts comments clickable, so a sale comment there would not earn. The Community post and the social post above and below do have working links.</>
                 : <>Your video &quot;{promo.videoNotPublic.title}&quot; is {promo.videoNotPublic.visibility === 'unlisted' ? 'unlisted' : 'private or scheduled'},
               so a comment there would not be seen. Once it is public, press Write it again and the comment button appears.</>}
             </div>
           ) : (
-            <div className="rounded-xl border p-3 text-[12.5px]" style={{ borderColor: 'var(--border)', color: 'var(--text-soft)' }}>
-              <span className="text-[11px] font-semibold uppercase tracking-wide block mb-1" style={{ color: 'var(--text-soft)' }}>YouTube comment</span>
+            <div className="rounded-xl border p-3 text-[13px]" style={{ borderColor: 'var(--border)', color: 'var(--text-soft)' }}>
+              <span className="text-[11px] font-semibold block mb-1" style={{ color: 'var(--text-soft)' }}>YouTube comment</span>
               This one is in your storefront with no video yet, so there is no video to comment on. The Short script and the social post above and below work without one.
             </div>
           )}
@@ -474,7 +474,7 @@ function SaleCommentRow({ c, onChange }: { c: SaleComment; onChange: () => void 
     } finally { setBusy(null) }
   }
   return (
-    <li className="rounded-xl border p-3 text-[12.5px]" style={{ borderColor: 'var(--border)' }}>
+    <li className="rounded-xl border p-3 text-[13px]" style={{ borderColor: 'var(--border)' }}>
       <div className="flex items-center gap-2 flex-wrap">
         <a href={watch} target="_blank" rel="noreferrer" className="font-semibold underline truncate max-w-[60%]" style={{ color: 'var(--text)' }}>
           {c.video_title || c.youtube_video_id}
@@ -485,8 +485,8 @@ function SaleCommentRow({ c, onChange }: { c: SaleComment; onChange: () => void 
         </span>
         <span className="text-[11px]" style={{ color: 'var(--text-faint)' }}>Posted {when(c.posted_at)}{c.sale_label ? ` · ${c.sale_label}` : ''}</span>
       </div>
-      {c.state === 'failed' && c.last_error && <p className="text-[11.5px] mt-1" style={{ color: quotaWait ? '#d97706' : '#ef4444' }}>{c.last_error} MVP tries again every few hours while the sale is over.</p>}
-      {c.pinned === false && c.pin_error && <p className="text-[11.5px] mt-1" style={{ color: '#d97706' }}>Not pinned: {c.pin_error}</p>}
+      {c.state === 'failed' && c.last_error && <p className="text-[12px] mt-1" style={{ color: quotaWait ? '#d97706' : '#ef4444' }}>{c.last_error} MVP tries again every few hours while the sale is over.</p>}
+      {c.pinned === false && c.pin_error && <p className="text-[12px] mt-1" style={{ color: '#d97706' }}>Not pinned: {c.pin_error}</p>}
       {c.state !== 'gone' && (
         <div className="mt-2 flex items-center gap-2 flex-wrap">
           {(c.state === 'on_sale' || c.state === 'failed') && (
@@ -616,7 +616,7 @@ export default function OnSale() {
         ].map((step, i) => (
           <li key={step.h} className="rounded-xl border p-3" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
             <div className="flex items-center gap-2 mb-1">
-              <span className="inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold text-white shrink-0" style={{ background: ACCENT }}>{i + 1}</span>
+              <span className="inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-semibold text-white shrink-0" style={{ background: ACCENT }}>{i + 1}</span>
               <span className="text-[13px] font-semibold" style={{ color: 'var(--text)' }}>{step.h}</span>
             </div>
             <p className="text-[12px] leading-snug" style={{ color: 'var(--text-soft)' }}>{step.p}</p>
@@ -637,7 +637,7 @@ export default function OnSale() {
       {data && !loading && (
         <>
           <div data-tour="enc-status" className="flex items-center justify-between gap-3 mb-3 flex-wrap">
-            <p className="text-[12.5px]" style={{ color: 'var(--text-soft)' }}>
+            <p className="text-[13px]" style={{ color: 'var(--text-soft)' }}>
               {data.videosCovered} products from your videos, {data.covered} in all. Prices known for {data.checked}.{' '}
               <b style={{ color: 'var(--text)' }}>{data.onSale.length} on sale</b> right now.
               {data.skipped > 0 && (
@@ -669,7 +669,7 @@ export default function OnSale() {
           )}
           {data.onSale.length > 0 && (
             <div data-tour="enc-bulk" className="rounded-2xl border p-3 mb-3 flex flex-wrap items-center gap-2" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
-              <span className="text-[12.5px] font-semibold" style={{ color: 'var(--text)' }}>Do several at once</span>
+              <span className="text-[13px] font-semibold" style={{ color: 'var(--text)' }}>Do several at once</span>
               <span className="text-[12px]" style={{ color: 'var(--text-soft)' }}>
                 Tick the products, and MVP writes, posts and pins each comment in turn.
                 {leftToday != null && ` ${leftToday} comment${leftToday === 1 ? '' : 's'} left in the last 24 hours.`}
@@ -689,7 +689,7 @@ export default function OnSale() {
                     className="text-[12px] px-3 py-1 rounded-lg border font-semibold" style={{ borderColor: '#ef4444', color: '#ef4444' }}>Stop after this one</button>
                 ) : (
                   <button type="button" disabled={!selected.size} onClick={() => void runBulk()}
-                    className="inline-flex items-center gap-1.5 text-[12.5px] px-3 py-1.5 rounded-lg font-semibold text-white disabled:opacity-40" style={{ background: ACCENT }}>
+                    className="inline-flex items-center gap-1.5 text-[13px] px-3 py-1.5 rounded-lg font-semibold text-white disabled:opacity-40" style={{ background: ACCENT }}>
                     <Send size={12} /> Write, post and pin {selected.size || ''}
                   </button>
                 )}
@@ -718,7 +718,7 @@ export default function OnSale() {
                 with no sale in it, so the comment stays up, pinned, and true.
               </p>
               {comments.missingTable ? (
-                <p className="text-[12.5px]" style={{ color: '#ef4444' }}>
+                <p className="text-[13px]" style={{ color: '#ef4444' }}>
                   The sale_comments table is missing (migration 374), so posted comments are not remembered and will not be updated when the sale ends.
                 </p>
               ) : (
@@ -728,7 +728,7 @@ export default function OnSale() {
               )}
             </section>
           )}
-          <p className="text-[11.5px] mt-4" style={{ color: 'var(--text-faint)' }}>
+          <p className="text-[12px] mt-4" style={{ color: 'var(--text-faint)' }}>
             Prices are checked against the usual price for the last 90 days. The promo never states a price or a percentage,
             because a sale price can change within hours while a post stays up.
           </p>

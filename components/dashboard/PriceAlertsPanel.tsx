@@ -94,7 +94,7 @@ export default function PriceAlertsPanel() {
         <div className="flex items-center gap-2 font-semibold text-sm">
           <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-amber-100 text-amber-600"><Bell size={15} /></span>
           Price Alerts
-          <span className="text-xs font-bold rounded-full bg-amber-500 text-white px-2 py-0.5">{unseen.length}</span>
+          <span className="text-xs font-semibold rounded-full bg-amber-500 text-white px-2 py-0.5">{unseen.length}</span>
         </div>
         <button onClick={dismissAll} className="text-xs text-muted-foreground hover:text-foreground">Clear all</button>
       </div>

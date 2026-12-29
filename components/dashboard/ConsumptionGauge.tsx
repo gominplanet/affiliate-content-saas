@@ -108,7 +108,7 @@ export default function ConsumptionGauge({ embedded = false }: { embedded?: bool
             </text>
           )}
           <text x={CX} y={112} textAnchor="middle" fontSize={10} fontWeight={600} fill="var(--text-faint, #86868b)"
-            style={{ letterSpacing: '0.04em', textTransform: 'uppercase' }}>
+            style={{ textTransform: '' }}>
             {unlimited ? 'Unlimited' : `${usage.lifetime ? 'used' : 'this period'}`}
           </text>
         </svg>

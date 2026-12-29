@@ -147,7 +147,7 @@ export default function DailyCcDigest() {
               <Sparkles size={15} />
             </span>
             Campaigns picked for you
-            <span className="text-xs font-bold rounded-full bg-violet-600 text-white px-2 py-0.5">{campaigns.length}</span>
+            <span className="text-xs font-semibold rounded-full bg-violet-600 text-white px-2 py-0.5">{campaigns.length}</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="hidden sm:inline text-[11px] text-muted-foreground">Fresh daily · matched to your content</span>
@@ -240,7 +240,7 @@ function CampaignCard({ c, reaction, saved, onReact, onToggleSave, onContact, on
           {c.brand && <p className="text-xs text-muted-foreground truncate">{c.brand}</p>}
           <div className="flex flex-wrap items-center gap-1 mt-1.5">
             {c.commissionPct != null && (
-              <span className="text-[10px] font-bold rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300 px-2 py-0.5">
+              <span className="text-[10px] font-semibold rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300 px-2 py-0.5">
                 {c.commissionPct}% commission
               </span>
             )}

@@ -81,7 +81,7 @@ function Row({ label, what, used, limit, reset }: { label: string; what?: string
               </span>
             )}
           </div>
-          {what && <p className="text-[12.5px] mt-0.5" style={{ color: 'var(--text-soft)' }}>{what}</p>}
+          {what && <p className="text-[13px] mt-0.5" style={{ color: 'var(--text-soft)' }}>{what}</p>}
         </div>
         <span className="text-[14px] font-semibold tabular-nums shrink-0" style={{ color: 'var(--text)' }}>
           {used.toLocaleString()} <span style={{ color: 'var(--text-faint)', fontWeight: 500 }}>of {limit.toLocaleString()}</span>
@@ -91,7 +91,7 @@ function Row({ label, what, used, limit, reset }: { label: string; what?: string
         role="progressbar" aria-valuemin={0} aria-valuemax={limit} aria-valuenow={used} aria-label={`${label}: ${used} of ${limit} used`}>
         <div className="h-full rounded-full" style={{ width: `${pct}%`, background: L.color }} />
       </div>
-      <p className="text-[11.5px] mt-1.5" style={{ color: lvl === 'out' ? L.color : 'var(--text-faint)' }}>
+      <p className="text-[12px] mt-1.5" style={{ color: lvl === 'out' ? L.color : 'var(--text-faint)' }}>
         {lvl === 'out' ? `None left. ${reset}.` : `${(limit - used).toLocaleString()} left. ${reset}.`}
       </p>
     </li>
@@ -161,7 +161,7 @@ export default function YourUsage() {
       {!loading && summary && (
         <div className="grid gap-6">
           {isAdmin && (
-            <p className="rounded-xl border p-3 text-[12.5px]" style={{ borderColor: 'var(--border)', color: 'var(--text-soft)' }}>
+            <p className="rounded-xl border p-3 text-[13px]" style={{ borderColor: 'var(--border)', color: 'var(--text-soft)' }}>
               You are on the admin account, which has no monthly limits. The monthly bars below show the Amazon plan&apos;s limits
               with sample numbers, so you can see the page the way a customer does. The daily limits are your real counts.
             </p>
@@ -170,7 +170,7 @@ export default function YourUsage() {
           {/* THE FIRST WEEK, said up front: a quarter of each allowance until
               day 8 (lib/intro-allowance), so a low number reads as planned. */}
           {summary.introNote && (
-            <p className="rounded-xl border p-3 text-[12.5px]" style={{ borderColor: 'rgb(var(--brand-rgb) / 0.35)', background: 'rgb(var(--brand-rgb) / 0.06)', color: 'var(--text)' }}>
+            <p className="rounded-xl border p-3 text-[13px]" style={{ borderColor: 'rgb(var(--brand-rgb) / 0.35)', background: 'rgb(var(--brand-rgb) / 0.06)', color: 'var(--text)' }}>
               {summary.introNote}
             </p>
           )}
@@ -221,7 +221,7 @@ export default function YourUsage() {
           {daily && daily.length > 0 && (
             <section data-tour="use-daily">
               <h2 className="text-[15px] font-semibold mb-1" style={{ color: 'var(--text)' }}>Every 24 hours</h2>
-              <p className="text-[12.5px] mb-2" style={{ color: 'var(--text-soft)' }}>
+              <p className="text-[13px] mb-2" style={{ color: 'var(--text-soft)' }}>
                 These count the last 24 hours, so each one comes back 24 hours after you used it.
               </p>
               <ul className="grid gap-2">

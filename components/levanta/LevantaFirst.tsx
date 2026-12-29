@@ -81,7 +81,7 @@ export default function LevantaFirst() {
       )}
 
       {data && (
-        <ul className="mt-3 text-[12.5px] space-y-1 list-disc pl-5" style={soft}>
+        <ul className="mt-3 text-[13px] space-y-1 list-disc pl-5" style={soft}>
           <li>A product whose Creator Connections campaign pays as much or more keeps your Amazon link: a Levanta link earns no Associates commission and no campaign bonus.</li>
           <li>What a Levanta link gives up: Amazon pays on the whole cart for 24 hours after a click, Levanta pays on this product for 14 days. A Levanta link always goes to amazon.com, so visitors outside the US are not sent to their own Amazon the way Passport sends them.</li>
           <li>Your link style still applies. Passport, Geniuslink or Bitly wraps the Levanta link and Levanta&rsquo;s tracking is kept. Passport links already published switch at the click, for visitors headed to amazon.com only: everyone else still goes to their own country&rsquo;s Amazon with your tag. Geniuslink and Bitly links already published stay as they are.</li>
@@ -95,14 +95,14 @@ export default function LevantaFirst() {
               Products MVP checked: {data.counts.levanta} with a Levanta link, {data.counts.amazon} kept on Amazon
             </p>
             <button onClick={() => void send({ recheck: true }, 'Saved answers cleared. The next links ask Levanta again.')} disabled={busy}
-              className="ml-auto inline-flex items-center gap-1 text-[12.5px] font-semibold disabled:opacity-50" style={{ color: CYAN }}
+              className="ml-auto inline-flex items-center gap-1 text-[13px] font-semibold disabled:opacity-50" style={{ color: CYAN }}
               title="After joining a brand on Levanta">
               <RotateCcw size={12} /> Check Levanta again
             </button>
           </div>
           <ul className="mt-2 divide-y rounded-lg border" style={{ borderColor: 'var(--border)' }}>
             {data.products.slice(0, shown).map((r) => (
-              <li key={r.asin} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-[12.5px]" style={{ borderColor: 'var(--border)' }}>
+              <li key={r.asin} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-[13px]" style={{ borderColor: 'var(--border)' }}>
                 {r.state === 'use'
                   ? <Check size={13} className="shrink-0" style={{ color: '#16A34A' }} />
                   : <span className="w-[13px] shrink-0" aria-hidden="true" />}
@@ -115,12 +115,12 @@ export default function LevantaFirst() {
             ))}
           </ul>
           {data.products.length > shown && (
-            <button onClick={() => setShown((n) => n + 30)} className="mt-2 text-[12.5px] font-semibold" style={{ color: CYAN }}>Show more ({data.products.length - shown} left)</button>
+            <button onClick={() => setShown((n) => n + 30)} className="mt-2 text-[13px] font-semibold" style={{ color: CYAN }}>Show more ({data.products.length - shown} left)</button>
           )}
         </div>
       )}
       {data && data.ready && data.on && data.products.length === 0 && (
-        <p className="mt-3 text-[12.5px]" style={soft}>Nothing checked yet. The next Amazon link MVP makes asks Levanta, and it shows here.</p>
+        <p className="mt-3 text-[13px]" style={soft}>Nothing checked yet. The next Amazon link MVP makes asks Levanta, and it shows here.</p>
       )}
     </section>
   )

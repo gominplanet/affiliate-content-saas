@@ -119,7 +119,7 @@ function Drawing({ look }: { look: BlogLookInfo }) {
     body = (
       <>
         <div style={{ display: 'flex', borderRadius: r, overflow: 'hidden', minHeight: 40 }}>
-          <div style={{ flex: '1 1 0', background: '#0f0f0f', padding: 5, display: 'flex', flexDirection: 'column', gap: 3, justifyContent: 'center' }}><span style={{ alignSelf: 'flex-start', background: p.accent, color: '#fff', fontSize: 6, padding: '1px 3px' }}>FITNESS</span><span style={{ fontFamily: p.headFont, fontStyle: 'italic', fontWeight: 800, fontSize: 9, color: '#fff', textTransform: 'uppercase', lineHeight: 1 }}>The vacuum we would buy again</span></div>
+          <div style={{ flex: '1 1 0', background: '#0f0f0f', padding: 5, display: 'flex', flexDirection: 'column', gap: 3, justifyContent: 'center' }}><span style={{ alignSelf: 'flex-start', background: p.accent, color: '#fff', fontSize: 6, padding: '1px 3px' }}>FITNESS</span><span style={{ fontFamily: p.headFont, fontStyle: 'italic', fontWeight: 800, fontSize: 9, color: '#fff', textTransform: '', lineHeight: 1 }}>The vacuum we would buy again</span></div>
           <div style={{ flex: '1.3 1 0', background: pic }} />
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 4 }}>{[0, 1, 2, 3].map((i) => <div key={i} style={{ borderTop: `2px solid ${p.accent}`, paddingTop: 2 }}><div style={{ height: 10, borderRadius: r, background: soft }} /></div>)}</div>
@@ -199,7 +199,7 @@ function Drawing({ look }: { look: BlogLookInfo }) {
   return (
     <div aria-hidden="true" style={{ background: p.bg, color: p.ink, borderRadius: 10, overflow: 'hidden', border: `1px solid ${p.line === p.ink ? '#d4d4d8' : p.line}`, aspectRatio: '16 / 11', display: 'flex', flexDirection: 'column' }}>
       <div style={{ background: p.header, color: p.headerInk, padding: '6px 8px', display: 'flex', justifyContent: centered ? 'center' : 'space-between', alignItems: 'center', borderBottom: `${look.id === 'magazine' ? 2 : 1}px solid ${p.line}` }}>
-        <span style={{ fontFamily: p.headFont, fontWeight: 800, fontSize: sketch === 'pop' ? 13 : 10, letterSpacing: look.id === 'luxe' ? '0.2em' : look.id === 'magazine' ? '0.04em' : 0, textTransform: look.id === 'magazine' || sketch === 'pop' || look.id === 'luxe' || look.id === 'guide' || look.id === 'workshop' || look.id === 'pulse' ? 'uppercase' : 'none', fontStyle: look.id === 'pulse' ? 'italic' : 'normal' }}>Your blog</span>
+        <span style={{ fontFamily: p.headFont, fontWeight: 800, fontSize: sketch === 'pop' ? 13 : 10, letterSpacing: look.id === 'luxe' ? '0.2em' : look.id === 'magazine' ? '0.04em' : 0, textTransform: look.id === 'magazine' || sketch === 'pop' || look.id === 'luxe' || look.id === 'guide' || look.id === 'workshop' || look.id === 'pulse' ? '' : 'none', fontStyle: look.id === 'pulse' ? 'italic' : 'normal' }}>Your blog</span>
         {!centered && <span style={{ display: 'flex', gap: 3 }}>{[0, 1, 2].map((i) => <span key={i} style={{ width: 12, height: 3, borderRadius: 2, background: p.headerInk, opacity: 0.45 }} />)}</span>}
       </div>
       <div style={{ padding: 8, display: 'flex', flexDirection: 'column', gap: 6, flexGrow: 1 }}>
@@ -323,14 +323,14 @@ export default function BlogLookPicker({ initialLook, initialColors, themeVersio
                 <span className="text-[13px] font-semibold text-[var(--text)]">{l.name}</span>
                 {l.id === savedLook && <span className="text-[11px] font-semibold flex items-center gap-1" style={{ color: 'var(--accent)' }}><Check size={12} /> On your blog</span>}
               </div>
-              <span className="block text-[11.5px] text-[var(--text-3)] leading-snug">{l.forWho}</span>
+              <span className="block text-[12px] text-[var(--text-3)] leading-snug">{l.forWho}</span>
             </button>
           )
         })}
       </div>
 
       {chosen.layout && (
-        <p className="mt-3 text-[11.5px] text-[var(--text-3)]">
+        <p className="mt-3 text-[12px] text-[var(--text-3)]">
           {chosen.name} changes the layout too: {chosen.layout.what}. Posts take its look as well: the title area, headings, quotes and the boxes inside each post.
           {layoutReady === false && <> Your blog runs MVP theme {themeVersion}; this layout needs {chosen.layout.from}. Until then it shows {chosen.name}&rsquo;s colors and fonts on the usual layout.</>}
         </p>
@@ -347,7 +347,7 @@ export default function BlogLookPicker({ initialLook, initialColors, themeVersio
           My Brand Profile color for buttons and links
         </label>
       </fieldset>
-      <p className="mt-1 text-[11.5px] text-[var(--text-3)]">A theme brings its own fonts, header and footer colors, in place of the ones set in Brand Profile. Pick Editorial to go back.</p>
+      <p className="mt-1 text-[12px] text-[var(--text-3)]">A theme brings its own fonts, header and footer colors, in place of the ones set in Brand Profile. Pick Editorial to go back.</p>
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <button type="button" onClick={save} disabled={saving || !changed} className="btn-primary flex items-center gap-2">
@@ -365,7 +365,7 @@ export default function BlogLookPicker({ initialLook, initialColors, themeVersio
           </a>
         )}
       </div>
-      {(homePreview || postPreview) && <p className="mt-1 text-[11.5px] text-[var(--text-3)]">A preview opens your blog with that theme for that one page, without saving{ready === false ? ', once the theme is updated' : ''}.</p>}
+      {(homePreview || postPreview) && <p className="mt-1 text-[12px] text-[var(--text-3)]">A preview opens your blog with that theme for that one page, without saving{ready === false ? ', once the theme is updated' : ''}.</p>}
       {result && <p role="status" className="mt-3 text-xs font-medium" style={{ color: tone }}>{result.text}</p>}
     </div>
   )

@@ -275,7 +275,7 @@ export default function LevantaPage() {
           </p>
           <LevantaSaved reloadKey={savedReloadKey} />
           <div className="flex items-center gap-2 mb-3">
-            <span className="text-[12px] font-semibold uppercase tracking-wide" style={{ color: 'var(--text-faint)' }}>Or browse a specific brand</span>
+            <span className="text-[12px] font-semibold " style={{ color: 'var(--text-faint)' }}>Or browse a specific brand</span>
             <span className="flex-1 h-px" style={{ background: 'var(--border)' }} />
           </div>
         </>

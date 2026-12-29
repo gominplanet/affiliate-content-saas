@@ -160,7 +160,7 @@ export function InstagramBurnedModal({
             </div>
 
             <div>
-              <label className="block text-[10px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7] uppercase tracking-wide mb-1.5">
+              <label className="block text-[10px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7] mb-1.5">
                 Caption (edit freely)
               </label>
               <textarea

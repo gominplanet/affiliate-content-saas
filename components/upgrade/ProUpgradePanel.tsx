@@ -23,7 +23,7 @@ export default function ProUpgradePanel({ feature, body, trybeFree = false }: { 
           </div>
           <div className="flex-1 min-w-0">
             <h2 className="text-[20px] font-semibold leading-tight mb-1.5" style={{ color: 'var(--text)' }}>{feature} is part of Pro</h2>
-            <p className="text-[13.5px] leading-relaxed" style={{ color: 'var(--text-soft)' }}>{body}</p>
+            <p className="text-[13px] leading-relaxed" style={{ color: 'var(--text-soft)' }}>{body}</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-3">

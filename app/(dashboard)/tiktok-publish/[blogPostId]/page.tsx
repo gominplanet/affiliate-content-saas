@@ -372,7 +372,7 @@ export default function TikTokPublishPage() {
               <div className="w-10 h-10 rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e]" />
             )}
             <div className="flex-1 min-w-0">
-              <p className="text-[11px] text-[#86868b] uppercase tracking-wide font-semibold">Posting as</p>
+              <p className="text-[11px] text-[#86868b] font-semibold">Posting as</p>
               <p className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
                 {info.displayName || info.username}{info.username ? <span className="text-[#86868b] font-normal"> · @{info.username}</span> : null}
               </p>
@@ -411,7 +411,7 @@ export default function TikTokPublishPage() {
                   )}
                   <div className="flex items-center gap-3 my-3">
                     <div className="h-px flex-1 bg-[#e5e5ea] dark:bg-white/10" />
-                    <span className="text-[11px] uppercase tracking-wide text-[#86868b]">or</span>
+                    <span className="text-[11px] text-[#86868b]">or</span>
                     <div className="h-px flex-1 bg-[#e5e5ea] dark:bg-white/10" />
                   </div>
                   {/* Make one with a Shop Burner CTA box, carrying this post's
@@ -474,7 +474,7 @@ export default function TikTokPublishPage() {
 
           {/* ── Caption (editable, prefilled) ─────────────────────────── */}
           <div data-tour="ttp-caption" className="mb-4">
-            <label className="block text-[11px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7] uppercase tracking-wide mb-1.5">
+            <label className="block text-[11px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7] mb-1.5">
               Caption
             </label>
             <textarea
@@ -489,7 +489,7 @@ export default function TikTokPublishPage() {
 
           {/* ── Privacy dropdown — NO default — TikTok hard rule ─────── */}
           <div data-tour="ttp-privacy" className="mb-4">
-            <label className="block text-[11px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7] uppercase tracking-wide mb-1.5">
+            <label className="block text-[11px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7] mb-1.5">
               Who can view this video <span className="text-[#ff3b30]">*</span>
             </label>
             <select
@@ -515,7 +515,7 @@ export default function TikTokPublishPage() {
 
           {/* ── Interaction toggles ──────────────────────────────────── */}
           <div data-tour="ttp-allow" className="mb-4">
-            <p className="text-[11px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7] uppercase tracking-wide mb-2">
+            <p className="text-[11px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7] mb-2">
               Allow viewers to
             </p>
             <div className="flex flex-col gap-2">

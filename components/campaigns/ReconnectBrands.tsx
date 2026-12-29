@@ -77,7 +77,7 @@ export default function ReconnectBrands() {
   return (
     <div className="max-w-3xl mx-auto p-4 sm:p-6 space-y-4">
       <div>
-        <h1 className="text-xl font-bold">Reconnect with brands</h1>
+        <h1 className="text-xl font-semibold">Reconnect with brands</h1>
         <p className="text-sm mt-1" style={soft}>One message to each brand you choose, sent by SCOUT in your own Amazon account, spread out across a window you pick. At most {RECONNECT_MAX_PER_DAY.toLocaleString()} brands a day.</p>
       </div>
       {live ? <RunPanel st={st} reload={load} /> : <Setup st={st} reload={load} />}
@@ -104,7 +104,7 @@ function TooMany({ perDay, hours }: { perDay: number; hours: number }) {
   const fits = windowFits(hours)
   if (perDay <= fits) return null
   const need = hoursFor(perDay)
-  return <p className="text-[12.5px] inline-flex items-start gap-1.5" style={{ color: '#b45309' }}><AlertTriangle size={13} className="mt-0.5 shrink-0" /> {hours} hours hold about {fits.toLocaleString()} brands, since they go at least {MIN_GAP_S} seconds apart. So about {fits.toLocaleString()} a day go out, not {perDay.toLocaleString()}.{need ? ` For ${perDay.toLocaleString()} a day, pick ${need} hours or more.` : ''}</p>
+  return <p className="text-[13px] inline-flex items-start gap-1.5" style={{ color: '#b45309' }}><AlertTriangle size={13} className="mt-0.5 shrink-0" /> {hours} hours hold about {fits.toLocaleString()} brands, since they go at least {MIN_GAP_S} seconds apart. So about {fits.toLocaleString()} a day go out, not {perDay.toLocaleString()}.{need ? ` For ${perDay.toLocaleString()} a day, pick ${need} hours or more.` : ''}</p>
 }
 
 function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
@@ -312,7 +312,7 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
       <section className="rounded-xl p-4 space-y-2.5" style={{ border: '1px solid var(--border)' }}>
         <h2 className="font-semibold text-[15px]">1. Who</h2>
         {AUDIENCES.map((a) => (
-          <label key={a} className="flex items-start gap-2.5 text-[13.5px] cursor-pointer" style={a === 'chats' && !brands ? { opacity: 0.6 } : undefined}>
+          <label key={a} className="flex items-start gap-2.5 text-[13px] cursor-pointer" style={a === 'chats' && !brands ? { opacity: 0.6 } : undefined}>
             <input type="radio" name="aud" checked={audience === a} onChange={() => setAudience(a)} disabled={a === 'chats' && !brands} className="mt-1" />
             <span><b>{AUDIENCE_WORDS[a].name}</b> {a === 'chats' && !brands ? null : <span className="tabular-nums" style={soft}>({c[a].toLocaleString()} brands{a === 'chats' && !chatsAfterSkips ? ', before the skips below' : ''})</span>}<br /><span style={a === 'chats' && chatsShort && !brandsNote ? { color: '#b45309' } : soft}>{a === 'chats' && brandsNote ? brandsNote : a === 'chats' && chatsShort ? chatsShort : a === 'chats' && chatsAdded ? chatsAdded : AUDIENCE_WORDS[a].says}</span></span>
           </label>
@@ -323,19 +323,19 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
             {[30, 60, 90, 180].map((d) => <option key={d} value={d}>{d} days</option>)}
           </select>
         </div>
-        <p className="text-[12.5px]" style={soft}>
+        <p className="text-[13px]" style={soft}>
           One message per brand. Left out now: {c.recent.toLocaleString()} talked with in the last {live?.skipDays ?? skipDays} days, {c.blocked.toLocaleString()} marked don&rsquo;t contact, {c.noChat.toLocaleString()} with no product to message through.{counting ? ' Counting again…' : ''}
         </p>
-        <p className="text-[12.5px]" style={soft}>
+        <p className="text-[13px]" style={soft}>
           Talked with means MVP has a message to that brand: sent through MVP (a recap, a campaign message, an earlier reconnect){inbox === null ? ', and SCOUT is reading your Amazon chats (every one takes up to two minutes)' : inbox.length ? `, or among the ${inbox.length.toLocaleString()} ${!inboxRead.all ? `newest chats SCOUT read in your Amazon messages (SCOUT ${SCOUT_CC_CHATS_ALL_MIN_VERSION} reads them all)` : inboxRead.stalled ? 'newest chats SCOUT read in your Amazon messages (when it asked Amazon for the next ones, nothing new came back, so there may be more)' : inboxRead.more ? 'chats SCOUT read in your Amazon messages before its two minutes ran out (there are more)' : 'chats in your Amazon messages, every one, read by SCOUT'}` : ', and SCOUT read no Amazon chats this time'}. A brand counts only when MVP holds a campaign of theirs to send through (one you accepted or messaged), running or ended. The talked with lately are left out of every list.
         </p>
-        <div className="rounded-lg p-2.5 space-y-1.5 text-[12.5px]" style={{ background: 'var(--surface-2, rgba(0,0,0,.03))' }}>
+        <div className="rounded-lg p-2.5 space-y-1.5 text-[13px]" style={{ background: 'var(--surface-2, rgba(0,0,0,.03))' }}>
           <p style={soft}>MVP holds {c.campaigns.toLocaleString()} of your accepted campaigns. {readSaid(read, carries)}{read?.updated_at ? ` Last read ${new Date(read.updated_at).toLocaleString()}.` : ''}</p>
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={updateBrands} disabled={upd.busy} className="rounded-lg px-3 py-1.5 text-[12.5px] font-semibold inline-flex items-center gap-1.5 border disabled:opacity-60" style={{ borderColor: 'var(--border)' }}>
+            <button type="button" onClick={updateBrands} disabled={upd.busy} className="rounded-lg px-3 py-1.5 text-[13px] font-semibold inline-flex items-center gap-1.5 border disabled:opacity-60" style={{ borderColor: 'var(--border)' }}>
               {upd.busy ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />} Update brand list
             </button>
-            {upd.busy && <button type="button" onClick={() => { stopRead.current = true }} className="text-[12.5px] font-semibold" style={soft}>Stop after this part</button>}
+            {upd.busy && <button type="button" onClick={() => { stopRead.current = true }} className="text-[13px] font-semibold" style={soft}>Stop after this part</button>}
           </div>
           {upd.note && <p className={upd.busy ? '' : 'font-medium'}>{upd.note}</p>}
         </div>
@@ -351,7 +351,7 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
           ))}
         </div>
         {asks.includes('retainer') && (
-          <div className="rounded-xl p-2.5 space-y-1.5 text-[12.5px]" style={{ border: '1px solid var(--border)', background: 'var(--surface-2)' }}>
+          <div className="rounded-xl p-2.5 space-y-1.5 text-[13px]" style={{ border: '1px solid var(--border)', background: 'var(--surface-2)' }}>
             <label className="flex flex-wrap items-center gap-2">
               <span>Videos a month you could commit to (optional)</span>
               <input type="number" min={1} max={RETAINER_COMMIT_MAX} inputMode="numeric" value={commit} onChange={(e) => setCommit(e.target.value.replace(/[^0-9]/g, '').slice(0, 2))} placeholder="e.g. 4" aria-label="Videos a month you could commit to" className="w-20 rounded-lg border px-2 py-1 bg-transparent" style={{ borderColor: 'var(--border)' }} />
@@ -364,16 +364,16 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
           {writing ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} {writing ? `Writing three versions, ${writeSecs} s` : 'Write three versions for me'}
         </button>
         {writeSaid && <p className="text-[13px]" style={{ color: '#e11d48' }}>{writeSaid}</p>}
-        <p className="text-[12.5px]" style={soft}>Most of these brands have never talked with you, so keep it a friendly hello: no &ldquo;we loved working with you&rdquo;. The versions take turns, so brands don&rsquo;t all get the same words. [[BRAND]] becomes each brand&rsquo;s name; [[PRODUCT]], if you use it, one of their products from your campaigns. A blank line starts a new chat message.</p>
+        <p className="text-[13px]" style={soft}>Most of these brands have never talked with you, so keep it a friendly hello: no &ldquo;we loved working with you&rdquo;. The versions take turns, so brands don&rsquo;t all get the same words. [[BRAND]] becomes each brand&rsquo;s name; [[PRODUCT]], if you use it, one of their products from your campaigns. A blank line starts a new chat message.</p>
         {versions.map((v, i) => (
           <div key={i} className="space-y-1">
             <div className="flex items-center justify-between text-[12px] font-semibold"><span>Version {i + 1}</span>{versions.length > 1 && <button type="button" onClick={() => setVersions((x) => x.filter((_, k) => k !== i))} style={soft}>Remove</button>}</div>
             <textarea value={v} onChange={(e) => setVersions((x) => x.map((y, k) => (k === i ? e.target.value : y)))} rows={5} placeholder="Hi [[BRAND]], we are back creating content and would love to see where we can help your brand. Open to new collaborations right now..." className="w-full rounded-xl border px-3 py-2 text-[13px] bg-transparent" style={{ borderColor: 'var(--border)' }} />
           </div>
         ))}
-        {versions.length < 5 && <button type="button" onClick={() => setVersions((x) => [...x, ''])} className="text-[12.5px] font-semibold" style={{ color: PINK }}>Add a version</button>}
-        {problems.length > 0 && <ul className="text-[12.5px] space-y-0.5" style={{ color: '#e11d48' }}>{problems.map((p) => <li key={p}>{p}</li>)}</ul>}
-        <div className="rounded-lg p-2.5 space-y-2 text-[12.5px]" style={{ background: 'var(--surface-2, rgba(0,0,0,.03))' }}>
+        {versions.length < 5 && <button type="button" onClick={() => setVersions((x) => [...x, ''])} className="text-[13px] font-semibold" style={{ color: PINK }}>Add a version</button>}
+        {problems.length > 0 && <ul className="text-[13px] space-y-0.5" style={{ color: '#e11d48' }}>{problems.map((p) => <li key={p}>{p}</li>)}</ul>}
+        <div className="rounded-lg p-2.5 space-y-2 text-[13px]" style={{ background: 'var(--surface-2, rgba(0,0,0,.03))' }}>
           <p className="font-semibold inline-flex items-center gap-1.5"><Bookmark size={13} /> Saved messages{saved ? ` (${saved.length} of ${SAVED_MAX})` : ''}</p>
           {saved === null ? <p style={soft}>Saving messages needs one more database step first (migration 491).</p> : <>
             {saved.length === 0
@@ -391,7 +391,7 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
                 </div>
               )}
             <div className="flex flex-wrap items-center gap-2">
-              <input value={saveName} onChange={(e) => setSaveName(e.target.value)} maxLength={60} placeholder="Name it (optional)" aria-label="Name for the saved message" className="rounded-lg border px-2 py-1 text-[12.5px] bg-transparent" style={{ borderColor: 'var(--border)' }} />
+              <input value={saveName} onChange={(e) => setSaveName(e.target.value)} maxLength={60} placeholder="Name it (optional)" aria-label="Name for the saved message" className="rounded-lg border px-2 py-1 text-[13px] bg-transparent" style={{ borderColor: 'var(--border)' }} />
               {editing ? <>
                 <button type="button" onClick={() => void saveMsg(false)} disabled={savingMsg || !current.length} className="rounded-lg px-2.5 py-1 font-semibold border disabled:opacity-60" style={{ borderColor: PINK, color: PINK }}>Save over &ldquo;{editing.name}&rdquo;</button>
                 {saved.length < SAVED_MAX && <button type="button" onClick={() => void saveMsg(true)} disabled={savingMsg || !current.length} className="rounded-lg px-2.5 py-1 font-semibold border disabled:opacity-60" style={{ borderColor: 'var(--border)' }}>Save as a new message</button>}
@@ -429,14 +429,14 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
           {WINDOW_HOURS.map((h) => <label key={h} className="inline-flex items-center gap-1.5 cursor-pointer"><input type="radio" name="hours" checked={hours === h} onChange={() => setHours(h)} />{h} hours</label>)}
         </div>
         <p className="text-[13px] font-semibold">Sends from {windowWords(firstHour, hours)} every day, your time. You can change the hours while it runs.</p>
-        <p className="text-[12.5px]" style={soft}>About one brand every {every >= 60 ? `${Math.round(every / 60 * 10) / 10} minutes` : `${every} seconds`}, a little uneven so it isn&rsquo;t machine regular, and never two closer than 30 seconds. The same window every day until the list is done{count ? `: about ${days} ${days === 1 ? 'day' : 'days'} for ${count.toLocaleString()} brands` : ''}.</p>
+        <p className="text-[13px]" style={soft}>About one brand every {every >= 60 ? `${Math.round(every / 60 * 10) / 10} minutes` : `${every} seconds`}, a little uneven so it isn&rsquo;t machine regular, and never two closer than 30 seconds. The same window every day until the list is done{count ? `: about ${days} ${days === 1 ? 'day' : 'days'} for ${count.toLocaleString()} brands` : ''}.</p>
         <TooMany perDay={perDay} hours={hours} />
       </section>
 
       <Guidance />
       {err && <p className="text-[13px]" style={{ color: '#e11d48' }}>{err}</p>}
       <button type="button" onClick={start} disabled={starting || !count || !segs.length || problems.length > 0}
-        className="rounded-xl px-4 py-2.5 text-[14px] font-bold text-white inline-flex items-center gap-2 disabled:opacity-50" style={{ background: PINK }}>
+        className="rounded-xl px-4 py-2.5 text-[14px] font-semibold text-white inline-flex items-center gap-2 disabled:opacity-50" style={{ background: PINK }}>
         {starting ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />} Start reconnecting with {count.toLocaleString()} brands
       </button>
     </div>
@@ -553,16 +553,16 @@ function RunPanel({ st, reload }: { st: State; reload: () => Promise<void> }) {
       <section className="rounded-xl p-4 space-y-3" style={{ border: '1px solid var(--border)' }}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold text-[15px]">{AUDIENCE_WORDS[run.audience].name}</h2>
-          <span className="text-[12px] font-bold uppercase rounded-full px-2.5 py-1" style={{ background: run.status === 'running' ? 'rgba(34,197,94,.15)' : 'rgba(234,179,8,.15)', letterSpacing: '0.05em' }}>{run.status === 'running' ? 'On' : 'Paused'}</span>
+          <span className="text-[12px] font-semibold rounded-full px-2.5 py-1" style={{ background: run.status === 'running' ? 'rgba(34,197,94,.15)' : 'rgba(234,179,8,.15)' }}>{run.status === 'running' ? 'On' : 'Paused'}</span>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
           {[['Sent', c.sent], ['In line', c.queued + c.sending], ['Did not go', c.failed], ['Skipped', c.skipped]].map(([k, v]) => (
-            <div key={String(k)} className="rounded-lg p-2" style={{ background: 'var(--surface-2, rgba(0,0,0,.03))' }}><div className="text-lg font-bold tabular-nums">{Number(v).toLocaleString()}</div><div className="text-[11.5px]" style={soft}>{k}</div></div>
+            <div key={String(k)} className="rounded-lg p-2" style={{ background: 'var(--surface-2, rgba(0,0,0,.03))' }}><div className="text-lg font-semibold tabular-nums">{Number(v).toLocaleString()}</div><div className="text-[12px]" style={soft}>{k}</div></div>
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-2 text-[13px]">
           <span><Clock size={13} className="inline -mt-0.5 mr-1" style={soft} />Sends from <b>{windowWords(run.start_hour, run.window_hours)}</b> every day ({run.time_zone}), up to <b>{run.per_day}</b> brands in any 24 hours.</span>
-          {!edit && <button type="button" onClick={openEdit} className="rounded-lg px-2.5 py-1 text-[12.5px] font-semibold" style={{ border: '1px solid var(--border)' }}>Change hours</button>}
+          {!edit && <button type="button" onClick={openEdit} className="rounded-lg px-2.5 py-1 text-[13px] font-semibold" style={{ border: '1px solid var(--border)' }}>Change hours</button>}
         </div>
         {edit && (
           <div className="rounded-lg p-3 space-y-2 text-[13px]" style={{ border: '1px solid var(--border)' }}>

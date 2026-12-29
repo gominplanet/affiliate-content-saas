@@ -211,8 +211,8 @@ export default function WalmartOffers({ embedded = false, autoRun = false, minDi
           <Store size={16} style={{ color: '#fff' }} />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-[14px] font-bold" style={{ color: 'var(--text)' }}>{title ?? 'Walmart Offers'}</p>
-          <p className="text-[11.5px]" style={{ color: 'var(--text-soft)' }}>{subtitle ?? 'The whole Walmart catalog on PartnerBoost, filtered by MVP’s rules, not just brands you’ve joined. Ranked by estimated $/sale.'}</p>
+          <p className="text-[14px] font-semibold" style={{ color: 'var(--text)' }}>{title ?? 'Walmart Offers'}</p>
+          <p className="text-[12px]" style={{ color: 'var(--text-soft)' }}>{subtitle ?? 'The whole Walmart catalog on PartnerBoost, filtered by MVP’s rules, not just brands you’ve joined. Ranked by estimated $/sale.'}</p>
         </div>
       </div>
 
@@ -221,7 +221,7 @@ export default function WalmartOffers({ embedded = false, autoRun = false, minDi
         <div className="flex items-center gap-1.5 flex-1 min-w-[180px] px-2.5 py-1.5 rounded-lg" style={{ background: 'var(--surface-bright)', border: '1px solid var(--border)' }}>
           <Search size={13} style={{ color: 'var(--text-soft)' }} />
           <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') run() }}
-            placeholder="Keyword (optional)" className="bg-transparent outline-none text-[12.5px] flex-1" style={{ color: 'var(--text)' }} />
+            placeholder="Keyword (optional)" className="bg-transparent outline-none text-[13px] flex-1" style={{ color: 'var(--text)' }} />
         </div>
         <button onClick={run} disabled={loading}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-semibold disabled:opacity-50"
@@ -233,17 +233,17 @@ export default function WalmartOffers({ embedded = false, autoRun = false, minDi
       {/* Body */}
       <div className="p-3">
         {!started ? (
-          <p className="text-[12.5px] p-3" style={{ color: 'var(--text-soft)' }}>
+          <p className="text-[13px] p-3" style={{ color: 'var(--text-soft)' }}>
             Hit <span className="font-semibold" style={{ color: 'var(--text)' }}>Find offers</span> to scan the Walmart catalog through MVP&rsquo;s rules. Add a keyword to narrow it.
           </p>
         ) : loading ? (
-          <p className="text-[12.5px] flex items-center gap-2 p-3" style={{ color: 'var(--text-soft)' }}>
+          <p className="text-[13px] flex items-center gap-2 p-3" style={{ color: 'var(--text-soft)' }}>
             <Loader2 size={14} className="animate-spin" /> Scanning Walmart offers…
           </p>
         ) : error ? (
-          <p className="text-[12.5px] p-3" style={{ color: '#ef4444' }}>{error}</p>
+          <p className="text-[13px] p-3" style={{ color: '#ef4444' }}>{error}</p>
         ) : offers.length === 0 ? (
-          <p className="text-[12.5px] p-3" style={{ color: 'var(--text-soft)' }}>
+          <p className="text-[13px] p-3" style={{ color: 'var(--text-soft)' }}>
             No Walmart offers cleared the MVP criteria. Try a different keyword, or load more.
           </p>
         ) : (
@@ -260,20 +260,20 @@ export default function WalmartOffers({ embedded = false, autoRun = false, minDi
                         ? <img loading="lazy" decoding="async" src={o.image} alt="" className="max-h-full max-w-full object-contain" />
                         : <div className="flex items-center justify-center text-muted-foreground"><Package size={26} /></div>}
                       {o.discountPct != null && o.discountPct > 0 && (
-                        <span className="absolute top-2 left-2 text-xs font-bold bg-red-600 text-white rounded px-1.5 py-0.5">-{Math.round(o.discountPct)}%</span>
+                        <span className="absolute top-2 left-2 text-xs font-semibold bg-red-600 text-white rounded px-1.5 py-0.5">-{Math.round(o.discountPct)}%</span>
                       )}
                       {o.perSale != null && o.perSale >= 10 && (
-                        <span className="absolute bottom-2 right-2 text-[10px] font-bold text-white rounded px-1.5 py-0.5 inline-flex items-center gap-0.5" style={{ background: 'var(--accent)' }} title="High estimated earnings per sale"><Flame size={10} /> Top pick</span>
+                        <span className="absolute bottom-2 right-2 text-[10px] font-semibold text-white rounded px-1.5 py-0.5 inline-flex items-center gap-0.5" style={{ background: 'var(--accent)' }} title="High estimated earnings per sale"><Flame size={10} /> Top pick</span>
                       )}
                       {o.posted && (
-                        <span className="absolute bottom-2 left-2 text-[10px] font-bold bg-emerald-600 text-white rounded px-1.5 py-0.5 inline-flex items-center gap-0.5" title="You've already published this"><Check size={10} /> Published</span>
+                        <span className="absolute bottom-2 left-2 text-[10px] font-semibold bg-emerald-600 text-white rounded px-1.5 py-0.5 inline-flex items-center gap-0.5" title="You've already published this"><Check size={10} /> Published</span>
                       )}
                     </a>
                     <div className="p-3 flex flex-col gap-1.5 flex-1">
                       <div className="text-sm font-medium line-clamp-2 leading-snug min-h-[2.5rem]" style={{ color: 'var(--text)' }}>{o.name}</div>
                       {o.brandName && <div className="text-xs text-muted-foreground">{o.brandName}</div>}
                       <div className="flex items-center gap-2">
-                        {o.price && <span className="text-base font-bold" style={{ color: 'var(--text)' }}>${o.price}</span>}
+                        {o.price && <span className="text-base font-semibold" style={{ color: 'var(--text)' }}>${o.price}</span>}
                         {o.oldPrice && <span className="text-xs text-muted-foreground line-through">${o.oldPrice}</span>}
                       </div>
                       {o.rating != null && (

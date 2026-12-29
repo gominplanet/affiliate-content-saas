@@ -17,11 +17,11 @@ export default function SocialLinkModeModal({ open, onClose }: { open: boolean; 
         <div className="flex items-start justify-between mb-1">
           <div className="flex items-center gap-2" style={{ color: 'var(--accent)' }}>
             <Link2 size={18} />
-            <h2 className="text-[15px] font-bold" style={{ color: 'var(--text)' }}>Link settings</h2>
+            <h2 className="text-[15px] font-semibold" style={{ color: 'var(--text)' }}>Link settings</h2>
           </div>
           <button onClick={onClose} className="p-1 rounded-md" style={{ color: 'var(--text-faint)' }} aria-label="Close"><X size={18} /></button>
         </div>
-        <p className="text-[12.5px] mb-4" style={{ color: 'var(--text-soft)' }}>
+        <p className="text-[13px] mb-4" style={{ color: 'var(--text-soft)' }}>
           For each platform, choose whether to add your <b>affiliate link</b> and which <b>content link</b> to add: your blog post, your YouTube review video, or none. Applies when you post and when posts go out on schedule. Also in Your setup, under Connections, Socials.
         </p>
         <SocialLinkSettings variant="modal" onDone={onClose} />

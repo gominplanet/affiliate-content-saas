@@ -139,7 +139,7 @@ function ColorPicker({
             spellCheck={false}
             maxLength={7}
             placeholder="7C3AED"
-            className="w-full pl-5 pr-2 py-1.5 rounded-lg border bg-transparent text-xs font-mono text-[#1d1d1f] dark:text-[#f5f5f7] uppercase"
+            className="w-full pl-5 pr-2 py-1.5 rounded-lg border bg-transparent text-xs font-mono text-[#1d1d1f] dark:text-[#f5f5f7] "
             style={{ borderColor: 'var(--border-bright, #d2d2d7)' }}
           />
         </div>
@@ -1234,7 +1234,7 @@ export default function BrandPage() {
                 onSelect={selectLinkStyle}
               />
               {passportEnabled && !passportCanUse && (
-                <div className="mt-2.5 rounded-xl border p-3 text-[11.5px] leading-relaxed"
+                <div className="mt-2.5 rounded-xl border p-3 text-[12px] leading-relaxed"
                   style={{ borderColor: 'rgba(255,149,0,0.35)', background: 'rgba(255,149,0,0.08)', color: '#8a5300' }}>
                   <b>Passport Links is switched on but your plan cannot use it,</b> so MVP is building{' '}
                   {blogSocialLinkMode === 'geniuslink' ? 'Genius Links' : blogSocialLinkMode === 'bitly' ? 'Bitly links' : 'plain tagged Amazon links'}{' '}
@@ -1555,7 +1555,7 @@ export default function BrandPage() {
                   placeholder="e.g. yourbrand-20"
                   className="input-field text-xs font-mono"
                 />
-                <p className="text-[10.5px] text-[#86868b] dark:text-[#8e8e93] mt-1.5 leading-relaxed">
+                <p className="text-[11px] text-[#86868b] dark:text-[#8e8e93] mt-1.5 leading-relaxed">
                   This tag belongs to your <b>active site</b>. Running more than one brand? Switch sites in the top bar first, then set that site&apos;s tag here. Each site&apos;s links use its own tag; a site with none set falls back to this one.
                 </p>
               </div>
@@ -1619,13 +1619,13 @@ export default function BrandPage() {
                 </p>
               )}
 
-              <p className="text-[10.5px] text-[#86868b] dark:text-[#8e8e93] mt-2 leading-relaxed">
+              <p className="text-[11px] text-[#86868b] dark:text-[#8e8e93] mt-2 leading-relaxed">
                 <b>You never have to come back here to switch.</b> Every place you make a post
                  (Deals, Facebook, Instagram, Pinterest) has its own <b>Send clicks to my TikTok Shop showcase</b>
                  box, and that is where you choose, post by post. This setting only decides
                  whether that box starts ticked, so pick whichever you do more often.
               </p>
-              <p className="text-[10.5px] text-[#86868b] dark:text-[#8e8e93] mt-1.5 leading-relaxed">
+              <p className="text-[11px] text-[#86868b] dark:text-[#8e8e93] mt-1.5 leading-relaxed">
                 A post that uses your shop carries <b>no Amazon link</b>, and its copy leaves out Amazon
                  prices and discounts, because those describe a shop your reader is not being sent to.
               </p>
@@ -2123,7 +2123,7 @@ export default function BrandPage() {
                    creators who want a pure transcript-driven narrative can
                    untick any of these to drop that block from every post. */}
               <div className="md:col-span-2">
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#6e6e73] dark:text-[#a8a8ad] mb-2">
+                <div className="text-[10px] font-semibold text-[#6e6e73] dark:text-[#a8a8ad] mb-2">
                   Post sections
                 </div>
                 <div className="text-[11px] text-[#6e6e73] dark:text-[#a8a8ad] mb-3 leading-snug">
@@ -2262,7 +2262,7 @@ export default function BrandPage() {
                   >
                     <div className="flex items-center justify-between mb-1.5">
                       <span
-                        className="text-base font-bold text-[#1d1d1f] dark:text-[#f5f5f7]"
+                        className="text-base font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]"
                         style={{ fontFamily: theme.heading }}
                       >
                         {theme.name}

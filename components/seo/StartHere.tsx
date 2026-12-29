@@ -98,7 +98,7 @@ export default function StartHere({ summary, connected, onGoToGetFound, onRefres
             {allClear ? <CheckCircle2 size={17} style={{ color: '#059669' }} /> : <ListChecks size={17} style={{ color: 'var(--accent)' }} />}
           </div>
           <div>
-            <p className="text-[14px] font-bold" style={{ color: 'var(--text)' }}>Start here</p>
+            <p className="text-[14px] font-semibold" style={{ color: 'var(--text)' }}>Start here</p>
             <p className="text-[12px]" style={{ color: 'var(--text-soft)' }}>
               {allClear ? 'Nothing needs fixing today.' : 'What is worth your time on this blog, biggest first.'}
             </p>
@@ -110,30 +110,30 @@ export default function StartHere({ summary, connected, onGoToGetFound, onRefres
             <div key={step.id} className="flex gap-3">
               {!allClear && (
                 <span
-                  className="mt-0.5 w-6 h-6 rounded-full grid place-items-center text-[12px] font-bold flex-shrink-0"
+                  className="mt-0.5 w-6 h-6 rounded-full grid place-items-center text-[12px] font-semibold flex-shrink-0"
                   style={{ background: `${toneColour(step.tone)}1a`, color: toneColour(step.tone) }}
                 >
                   {i + 1}
                 </span>
               )}
               <div className="min-w-0">
-                <p className="text-[13.5px] font-semibold" style={{ color: 'var(--text)' }}>{step.title}</p>
-                <p className="text-[12.5px] mt-0.5 leading-relaxed" style={{ color: 'var(--text-soft)' }}>{step.why}</p>
+                <p className="text-[13px] font-semibold" style={{ color: 'var(--text)' }}>{step.title}</p>
+                <p className="text-[13px] mt-0.5 leading-relaxed" style={{ color: 'var(--text-soft)' }}>{step.why}</p>
                 <div className="mt-1.5 flex flex-wrap items-center gap-2">
                   {/* Who does the work. A page of problems the reader has to
                       solve alone is a page they stop opening, and most of these
                       MVP can perform itself. */}
-                  <span className="text-[10.5px] font-semibold rounded-full px-2 py-0.5 shrink-0"
+                  <span className="text-[11px] font-semibold rounded-full px-2 py-0.5 shrink-0"
                         style={step.who === 'mvp'
                           ? { background: 'rgb(var(--brand-rgb) / 0.12)', color: '#7C3AED' }
                           : { background: 'var(--border)', color: 'var(--text-soft)' }}>
                     {step.who === 'mvp' ? 'MVP does this' : 'You do this'}
                   </span>
-                  <span className="text-[12.5px] leading-relaxed" style={{ color: 'var(--text)' }}>{step.doThis}</span>
+                  <span className="text-[13px] leading-relaxed" style={{ color: 'var(--text)' }}>{step.doThis}</span>
                   {step.action === 'refresh-urls' && (
                     <button
                       onClick={onRefreshUrls}
-                      className="inline-flex items-center gap-1 text-[12.5px] font-semibold rounded-lg px-2.5 py-1"
+                      className="inline-flex items-center gap-1 text-[13px] font-semibold rounded-lg px-2.5 py-1"
                       style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: 'var(--accent)' }}
                     >
                       Refresh addresses <ArrowRight size={12} />
@@ -142,7 +142,7 @@ export default function StartHere({ summary, connected, onGoToGetFound, onRefres
                   {step.action === 'titles' && (
                     <a
                       href="/tools/title-audit"
-                      className="inline-flex items-center gap-1 text-[12.5px] font-semibold rounded-lg px-2.5 py-1"
+                      className="inline-flex items-center gap-1 text-[13px] font-semibold rounded-lg px-2.5 py-1"
                       style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: 'var(--accent)' }}
                     >
                       Open Title Check <ArrowRight size={12} />
@@ -151,7 +151,7 @@ export default function StartHere({ summary, connected, onGoToGetFound, onRefres
                   {step.action === 'connect-gsc' && (
                     <a
                       href="/api/auth/gsc"
-                      className="inline-flex items-center gap-1 text-[12.5px] font-semibold rounded-lg px-2.5 py-1"
+                      className="inline-flex items-center gap-1 text-[13px] font-semibold rounded-lg px-2.5 py-1"
                       style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: 'var(--accent)' }}
                     >
                       Connect it <ExternalLink size={12} />
@@ -160,7 +160,7 @@ export default function StartHere({ summary, connected, onGoToGetFound, onRefres
                   {step.action === 'get-found' && (
                     <button
                       onClick={onGoToGetFound}
-                      className="inline-flex items-center gap-1 text-[12.5px] font-semibold rounded-lg px-2.5 py-1"
+                      className="inline-flex items-center gap-1 text-[13px] font-semibold rounded-lg px-2.5 py-1"
                       style={{ background: 'rgba(52,199,89,0.14)', color: '#2fb350' }}
                     >
                       Take me to it <ArrowRight size={12} />
@@ -169,7 +169,7 @@ export default function StartHere({ summary, connected, onGoToGetFound, onRefres
                   {step.action === 'write' && (
                     <a
                       href="/articles"
-                      className="inline-flex items-center gap-1 text-[12.5px] font-semibold rounded-lg px-2.5 py-1"
+                      className="inline-flex items-center gap-1 text-[13px] font-semibold rounded-lg px-2.5 py-1"
                       style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: 'var(--accent)' }}
                     >
                       Write a post <ArrowRight size={12} />

@@ -428,7 +428,7 @@ export default function DealRadarPage() {
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-orange-100 text-orange-600"><Radar size={20} /></div>
-                <h1 className="text-2xl font-bold">Deal Radar</h1>
+                <h1 className="text-2xl font-semibold">Deal Radar</h1>
                 <button onClick={() => setShowGuide(true)} className="text-xs font-medium text-orange-600 dark:text-orange-400 underline inline-flex items-center gap-1">
                   <HelpCircle size={13} /> Full guide
                 </button>
@@ -775,13 +775,13 @@ function DealCard({ deal: d, onQuickPost, selected = false, onToggleSelect, lock
   const overlays = (
     <>
       {d.dealType === 'lightning' && (
-        <span className="absolute top-2 right-2 z-10 text-[10px] font-bold bg-amber-500 text-white rounded-full px-2 py-0.5 inline-flex items-center gap-0.5"><Zap size={10} /> Lightning</span>
+        <span className="absolute top-2 right-2 z-10 text-[10px] font-semibold bg-amber-500 text-white rounded-full px-2 py-0.5 inline-flex items-center gap-0.5"><Zap size={10} /> Lightning</span>
       )}
       {d.postedUrl && (
-        <span className="absolute bottom-2 left-2 z-10 text-[10px] font-bold bg-emerald-600 text-white rounded-full px-2 py-0.5 inline-flex items-center gap-0.5"><Check size={10} /> Posted</span>
+        <span className="absolute bottom-2 left-2 z-10 text-[10px] font-semibold bg-emerald-600 text-white rounded-full px-2 py-0.5 inline-flex items-center gap-0.5"><Check size={10} /> Posted</span>
       )}
       {d.opportunityScore != null && d.opportunityScore >= 55 && (
-        <span className="absolute bottom-2 right-2 z-10 text-[10px] font-bold bg-violet-600 text-white rounded-full px-2 py-0.5 inline-flex items-center gap-0.5" title="High opportunity: strong discount, real deal, in demand"><Flame size={10} /> Top pick</span>
+        <span className="absolute bottom-2 right-2 z-10 text-[10px] font-semibold bg-violet-600 text-white rounded-full px-2 py-0.5 inline-flex items-center gap-0.5" title="High opportunity: strong discount, real deal, in demand"><Flame size={10} /> Top pick</span>
       )}
     </>
   )
@@ -908,9 +908,9 @@ function TickerCard({ deal: d, onQuickPost, locked = false, socialOnly = false }
         <div className="text-xs font-medium line-clamp-2 leading-snug min-h-[2rem]">{d.title}</div>
       </a>
       <div className="flex items-center gap-1.5 mt-1 mb-2">
-        {d.discountPct != null && <span className="text-[10px] font-bold text-red-500">-{d.discountPct}%</span>}
-        {d.campaign && <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">+{d.campaign.commissionPct}% CC</span>}
-        {d.postedUrl && <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 inline-flex items-center gap-0.5"><Check size={9} /> Posted</span>}
+        {d.discountPct != null && <span className="text-[10px] font-semibold text-red-500">-{d.discountPct}%</span>}
+        {d.campaign && <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">+{d.campaign.commissionPct}% CC</span>}
+        {d.postedUrl && <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 inline-flex items-center gap-0.5"><Check size={9} /> Posted</span>}
       </div>
       <div className="mt-auto flex items-center gap-1.5">
         {locked ? (
@@ -1083,7 +1083,7 @@ function DealRadarGuide({ onClose }: { onClose: () => void }) {
           <div className="flex items-center gap-2.5">
             <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-orange-100 text-orange-600"><Radar size={20} /></div>
             <div>
-              <div className="text-base font-bold leading-tight">Your guide to Amazon Deal Radar</div>
+              <div className="text-base font-semibold leading-tight">Your guide to Amazon Deal Radar</div>
               <div className="text-xs text-muted-foreground">Everything it does, and how to turn a deal into content in one click.</div>
             </div>
           </div>
@@ -1142,7 +1142,7 @@ function EmptyState({ hasFilters, isAdmin, onClear, onRefresh }: { hasFilters: b
 
       {/* Non-interactive preview so the page shows what real deals look like. */}
       <div className="mt-10">
-        <div className="text-center text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-3">
+        <div className="text-center text-xs font-semibold text-muted-foreground mb-3">
           Example: this is what your deals will look like
         </div>
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 max-w-3xl mx-auto pointer-events-none select-none opacity-90">
@@ -1179,14 +1179,14 @@ function SampleCard({ s }: { s: SampleDeal }) {
     <div className="rounded-xl border bg-card overflow-hidden flex flex-col">
       <div className="relative bg-white aspect-square p-3 flex items-center justify-center">
         <BadgePercent size={40} className="text-muted-foreground/40" />
-        <span className="absolute top-2 left-2 text-xs font-bold bg-red-600 text-white rounded px-1.5 py-0.5">-{s.discountPct}%</span>
-        <span className="absolute top-2 right-2 text-[10px] font-bold bg-slate-900/70 text-white rounded px-1.5 py-0.5">Example</span>
+        <span className="absolute top-2 left-2 text-xs font-semibold bg-red-600 text-white rounded px-1.5 py-0.5">-{s.discountPct}%</span>
+        <span className="absolute top-2 right-2 text-[10px] font-semibold bg-slate-900/70 text-white rounded px-1.5 py-0.5">Example</span>
       </div>
       <div className="p-3 flex flex-col gap-1.5 flex-1">
         <div className="text-sm font-medium line-clamp-2 leading-snug min-h-[2.5rem]">{s.title}</div>
         <div className="text-xs text-muted-foreground">{s.brand}</div>
         <div className="flex items-center gap-2">
-          <span className="text-base font-bold">${s.priceNow}</span>
+          <span className="text-base font-semibold">${s.priceNow}</span>
           <span className="text-xs text-muted-foreground line-through">${s.priceWas}</span>
         </div>
         <div className="flex items-center gap-1 text-xs text-muted-foreground">

@@ -631,7 +631,7 @@ export function InstagramPublishModal({
                         placeholder="e.g. GAME CHANGER!"
                         maxLength={40}
                         disabled={aiGenerating}
-                        className="w-full text-xs px-2.5 py-1.5 rounded-md bg-white dark:bg-[#0a0a0a] border border-gray-200 dark:border-white/10 text-[#1d1d1f] dark:text-[#f5f5f7] focus:border-[#5856d6] focus:outline-none uppercase tracking-wide"
+                        className="w-full text-xs px-2.5 py-1.5 rounded-md bg-white dark:bg-[#0a0a0a] border border-gray-200 dark:border-white/10 text-[#1d1d1f] dark:text-[#f5f5f7] focus:border-[#5856d6] focus:outline-none "
                       />
                     </div>
                     {aiFaceModels.length > 0 ? (

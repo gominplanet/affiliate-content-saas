@@ -119,7 +119,7 @@ export default function ScheduledQueue() {
   return (
     <div data-tour="as-queue" className="mb-6">
       <div className="flex items-center justify-between mb-3">
-        <h2 className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-soft)' }}>
+        <h2 className="text-xs font-semibold " style={{ color: 'var(--text-soft)' }}>
           Scheduled &amp; sent
         </h2>
         <button onClick={() => void load()} className="inline-flex items-center gap-1 text-[11px] font-medium hover:underline" style={{ color: 'var(--text-soft)' }}>
@@ -151,12 +151,12 @@ export default function ScheduledQueue() {
 
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="text-[10px] font-bold uppercase tracking-[0.08em]" style={{ color: p.color }}>{p.name}</span>
+                    <span className="text-[10px] font-semibold " style={{ color: p.color }}>{p.name}</span>
                     <span className="inline-flex items-center gap-1 text-[12px] font-semibold" style={{ color: o.color }}>
                       {o.icon} {o.label}
                     </span>
                   </div>
-                  <p className="text-[12.5px] truncate" style={{ color: 'var(--text)' }}>
+                  <p className="text-[13px] truncate" style={{ color: 'var(--text)' }}>
                     {r.productTitle || r.asin || 'Amazon product'}
                   </p>
                   {/* The reason, in full. Never truncated: a wrapped sentence is

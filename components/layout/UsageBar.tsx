@@ -39,7 +39,7 @@ export default function UsageBar() {
   return (
     <div className="border-b px-6 py-2.5" style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}>
       <div className="mb-2 flex items-center justify-between">
-        <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em]" style={{ color: 'var(--text-faint)' }}>
+        <span className="flex items-center gap-1.5 text-[10px] font-semibold " style={{ color: 'var(--text-faint)' }}>
           <Gauge size={12} /> Usage this period
         </span>
         <span className="flex items-center gap-2 text-[10px]" style={{ color: 'var(--text-faint)' }}>

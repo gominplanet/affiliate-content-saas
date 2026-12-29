@@ -36,8 +36,8 @@ function Seg<T extends string>({ value, onChange, options }: { value: T; onChang
           <button key={o.v} type="button" onClick={() => onChange(o.v)}
             className="rounded-lg border px-2.5 py-2 text-left transition"
             style={{ borderColor: on ? '#7C3AED' : 'var(--border-2,#e5e5e7)', background: on ? 'rgb(var(--brand-rgb) / 0.08)' : 'transparent' }}>
-            <div className="text-[12.5px] font-semibold" style={{ color: on ? '#7C3AED' : 'var(--text,#1d1d1f)' }}>{o.label}</div>
-            {o.hint && <div className="text-[10.5px] mt-0.5" style={{ color: 'var(--text-faint,#86868b)' }}>{o.hint}</div>}
+            <div className="text-[13px] font-semibold" style={{ color: on ? '#7C3AED' : 'var(--text,#1d1d1f)' }}>{o.label}</div>
+            {o.hint && <div className="text-[11px] mt-0.5" style={{ color: 'var(--text-faint,#86868b)' }}>{o.hint}</div>}
           </button>
         )
       })}
@@ -48,7 +48,7 @@ function Seg<T extends string>({ value, onChange, options }: { value: T; onChang
 function Section({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
   return (
     <div>
-      <div className="flex items-center gap-1.5 mb-1.5 text-[11px] font-semibold uppercase tracking-wide" style={{ color: 'var(--text-soft,#6e6e73)' }}>
+      <div className="flex items-center gap-1.5 mb-1.5 text-[11px] font-semibold " style={{ color: 'var(--text-soft,#6e6e73)' }}>
         {icon} {title}
       </div>
       {children}
@@ -122,7 +122,7 @@ export default function GenerateOptionsModal({
             {loadingSocials ? (
               <div className="text-[12px] flex items-center gap-1.5" style={{ color: 'var(--text-faint)' }}><Loader2 size={12} className="animate-spin" /> Checking your channels…</div>
             ) : usableSocials.length === 0 ? (
-              <p className="text-[11.5px]" style={{ color: 'var(--text-faint)' }}>No connected channels on your plan yet. <a href="/connect-socials" className="text-[#7C3AED] font-medium">Connect some</a> to auto-post.</p>
+              <p className="text-[12px]" style={{ color: 'var(--text-faint)' }}>No connected channels on your plan yet. <a href="/connect-socials" className="text-[#7C3AED] font-medium">Connect some</a> to auto-post.</p>
             ) : (
               <div className="grid grid-cols-3 gap-1.5">
                 {usableSocials.map(s => {
@@ -138,7 +138,7 @@ export default function GenerateOptionsModal({
               </div>
             )}
             {opts.socials.length > 0 && opts.publish === 'draft' && (
-              <p className="text-[10.5px] mt-1.5" style={{ color: '#b45309' }}>Socials only fire when the post publishes live. Switch Publish to Live below.</p>
+              <p className="text-[11px] mt-1.5" style={{ color: '#b45309' }}>Socials only fire when the post publishes live. Switch Publish to Live below.</p>
             )}
           </Section>
 

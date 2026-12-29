@@ -69,11 +69,11 @@ export default function DealRadarLaunchBanner() {
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/20 text-white">
+            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white/20 text-white">
               New · now on your plan
             </span>
           </div>
-          <p className="text-[16px] sm:text-[17px] font-bold text-white">3 big new features are live 🎯</p>
+          <p className="text-[16px] sm:text-[17px] font-semibold text-white">3 big new features are live 🎯</p>
           <p className="text-[13px] mt-1 text-white/90">
             <strong>Amazon Deal Radar</strong> finds real, price-verified deals in your niche. Post them in one
             click, auto-generate <strong>Instagram Stories</strong>, and send followers to your new shoppable{' '}

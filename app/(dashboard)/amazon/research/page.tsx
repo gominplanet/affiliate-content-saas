@@ -53,11 +53,11 @@ export default function AmazonResearchPage() {
         <header className="mb-8">
           <div className="flex items-center gap-2 mb-3">
             <PackageSearch size={14} className="text-[color:var(--hub)]" />
-            <span className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-soft)' }}>
+            <span className="text-[11px] font-semibold " style={{ color: 'var(--text-soft)' }}>
               Amazon Influencer · Research
             </span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight mb-2" style={{ color: 'var(--text)' }}>
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight mb-2" style={{ color: 'var(--text)' }}>
             Find what to review next
           </h1>
           <p className="text-sm max-w-2xl" style={{ color: 'var(--text-soft)' }}>
@@ -97,7 +97,7 @@ export default function AmazonResearchPage() {
                 <ArrowRight size={16} className="text-[#86868b] group-hover:text-[color:var(--hub)] group-hover:translate-x-0.5 transition" />
               </div>
               <div>
-                <h2 className="text-base font-bold mb-1" style={{ color: 'var(--text)' }}>{t.title}</h2>
+                <h2 className="text-base font-semibold mb-1" style={{ color: 'var(--text)' }}>{t.title}</h2>
                 <p className="text-[13px] leading-relaxed" style={{ color: 'var(--text-soft)' }}>{t.desc}</p>
               </div>
             </Link>

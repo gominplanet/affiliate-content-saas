@@ -466,31 +466,31 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
 
   return (
     <div className="space-y-3">
-      {phoneErr && <p className="text-[12.5px] inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={13} className="mt-0.5 shrink-0" /> MVP could not check for recordings sent from your phone: {phoneErr}</p>}
+      {phoneErr && <p className="text-[13px] inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={13} className="mt-0.5 shrink-0" /> MVP could not check for recordings sent from your phone: {phoneErr}</p>}
       {(phoneTakes ?? []).map((t) => {
         const cut = t.parts.filter((p) => p.url && (p.kind === 'hook' || p.kind === 'body' || p.kind === 'cta' || p.kind === 'broll'))
         const brollOnly = cut.length > 0 && cut.every((p) => p.kind === 'broll')
         return (
           <div key={t.id} className="rounded-2xl border-2 p-3 flex flex-wrap items-center gap-3" style={{ borderColor: ACCENT, background: 'rgb(var(--brand-rgb) / 0.05)' }}>
             <div className="flex-1 min-w-[16rem]">
-              <p className="text-[14px] font-bold">From your phone: {t.name}</p>
-              <p className="text-[12.5px]" style={soft}>
+              <p className="text-[14px] font-semibold">From your phone: {t.name}</p>
+              <p className="text-[13px]" style={soft}>
                 Sent {new Date(t.at).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}.{' '}
                 {t.state === 'cutting' ? 'MVP is still cutting it on its server: come back in a few minutes.' : brollOnly ? `${cut.length} B-roll clip${cut.length === 1 ? '' : 's'} filmed on your phone, ready for the B-roll column.` : t.recorded ? `${cut.length} part${cut.length === 1 ? '' : 's'} recorded one by one with the teleprompter: ${cut.map((p) => p.label).join(', ')}.` : `${cut.length} part${cut.length === 1 ? '' : 's'} cut: ${cut.map((p) => p.label).join(', ') || 'none'}.`}
                 {t.state !== 'cutting' && t.missing.length ? ` Not heard: ${t.missing.join(', ')}.` : ''}
               </p>
             </div>
             {t.state === 'done' && cut.length > 0 && <button onClick={() => void takePhone(t, true)} className={btn} style={{ background: ACCENT, color: '#fff' }}><Check size={14} /> Put them in the columns</button>}
-            {t.state !== 'cutting' && <button onClick={() => void takePhone(t, false)} className="text-[12.5px] font-semibold underline" style={soft}>Set aside</button>}
+            {t.state !== 'cutting' && <button onClick={() => void takePhone(t, false)} className="text-[13px] font-semibold underline" style={soft}>Set aside</button>}
           </div>
         )
       })}
       {/* ONE FILE, EVERY PART (lib/voice-split): a voiceover recording, or a long talking take (Seb, 2026-11-28). */}
       <div className="rounded-2xl border p-3 flex flex-wrap items-center gap-3" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
         <div className="flex-1 min-w-[16rem]">
-          <p className="text-[14px] font-bold">{!hasScripts ? (voiceover ? 'Add your recordings' : 'Add your takes') : voiceover ? 'Recorded it all in one go?' : 'Filmed it all in one long take?'}</p>
-          {!hasScripts && <p className="text-[12.5px]" style={soft}>No MVP script needed. Add every {voiceover ? 'recording' : 'take'} you made, as many as you like: whole videos, or single hooks, bodies and endings. MVP listens to each one and puts every part in its column.</p>}
-          <p className="text-[12.5px]" style={soft}>{voiceover ? 'Add the one recording.' : 'Add the one video, vertical, or a voice recording to play over your B-roll.'} Say it your way: read the scripts, change them, or just talk. MVP listens to what you say, finds the openings, the middle and the endings, keeps the last good take of a line said twice, {voiceover ? 'and puts every part in its column' : 'cuts each one out cleanly, and puts every part in its column'}.</p>
+          <p className="text-[14px] font-semibold">{!hasScripts ? (voiceover ? 'Add your recordings' : 'Add your takes') : voiceover ? 'Recorded it all in one go?' : 'Filmed it all in one long take?'}</p>
+          {!hasScripts && <p className="text-[13px]" style={soft}>No MVP script needed. Add every {voiceover ? 'recording' : 'take'} you made, as many as you like: whole videos, or single hooks, bodies and endings. MVP listens to each one and puts every part in its column.</p>}
+          <p className="text-[13px]" style={soft}>{voiceover ? 'Add the one recording.' : 'Add the one video, vertical, or a voice recording to play over your B-roll.'} Say it your way: read the scripts, change them, or just talk. MVP listens to what you say, finds the openings, the middle and the endings, keeps the last good take of a line said twice, {voiceover ? 'and puts every part in its column' : 'cuts each one out cleanly, and puts every part in its column'}.</p>
         </div>
         <label className={`${btn} cursor-pointer`} style={{ border: '1px solid var(--border)', color: ACCENT }}>
           {splitting ? <Loader2 size={14} className="animate-spin" /> : voiceover ? <Mic size={14} /> : <Film size={14} />} {!hasScripts ? (voiceover ? 'Add recordings' : 'Add takes') : voiceover ? 'Add one recording' : 'Add one video'}
@@ -514,10 +514,10 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
             onClose={() => setPrompter(false)}
           />
         )}
-        {splitting && <p className="w-full text-[12.5px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> {splitting}</p>}
-        {splitSaid && <p className="w-full text-[12.5px] inline-flex items-start gap-1.5 whitespace-pre-line" style={{ color: splitSaid.tone === 'bad' ? RED : splitSaid.tone === 'warn' ? AMBER : 'var(--text)' }}>{splitSaid.tone === 'ok' ? <Check size={13} className="mt-0.5 shrink-0" /> : <AlertTriangle size={13} className="mt-0.5 shrink-0" />} {splitSaid.text}</p>}
+        {splitting && <p className="w-full text-[13px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> {splitting}</p>}
+        {splitSaid && <p className="w-full text-[13px] inline-flex items-start gap-1.5 whitespace-pre-line" style={{ color: splitSaid.tone === 'bad' ? RED : splitSaid.tone === 'warn' ? AMBER : 'var(--text)' }}>{splitSaid.tone === 'ok' ? <Check size={13} className="mt-0.5 shrink-0" /> : <AlertTriangle size={13} className="mt-0.5 shrink-0" />} {splitSaid.text}</p>}
         {keptTake && !splitting && (
-          <p className="w-full text-[12.5px] flex flex-wrap items-center gap-2" style={{ color: 'var(--text)' }}>
+          <p className="w-full text-[13px] flex flex-wrap items-center gap-2" style={{ color: 'var(--text)' }}>
             Your recording is kept on this page, so you do not have to record it again.
             <button type="button" onClick={() => splitKept(keptTake)} disabled={!!running} className="font-semibold disabled:opacity-50" style={{ color: ACCENT }}>Send it again</button>
             <button type="button" onClick={() => saveLocal(keptTake)} className="font-semibold inline-flex items-center gap-1" style={{ color: ACCENT }}><Download size={12} /> Save it to this computer</button>
@@ -525,19 +525,19 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
         )}
       </div>
       {/* A MIXED SET (Seb, 2026-12-10): each hook, body and CTA says Face or Voice, and a video can be switched. */}
-      <p className="text-[12.5px]" style={soft}>Mix them in one set: a clip marked <b>Face</b> shows you talking, a clip marked <b>Voice</b> plays over your B-roll. A sound file is always Voice; press the mark on a video to switch it.</p>
+      <p className="text-[13px]" style={soft}>Mix them in one set: a clip marked <b>Face</b> shows you talking, a clip marked <b>Voice</b> plays over your B-roll. A sound file is always Voice; press the mark on a video to switch it.</p>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {PARTS.map((p) => (
           <div key={p.id} className="rounded-2xl border p-3 flex flex-col gap-2" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
             <div className="flex items-center gap-2">
-              <span className="w-6 h-6 rounded-lg inline-flex items-center justify-center text-[12px] font-bold" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: ACCENT }}>{p.short}</span>
-              <p className="text-[14px] font-bold flex-1">{p.title}</p>
+              <span className="w-6 h-6 rounded-lg inline-flex items-center justify-center text-[12px] font-semibold" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: ACCENT }}>{p.short}</span>
+              <p className="text-[14px] font-semibold flex-1">{p.title}</p>
               <span className="text-[12px] tabular-nums" style={soft}>{clips[p.id].length}</span>
             </div>
             <p className="text-[12px]" style={soft}>{voiceover ? p.voice : p.says}</p>
             <ul className="space-y-1">
               {clips[p.id].map((c, i) => (
-                <li key={c.key} className="flex items-center gap-1.5 text-[12.5px]">
+                <li key={c.key} className="flex items-center gap-1.5 text-[13px]">
                   <span className="font-semibold tabular-nums" style={{ color: ACCENT }}>{p.id === 'broll' ? '' : `${p.short}${i + 1}`}</span>
                   <span className="truncate flex-1" title={c.name}>{c.name}</span>
                   {c.seconds != null && <span className="tabular-nums" style={soft}>{Math.round(c.seconds)}s</span>}
@@ -547,7 +547,7 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
                     const fixed = c.soundOnly || (v && c.upright !== true)
                     const why = c.soundOnly ? 'A sound file: it plays over your B-roll.' : v && c.upright !== true ? 'Plays over your B-roll. Only an upright video can be shown on camera.' : v ? 'Plays over your B-roll. Press to show you talking instead.' : 'Shows you talking. Press to play it over your B-roll instead.'
                     return (
-                      <button type="button" disabled={!!running || !!fixed} onClick={() => setClips((x) => ({ ...x, [p.id]: x[p.id].map((y) => (y.key === c.key ? { ...y, voice: !v } : y)) }))} title={why} aria-label={`${c.name}: ${v ? 'voice over B-roll' : 'on camera'}. ${why}`} className="rounded-md px-1.5 py-0.5 text-[11px] font-bold disabled:cursor-default" style={v ? { background: 'rgb(var(--brand-rgb) / 0.10)', color: ACCENT } : { border: '1px solid var(--border)', color: 'var(--text)' }}>{v ? 'Voice' : 'Face'}</button>
+                      <button type="button" disabled={!!running || !!fixed} onClick={() => setClips((x) => ({ ...x, [p.id]: x[p.id].map((y) => (y.key === c.key ? { ...y, voice: !v } : y)) }))} title={why} aria-label={`${c.name}: ${v ? 'voice over B-roll' : 'on camera'}. ${why}`} className="rounded-md px-1.5 py-0.5 text-[11px] font-semibold disabled:cursor-default" style={v ? { background: 'rgb(var(--brand-rgb) / 0.10)', color: ACCENT } : { border: '1px solid var(--border)', color: 'var(--text)' }}>{v ? 'Voice' : 'Face'}</button>
                     )
                   })()}
                   {c.up && <a href={c.up.url} target="_blank" rel="noopener noreferrer" className="font-semibold" style={{ color: ACCENT }}>{p.id !== 'broll' && (c.soundOnly || (c.voice === undefined && voiceover)) ? 'Listen' : 'Watch'}</a>}
@@ -563,11 +563,11 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
               <input type="file" accept={p.id !== 'broll' ? VOICE_ACCEPT : 'video/*,.mov,.mp4,.m4v'} multiple className="hidden" disabled={!!running || !!reading} onChange={(e) => { void pick(p.id, e.target.files); e.target.value = '' }} />
             </label>
             {p.id !== 'broll' && <VoiceRecorder label={`Record a ${voiceover ? '' : 'voice '}${p.id === 'hook' ? 'hook' : p.id === 'body' ? 'body' : 'CTA'}`} disabled={!!running} onUse={async (f, secs) => addRecorded(p.id, f, secs)} />}
-            {p.id === 'broll' && <p className="text-[11.5px]" style={soft}>On your phone? Open TRYBE there and film B-roll straight into this set.</p>}
+            {p.id === 'broll' && <p className="text-[12px]" style={soft}>On your phone? Open TRYBE there and film B-roll straight into this set.</p>}
           </div>
         ))}
       </div>
-      {problems.length > 0 && <ul className="text-[12.5px] space-y-0.5" style={{ color: AMBER }}>{problems.map((t) => <li key={t} className="inline-flex items-start gap-1.5"><AlertTriangle size={12} className="mt-0.5 shrink-0" /> {t}</li>)}</ul>}
+      {problems.length > 0 && <ul className="text-[13px] space-y-0.5" style={{ color: AMBER }}>{problems.map((t) => <li key={t} className="inline-flex items-start gap-1.5"><AlertTriangle size={12} className="mt-0.5 shrink-0" /> {t}</li>)}</ul>}
 
       {ready && (
         <div className="rounded-2xl border p-3 space-y-2" style={{ borderColor: 'var(--border)' }}>
@@ -575,18 +575,18 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
           <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Which videos to make">
             {plan.length > 0 && (
               <button role="radio" aria-checked={mode === 'plan'} onClick={() => setMode('plan')} disabled={!!running} className="rounded-xl px-3 py-2 text-left text-[13px] max-w-[18rem]" style={mode === 'plan' ? { border: `2px solid ${ACCENT}`, background: 'rgb(var(--brand-rgb) / 0.06)' } : { border: '1px solid var(--border)' }}>
-                <span className="font-bold block">MVP&rsquo;s plan: {planned.made.length} {planned.made.length === 1 ? 'video' : 'videos'}</span>
+                <span className="font-semibold block">MVP&rsquo;s plan: {planned.made.length} {planned.made.length === 1 ? 'video' : 'videos'}</span>
                 <span className="text-[12px]" style={soft}>Every hook and body read as one script first: only pairs that work.{planned.waiting.length ? ` Waiting for lines: ${planned.waiting.slice(0, 3).join('; ')}.` : ''}</span>
               </button>
             )}
             {(['all', 'pairs', 'once'] as MixMode[]).map((m) => (
               <button key={m} role="radio" aria-checked={mode === m} onClick={() => setMode(m)} disabled={!!running} className="rounded-xl px-3 py-2 text-left text-[13px] max-w-[18rem]" style={mode === m ? { border: `2px solid ${ACCENT}`, background: 'rgb(var(--brand-rgb) / 0.06)' } : { border: '1px solid var(--border)' }}>
-                <span className="font-bold block">{MIX_WORDS[m].label}: {counts[m]} {counts[m] === 1 ? 'video' : 'videos'}</span>
+                <span className="font-semibold block">{MIX_WORDS[m].label}: {counts[m]} {counts[m] === 1 ? 'video' : 'videos'}</span>
                 <span className="text-[12px]" style={soft}>{MIX_WORDS[m].says}</span>
               </button>
             ))}
           </div>
-          <p className="text-[12.5px]" style={soft}>
+          <p className="text-[13px]" style={soft}>
             {combos.slice(0, 12).map((c) => c.label).join(', ')}{combos.length > 12 ? ` and ${combos.length - 12} more` : ''}.
             {' '}MVP edits each hook, body and CTA once ({need.length} {need.length === 1 ? 'clip' : 'clips'}), then puts every video together from them.
             {mixed
@@ -596,23 +596,23 @@ export default function StudioMixer({ brand, settings, trybeLeft, onAdded, proje
               : clips.broll.length > 0 ? ` B-roll goes over the bodies and CTAs${clips.broll.length > 6 ? ', 6 clips each, taking turns' : ''}; the hooks stay on your face.` : ''}
             {' '}Each video uses one of your TRYBE ad edits.
           </p>
-          {tooMany && <p className="text-[12.5px]" style={{ color: AMBER }}>You have {trybeLeft} TRYBE ad edits left this month, so only the first {trybeLeft} of these {combos.length} will be made.</p>}
+          {tooMany && <p className="text-[13px]" style={{ color: AMBER }}>You have {trybeLeft} TRYBE ad edits left this month, so only the first {trybeLeft} of these {combos.length} will be made.</p>}
           <div className="flex flex-wrap items-center gap-3">
             <button onClick={() => void process()} disabled={!!running || (trybeLeft !== null && trybeLeft <= 0)} className={btn} style={{ background: ACCENT, color: '#fff', padding: '10px 16px', fontSize: 14 }}>
               {running ? <Loader2 size={15} className="animate-spin" /> : <Wand2 size={15} />} Process {tooMany ? trybeLeft : combos.length} {combos.length === 1 ? 'video' : 'videos'}
             </button>
-            {running && <><span className="text-[12.5px]" style={soft}>{running}. Keep this tab open.</span><button onClick={() => { stop.current = true }} className="text-[12.5px] font-semibold underline" style={{ color: RED }}>Stop</button></>}
+            {running && <><span className="text-[13px]" style={soft}>{running}. Keep this tab open.</span><button onClick={() => { stop.current = true }} className="text-[13px] font-semibold underline" style={{ color: RED }}>Stop</button></>}
           </div>
         </div>
       )}
-      {!ready && <p className="text-[12.5px] inline-flex items-center gap-1.5" style={soft}><Film size={13} /> {clips.hook.length > 0 && clips.body.length > 0 ? `${voiceCount === 1 ? 'One clip is' : `${voiceCount} clips are`} marked Voice and play over B-roll: add at least one B-roll clip to start.` : voiceover ? 'Add at least one hook, one body and one B-roll clip to start. CTAs are optional.' : 'Add at least one hook and one body to start. CTAs and B-roll are optional. A voice clip needs B-roll to play over.'}</p>}
+      {!ready && <p className="text-[13px] inline-flex items-center gap-1.5" style={soft}><Film size={13} /> {clips.hook.length > 0 && clips.body.length > 0 ? `${voiceCount === 1 ? 'One clip is' : `${voiceCount} clips are`} marked Voice and play over B-roll: add at least one B-roll clip to start.` : voiceover ? 'Add at least one hook, one body and one B-roll clip to start. CTAs are optional.' : 'Add at least one hook and one body to start. CTAs and B-roll are optional. A voice clip needs B-roll to play over.'}</p>}
       {result && (
         <div className="text-[13px] space-y-1">
           <p style={{ color: result.added ? 'var(--text)' : RED }}>{result.added ? `${result.clips} ${result.clips === 1 ? 'clip is' : 'clips are'} in line to be edited, then ${result.added} ${result.added === 1 ? 'video is' : 'videos are'} put together from them. Each shows below as it goes` : 'Nothing was made'}{result.skipped ? `; ${result.skipped} not made, no TRYBE ad edits left` : ''}.</p>
           {/* ONE LONG TAKE AS ONE VIDEO (Labs): said only when it really happened. */}
-          {!!result.longTakes && <p className="text-[12.5px]" style={{ color: 'var(--text)' }}>{result.longTakes === result.added ? (result.added === 1 ? 'It is' : `All ${result.added} are`) : `${result.longTakes} of them ${result.longTakes === 1 ? 'is' : 'are'}`} edited from your long take as one video: the last good try of each line kept whole, cut only between lines, with B-roll under the lines it shows (Labs).</p>}
-          {result.apart && <p className="text-[12.5px]" style={{ color: /too little/.test(result.apart) ? AMBER : 'var(--text-3)' }}>{result.apart}</p>}
-          {result.failed.length > 0 && <ul className="text-[12.5px] space-y-0.5" style={{ color: RED }}>{result.failed.map((t) => <li key={t}>{t}</li>)}</ul>}
+          {!!result.longTakes && <p className="text-[13px]" style={{ color: 'var(--text)' }}>{result.longTakes === result.added ? (result.added === 1 ? 'It is' : `All ${result.added} are`) : `${result.longTakes} of them ${result.longTakes === 1 ? 'is' : 'are'}`} edited from your long take as one video: the last good try of each line kept whole, cut only between lines, with B-roll under the lines it shows (Labs).</p>}
+          {result.apart && <p className="text-[13px]" style={{ color: /too little/.test(result.apart) ? AMBER : 'var(--text-3)' }}>{result.apart}</p>}
+          {result.failed.length > 0 && <ul className="text-[13px] space-y-0.5" style={{ color: RED }}>{result.failed.map((t) => <li key={t}>{t}</li>)}</ul>}
         </div>
       )}
     </div>

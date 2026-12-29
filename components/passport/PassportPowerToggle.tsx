@@ -56,13 +56,13 @@ export default function PassportPowerToggle({ onChange }: { onChange?: (enabled:
 
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
-          <h2 className="text-[16px] font-bold" style={{ color: 'var(--text)' }}>Passport Links</h2>
-          <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full"
+          <h2 className="text-[16px] font-semibold" style={{ color: 'var(--text)' }}>Passport Links</h2>
+          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
             style={enabled ? { background: 'rgba(52,199,89,0.18)', color: '#34c759' } : { background: 'var(--surface-2)', color: 'var(--text-faint)' }}>
             {loading ? '…' : enabled ? 'On' : 'Off'}
           </span>
         </div>
-        <p className="text-[12.5px] mt-0.5" style={{ color: 'var(--text-3)' }}>
+        <p className="text-[13px] mt-0.5" style={{ color: 'var(--text-3)' }}>
           {enabled
             ? 'Every link you make geo-routes each visitor to their own country’s Amazon and earns there.'
             : 'Turn on to route every link by country. Off, MVP uses whatever else you have set (Geniuslink or a plain tag).'}

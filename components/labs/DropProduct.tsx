@@ -60,9 +60,9 @@ export default function DropProduct({ asin }: { asin: string }) {
         {p.imageUrl ? <img src={p.imageUrl} alt="" className="max-w-full max-h-full object-contain" /> : <PackageSearch size={18} style={{ color: 'var(--text-3)' }} />}
       </div>
       <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: 'var(--text-2)' }}>Is this the product in your video?</p>
-        <p className="text-[12.5px] font-medium leading-snug line-clamp-2" style={{ color: 'var(--text)' }}>{p.title || key}</p>
-        <p className="text-[11.5px] mt-0.5 flex flex-wrap gap-x-2" style={{ color: 'var(--text-2)' }}>
+        <p className="text-[11px] font-semibold " style={{ color: 'var(--text-2)' }}>Is this the product in your video?</p>
+        <p className="text-[13px] font-medium leading-snug line-clamp-2" style={{ color: 'var(--text)' }}>{p.title || key}</p>
+        <p className="text-[12px] mt-0.5 flex flex-wrap gap-x-2" style={{ color: 'var(--text-2)' }}>
           <span className="font-mono">{key}</span>
           {p.price && <span>{p.price}</span>}
           {p.rating && <span>{p.rating}</span>}

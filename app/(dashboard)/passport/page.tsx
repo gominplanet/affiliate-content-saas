@@ -160,7 +160,7 @@ export default function PassportPage() {
           <TriangleAlert size={15} className="mt-0.5 shrink-0" style={{ color: '#DC2626' }} />
           <div>
             <p className="text-[13px] font-semibold" style={{ color: 'var(--text)' }}>Click data did not load</p>
-            <p className="text-[12.5px] mt-0.5 leading-relaxed" style={{ color: 'var(--text-3)' }}>{loadError}</p>
+            <p className="text-[13px] mt-0.5 leading-relaxed" style={{ color: 'var(--text-3)' }}>{loadError}</p>
             <button
               onClick={() => void load(days, group)}
               className="mt-2 text-[12px] font-semibold underline underline-offset-2"
@@ -221,7 +221,7 @@ export default function PassportPage() {
       <div className="flex items-center gap-2 mb-5">
         {[7, 30, 90].map((d) => (
           <button key={d} onClick={() => setDays(d)}
-            className={`px-3 py-1.5 rounded-lg text-[12.5px] font-medium border transition-colors ${days === d ? 'border-[#7C3AED] text-[#7C3AED] bg-[#7C3AED]/10' : 'border-[var(--border-2)] text-[var(--text-3)]'}`}>
+            className={`px-3 py-1.5 rounded-lg text-[13px] font-medium border transition-colors ${days === d ? 'border-[#7C3AED] text-[#7C3AED] bg-[#7C3AED]/10' : 'border-[var(--border-2)] text-[var(--text-3)]'}`}>
             Last {d} days
           </button>
         ))}
@@ -263,7 +263,7 @@ export default function PassportPage() {
           {/* Trend */}
           <div className="card p-4 mb-5">
             <div className="flex items-center gap-2 mb-3" style={{ color: 'var(--accent)' }}>
-              <TrendingUp size={15} /><span className="text-[11px] uppercase tracking-wide font-semibold" style={{ color: 'var(--text-faint)' }}>Clicks over time</span>
+              <TrendingUp size={15} /><span className="text-[11px] font-semibold" style={{ color: 'var(--text-faint)' }}>Clicks over time</span>
             </div>
             <div className="flex items-end gap-[3px] h-24">
               {data!.byDay.map((d) => (
@@ -279,7 +279,7 @@ export default function PassportPage() {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 mb-5">
             {/* By country */}
             <div className="card p-4">
-              <p className="text-[11px] uppercase tracking-wide font-semibold mb-3" style={{ color: 'var(--text-faint)' }}>Clicks by country</p>
+              <p className="text-[11px] font-semibold mb-3" style={{ color: 'var(--text-faint)' }}>Clicks by country</p>
               <div className="space-y-2">
                 {data!.byCountry.slice(0, 10).map((c) => (
                   <div key={c.country} className="flex items-center gap-2">
@@ -295,11 +295,11 @@ export default function PassportPage() {
 
             {/* Top products */}
             <div className="card p-4">
-              <p className="text-[11px] uppercase tracking-wide font-semibold mb-3" style={{ color: 'var(--text-faint)' }}>Top products</p>
+              <p className="text-[11px] font-semibold mb-3" style={{ color: 'var(--text-faint)' }}>Top products</p>
               <div className="space-y-2">
                 {data!.topProducts.map((p) => (
                   <div key={p.code} className="flex items-center gap-2">
-                    <span className="text-[12.5px] flex-1 min-w-0 truncate" style={{ color: 'var(--text)' }} title={p.label || p.asin || p.code}>{p.label || p.asin || p.code}</span>
+                    <span className="text-[13px] flex-1 min-w-0 truncate" style={{ color: 'var(--text)' }} title={p.label || p.asin || p.code}>{p.label || p.asin || p.code}</span>
                     {p.kind === 'link' && (
                       /* Not an Amazon product. Listing a blog post or a brand
                          page unlabelled under "Top products" is how a chart
@@ -318,7 +318,7 @@ export default function PassportPage() {
             {/* Which Amazon store the click was routed to (the geo-routing at work). */}
             <div className="card p-4">
               <div className="flex items-center gap-2 mb-3" style={{ color: '#0a84ff' }}>
-                <Store size={14} /><span className="text-[11px] uppercase tracking-wide font-semibold" style={{ color: 'var(--text-faint)' }}>Sent to Amazon store</span>
+                <Store size={14} /><span className="text-[11px] font-semibold" style={{ color: 'var(--text-faint)' }}>Sent to Amazon store</span>
               </div>
               {(data!.byMarketplace && data!.byMarketplace.length > 0) ? (
                 <div className="space-y-2">
@@ -332,13 +332,13 @@ export default function PassportPage() {
                     </div>
                   ))}
                 </div>
-              ) : <p className="text-[12.5px]" style={{ color: 'var(--text-faint)' }}>No store data yet.</p>}
+              ) : <p className="text-[13px]" style={{ color: 'var(--text-faint)' }}>No store data yet.</p>}
             </div>
 
             {/* Devices + browsers (from the visitor's user-agent). */}
             <div className="card p-4">
               <div className="flex items-center gap-2 mb-3" style={{ color: '#34c759' }}>
-                <Smartphone size={14} /><span className="text-[11px] uppercase tracking-wide font-semibold" style={{ color: 'var(--text-faint)' }}>Devices &amp; browsers</span>
+                <Smartphone size={14} /><span className="text-[11px] font-semibold" style={{ color: 'var(--text-faint)' }}>Devices &amp; browsers</span>
               </div>
               {(data!.byDevice && data!.byDevice.length > 0) ? (
                 <>
@@ -359,7 +359,7 @@ export default function PassportPage() {
                     </div>
                   )}
                 </>
-              ) : <p className="text-[12.5px]" style={{ color: 'var(--text-faint)' }}>Device data starts logging on new clicks.</p>}
+              ) : <p className="text-[13px]" style={{ color: 'var(--text-faint)' }}>Device data starts logging on new clicks.</p>}
               {/* What this panel does NOT account for, in words. "Unknown" used
                   to sit in the list beside Chrome and Safari as though it were a
                   browser someone chose; on one account that was 329 of 453
@@ -374,7 +374,7 @@ export default function PassportPage() {
           {/* By source */}
           {data!.bySource.length > 0 && (
             <div className="card p-4">
-              <p className="text-[11px] uppercase tracking-wide font-semibold mb-3" style={{ color: 'var(--text-faint)' }}>Where clicks came from</p>
+              <p className="text-[11px] font-semibold mb-3" style={{ color: 'var(--text-faint)' }}>Where clicks came from</p>
               <div className="flex flex-wrap gap-2">
                 {data!.bySource.map((s) => (
                   <span key={s.source} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[12px]" style={{ background: 'var(--surface-2)', color: 'var(--text-soft)' }}>
@@ -395,8 +395,8 @@ export default function PassportPage() {
 function Stat({ icon, label, value, sub, accent, truncate }: { icon: React.ReactNode; label: string; value: string; sub?: string; accent: string; truncate?: boolean }) {
   return (
     <div className="card p-4">
-      <div className="flex items-center gap-2 mb-1.5" style={{ color: accent }}>{icon}<span className="text-[11px] uppercase tracking-wide font-semibold" style={{ color: 'var(--text-faint)' }}>{label}</span></div>
-      <p className={`text-[18px] font-extrabold ${truncate ? 'truncate' : ''}`} style={{ color: 'var(--text)' }} title={truncate ? value : undefined}>{value}</p>
+      <div className="flex items-center gap-2 mb-1.5" style={{ color: accent }}>{icon}<span className="text-[11px] font-semibold" style={{ color: 'var(--text-faint)' }}>{label}</span></div>
+      <p className={`text-[18px] font-semibold ${truncate ? 'truncate' : ''}`} style={{ color: 'var(--text)' }} title={truncate ? value : undefined}>{value}</p>
       {sub ? <p className="text-[11px] mt-0.5" style={{ color: 'var(--text-faint)' }}>{sub}</p> : null}
     </div>
   )

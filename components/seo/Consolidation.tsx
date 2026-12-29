@@ -94,10 +94,10 @@ export default function ConsolidationCard() {
   const row = (c: Payload['candidates'][number]) => (
     <div key={c.id} className="rounded-lg px-2.5 py-2" style={{ background: 'var(--surface-2)' }}>
       <div className="flex items-center gap-2">
-        <span className="text-[10.5px] font-semibold uppercase tracking-wide flex-shrink-0" style={{ color: weaknessTone[c.weakness] }}>
+        <span className="text-[11px] font-semibold flex-shrink-0" style={{ color: weaknessTone[c.weakness] }}>
           {weaknessLabel[c.weakness]}
         </span>
-        <span className="text-[12.5px] truncate flex-1" style={{ color: 'var(--text)' }}>{c.title}</span>
+        <span className="text-[13px] truncate flex-1" style={{ color: 'var(--text)' }}>{c.title}</span>
         {c.impressions > 0 && (
           <span className="text-[11px] flex-shrink-0 tabular-nums" style={{ color: 'var(--text-faint)' }}>
             {c.impressions.toLocaleString()} shown
@@ -109,7 +109,7 @@ export default function ConsolidationCard() {
           </a>
         )}
       </div>
-      <p className="text-[11.5px] mt-1 leading-relaxed" style={{ color: 'var(--text-soft)' }}>{c.reason}</p>
+      <p className="text-[12px] mt-1 leading-relaxed" style={{ color: 'var(--text-soft)' }}>{c.reason}</p>
     </div>
   )
 
@@ -118,9 +118,9 @@ export default function ConsolidationCard() {
       <div className="flex items-start gap-2.5">
         <Layers size={16} style={{ color: 'var(--text-faint)', marginTop: 2 }} />
         <div className="flex-1 min-w-0">
-          <h3 className="text-[13.5px] font-semibold" style={{ color: 'var(--text)' }}>Posts that are not earning their place</h3>
+          <h3 className="text-[13px] font-semibold" style={{ color: 'var(--text)' }}>Posts that are not earning their place</h3>
           {data.note && (
-            <p className="text-[12.5px] mt-1 leading-relaxed" style={{ color: 'var(--text-soft)' }}>{data.note}</p>
+            <p className="text-[13px] mt-1 leading-relaxed" style={{ color: 'var(--text-soft)' }}>{data.note}</p>
           )}
         </div>
       </div>
@@ -131,7 +131,7 @@ export default function ConsolidationCard() {
       {data.velocity?.note && (
         <div className="mt-3 rounded-xl p-3 flex items-start gap-2" style={{ background: 'var(--surface-2)' }}>
           <Gauge size={14} style={{ color: 'var(--text-faint)', marginTop: 2, flexShrink: 0 }} />
-          <p className="text-[12.5px] leading-relaxed" style={{ color: 'var(--text-soft)' }}>{data.velocity.note}</p>
+          <p className="text-[13px] leading-relaxed" style={{ color: 'var(--text-soft)' }}>{data.velocity.note}</p>
         </div>
       )}
 
@@ -140,7 +140,7 @@ export default function ConsolidationCard() {
           redirecting or undoing, which is what makes it the place to start. */}
       {wins.length > 0 && (
         <div className="mt-4">
-          <p className="text-[11.5px] font-semibold uppercase tracking-wide mb-1.5" style={{ color: '#1c7a35' }}>
+          <p className="text-[12px] font-semibold mb-1.5" style={{ color: '#1c7a35' }}>
             Start here: rewrite the title
           </p>
           <p className="text-[12px] mb-2 leading-relaxed" style={{ color: 'var(--text-soft)' }}>
@@ -165,7 +165,7 @@ export default function ConsolidationCard() {
 
       {data.groups.length > 0 && (
         <div className="mt-4">
-          <p className="text-[11.5px] font-semibold uppercase tracking-wide mb-1.5" style={{ color: 'var(--text-faint)' }}>
+          <p className="text-[12px] font-semibold mb-1.5" style={{ color: 'var(--text-faint)' }}>
             Same subject, more than once
           </p>
           <p className="text-[12px] mb-2 leading-relaxed" style={{ color: 'var(--text-soft)' }}>
@@ -189,7 +189,7 @@ export default function ConsolidationCard() {
 
       {merges.length > 0 && (
         <div className="mt-4">
-          <p className="text-[11.5px] font-semibold uppercase tracking-wide mb-1.5" style={{ color: 'var(--text-faint)' }}>
+          <p className="text-[12px] font-semibold mb-1.5" style={{ color: 'var(--text-faint)' }}>
             Then: merge or drop
           </p>
           <p className="text-[12px] mb-2 leading-relaxed" style={{ color: 'var(--text-soft)' }}>

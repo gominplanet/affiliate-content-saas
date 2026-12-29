@@ -354,13 +354,13 @@ function SiteRow({
                 {site.label}
               </p>
               {site.isDefault && (
-                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-[#7C3AED]/15 text-[#7C3AED]">
+                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#7C3AED]/15 text-[#7C3AED]">
                   <Star size={9} /> Default
                 </span>
               )}
               {site.paused && (
                 <span
-                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-[#ff9500]/15 text-[#ff9500]"
+                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#ff9500]/15 text-[#ff9500]"
                   title="Over your plan's site limit. Kept connected but not publishing. Star it to make it active, or upgrade to Pro."
                 >
                   <PauseCircle size={9} /> Paused
@@ -680,25 +680,25 @@ function AddSiteModal({
           <details open className="mb-4 rounded-xl border border-[#7C3AED]/20 bg-[#7C3AED]/5 p-4">
             <summary className="text-xs font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] cursor-pointer select-none flex items-center justify-between gap-2">
               <span>How to get a Connection Token (30 sec)</span>
-              <span className="text-[10px] uppercase tracking-wider text-[#86868b]">click to expand/collapse</span>
+              <span className="text-[10px] text-[#86868b]">click to expand/collapse</span>
             </summary>
             <ol className="mt-3 flex flex-col gap-2 text-[11px] text-[#6e6e73] dark:text-[#ebebf0] leading-relaxed">
               <li className="flex items-start gap-2">
-                <span className="w-4 h-4 rounded-full bg-[#7C3AED]/10 text-[#7C3AED] text-[10px] font-bold flex items-center justify-center flex-shrink-0 mt-0.5">1</span>
+                <span className="w-4 h-4 rounded-full bg-[#7C3AED]/10 text-[#7C3AED] text-[10px] font-semibold flex items-center justify-center flex-shrink-0 mt-0.5">1</span>
                 <span>Log in to <strong>wp-admin</strong> on the WordPress site you want to add.</span>
               </li>
               <li className="flex items-start gap-2">
-                <span className="w-4 h-4 rounded-full bg-[#7C3AED]/10 text-[#7C3AED] text-[10px] font-bold flex items-center justify-center flex-shrink-0 mt-0.5">2</span>
+                <span className="w-4 h-4 rounded-full bg-[#7C3AED]/10 text-[#7C3AED] text-[10px] font-semibold flex items-center justify-center flex-shrink-0 mt-0.5">2</span>
                 <span>
                   In the left sidebar, click <strong>MVP Affiliate</strong>. (If you don&apos;t see it: install the plugin first: <a href="/api/download/plugin" className="text-[#7C3AED] hover:underline">download mvpaffiliate-platform.zip</a> → Plugins → Add New → Upload Plugin → Activate.)
                 </span>
               </li>
               <li className="flex items-start gap-2">
-                <span className="w-4 h-4 rounded-full bg-[#7C3AED]/10 text-[#7C3AED] text-[10px] font-bold flex items-center justify-center flex-shrink-0 mt-0.5">3</span>
+                <span className="w-4 h-4 rounded-full bg-[#7C3AED]/10 text-[#7C3AED] text-[10px] font-semibold flex items-center justify-center flex-shrink-0 mt-0.5">3</span>
                 <span>Click <strong>Generate Connection Token</strong> → copy the long string that appears.</span>
               </li>
               <li className="flex items-start gap-2">
-                <span className="w-4 h-4 rounded-full bg-[#7C3AED]/10 text-[#7C3AED] text-[10px] font-bold flex items-center justify-center flex-shrink-0 mt-0.5">4</span>
+                <span className="w-4 h-4 rounded-full bg-[#7C3AED]/10 text-[#7C3AED] text-[10px] font-semibold flex items-center justify-center flex-shrink-0 mt-0.5">4</span>
                 <span>Paste it below and click Connect site.</span>
               </li>
             </ol>
@@ -717,31 +717,31 @@ function AddSiteModal({
           <details open className="mb-4 rounded-xl border border-[#7C3AED]/20 bg-[#7C3AED]/5 p-4">
           <summary className="text-xs font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] cursor-pointer select-none flex items-center justify-between gap-2">
             <span>How to get an Application Password (1 min)</span>
-            <span className="text-[10px] uppercase tracking-wider text-[#86868b]">click to expand/collapse</span>
+            <span className="text-[10px] text-[#86868b]">click to expand/collapse</span>
           </summary>
           <ol className="mt-3 flex flex-col gap-2 text-[11px] text-[#6e6e73] dark:text-[#ebebf0] leading-relaxed">
             <li className="flex items-start gap-2">
-              <span className="w-4 h-4 rounded-full bg-[#7C3AED]/10 text-[#7C3AED] text-[10px] font-bold flex items-center justify-center flex-shrink-0 mt-0.5">1</span>
+              <span className="w-4 h-4 rounded-full bg-[#7C3AED]/10 text-[#7C3AED] text-[10px] font-semibold flex items-center justify-center flex-shrink-0 mt-0.5">1</span>
               <span>Log in to your WordPress site as an admin user.</span>
             </li>
             <li className="flex items-start gap-2">
-              <span className="w-4 h-4 rounded-full bg-[#7C3AED]/10 text-[#7C3AED] text-[10px] font-bold flex items-center justify-center flex-shrink-0 mt-0.5">2</span>
+              <span className="w-4 h-4 rounded-full bg-[#7C3AED]/10 text-[#7C3AED] text-[10px] font-semibold flex items-center justify-center flex-shrink-0 mt-0.5">2</span>
               <span>
                 Go to <strong>Users → Profile</strong> in the left sidebar (or click the link below once you&apos;ve typed your Site URL).
               </span>
             </li>
             <li className="flex items-start gap-2">
-              <span className="w-4 h-4 rounded-full bg-[#7C3AED]/10 text-[#7C3AED] text-[10px] font-bold flex items-center justify-center flex-shrink-0 mt-0.5">3</span>
+              <span className="w-4 h-4 rounded-full bg-[#7C3AED]/10 text-[#7C3AED] text-[10px] font-semibold flex items-center justify-center flex-shrink-0 mt-0.5">3</span>
               <span>Scroll down to the <strong>Application Passwords</strong> section (near the bottom).</span>
             </li>
             <li className="flex items-start gap-2">
-              <span className="w-4 h-4 rounded-full bg-[#7C3AED]/10 text-[#7C3AED] text-[10px] font-bold flex items-center justify-center flex-shrink-0 mt-0.5">4</span>
+              <span className="w-4 h-4 rounded-full bg-[#7C3AED]/10 text-[#7C3AED] text-[10px] font-semibold flex items-center justify-center flex-shrink-0 mt-0.5">4</span>
               <span>
                 Type a name like <code className="px-1 py-0.5 rounded bg-white/60 dark:bg-white/10 text-[10px]">MVP Affiliate</code> in the &ldquo;New Application Password Name&rdquo; box → click <strong>Add New Application Password</strong>.
               </span>
             </li>
             <li className="flex items-start gap-2">
-              <span className="w-4 h-4 rounded-full bg-[#7C3AED]/10 text-[#7C3AED] text-[10px] font-bold flex items-center justify-center flex-shrink-0 mt-0.5">5</span>
+              <span className="w-4 h-4 rounded-full bg-[#7C3AED]/10 text-[#7C3AED] text-[10px] font-semibold flex items-center justify-center flex-shrink-0 mt-0.5">5</span>
               <span>
                 WordPress shows a 24-character password ONCE. Copy it (spaces are fine) and paste below.
               </span>

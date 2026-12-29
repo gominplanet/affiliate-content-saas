@@ -32,11 +32,11 @@ export default function AmazonSocialPage() {
           <header className="mb-8">
             <div className="flex items-center gap-2 mb-3">
               <Share2 size={14} className="text-[#d97706]" />
-              <span className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-soft)' }}>
+              <span className="text-[11px] font-semibold " style={{ color: 'var(--text-soft)' }}>
                 Share · Social designs
               </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight mb-2" style={{ color: 'var(--text)' }}>
+            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight mb-2" style={{ color: 'var(--text)' }}>
               One design, three networks
             </h1>
             <p className="text-sm max-w-2xl" style={{ color: 'var(--text-soft)' }}>

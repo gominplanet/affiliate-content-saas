@@ -450,7 +450,7 @@ export default function EpcLibraryPanel({ tier }: { tier?: Tier | null }) {
                 )}
                 <button onClick={scan} disabled={scanning || apiLoading}
                   title="Fallback: scrape the on-screen grid (slower and can miss/duplicate). Prefer 'Load all from Amazon'."
-                  className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-[12.5px] font-medium border disabled:opacity-70"
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-[13px] font-medium border disabled:opacity-70"
                   style={{ borderColor: 'var(--border)', color: 'var(--text-soft)', background: 'var(--surface)' }}>
                   {scanning ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
                   {scanning ? 'Scanning…' : 'Scan grid (fallback)'}
@@ -506,7 +506,7 @@ export default function EpcLibraryPanel({ tier }: { tier?: Tier | null }) {
         return (
           <div className="mb-4 rounded-lg px-3.5 py-2.5 flex items-center justify-between gap-3 flex-wrap"
             style={{ background: 'rgba(255,149,0,0.10)', border: '1px solid rgba(255,149,0,0.30)' }}>
-            <span className="text-[12.5px]" style={{ color: 'var(--text-soft)' }}>
+            <span className="text-[13px]" style={{ color: 'var(--text-soft)' }}>
               <b style={{ color: '#b45309' }}>Catalogue is due for a refresh.</b>{' '}
               Last updated {when}. MVP refreshes every 48 hours. Run “Load all from Amazon” to bring it current.
             </span>
@@ -539,7 +539,7 @@ export default function EpcLibraryPanel({ tier }: { tier?: Tier | null }) {
         {isAdmin && total > 0 && (
           <button onClick={fillImages} disabled={filling}
             title="Fetch the image, sales rank, monthly sales and price history for any card still missing them (skips ones already filled)."
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-[12.5px] font-medium border disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-[13px] font-medium border disabled:opacity-60"
             style={{ borderColor: 'var(--border)', color: 'var(--text-soft)' }}>
             {filling ? <Loader2 size={13} className="animate-spin" /> : <ImageIcon size={13} />}
             {filling ? (fillMsg || 'Filling…') : 'Fill in details'}
@@ -549,7 +549,7 @@ export default function EpcLibraryPanel({ tier }: { tier?: Tier | null }) {
           <div ref={cleanupRef} className="relative">
             <button onClick={openCleanup} disabled={cleaning}
               title="Trim the library to what's live. EPC cards show no end date, so this uses the last time SCOUT saw each product: anything not seen in a while has likely dropped out of EPC."
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-[12.5px] font-medium border disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-[13px] font-medium border disabled:opacity-60"
               style={{ borderColor: 'var(--border)', color: 'var(--text-soft)' }}>
               {cleaning ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
               {cleaning ? 'Working…' : 'Clean up'}
@@ -557,17 +557,17 @@ export default function EpcLibraryPanel({ tier }: { tier?: Tier | null }) {
             {cleanupOpen && cleanupData && (
               <div className="mvp-panel absolute right-0 top-full mt-2 z-50 w-[320px] max-w-[calc(100vw-2rem)] rounded-xl border p-3.5 shadow-xl">
                 <p className="text-[13px] font-semibold" style={{ color: 'var(--text)' }}>Trim the EPC library</p>
-                <p className="text-[11.5px] leading-relaxed mt-1" style={{ color: 'var(--text-soft)' }}>
+                <p className="text-[12px] leading-relaxed mt-1" style={{ color: 'var(--text-soft)' }}>
                   EPC cards don&rsquo;t show an end date, so we use the last time a scan saw each product. Do a full scan pass first so live products are freshly stamped, then remove the stragglers.
                 </p>
 
-                <p className="mt-3 text-[11px] font-semibold uppercase tracking-wide" style={{ color: 'var(--text-faint)' }}>Not seen in a scan for…</p>
+                <p className="mt-3 text-[11px] font-semibold " style={{ color: 'var(--text-faint)' }}>Not seen in a scan for…</p>
                 <div className="mt-1.5 flex flex-col gap-1.5">
                   {([30, 60, 90] as const).map((d) => {
                     const n = d === 30 ? cleanupData.stale.d30 : d === 60 ? cleanupData.stale.d60 : cleanupData.stale.d90
                     return (
                       <button key={d} onClick={() => runCleanup('stale', d)} disabled={cleaning || !n}
-                        className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-[12.5px] font-medium border transition-colors disabled:opacity-45"
+                        className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-[13px] font-medium border transition-colors disabled:opacity-45"
                         style={{ borderColor: 'var(--border)', color: 'var(--text)', background: 'var(--surface)' }}>
                         <span>{d}+ days</span>
                         <span style={{ color: n ? '#dc2626' : 'var(--text-faint)' }}>{n.toLocaleString()} to remove</span>
@@ -578,14 +578,14 @@ export default function EpcLibraryPanel({ tier }: { tier?: Tier | null }) {
 
                 {cleanupData.duplicates > 0 && (
                   <button onClick={() => runCleanup('duplicates')} disabled={cleaning}
-                    className="mt-2 w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-[12.5px] font-medium border disabled:opacity-45"
+                    className="mt-2 w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-[13px] font-medium border disabled:opacity-45"
                     style={{ borderColor: 'var(--border)', color: 'var(--text)', background: 'var(--surface)' }}>
                     <span>Collapse duplicate rows</span>
                     <span style={{ color: '#dc2626' }}>{cleanupData.duplicates.toLocaleString()}</span>
                   </button>
                 )}
 
-                <p className="mt-3 text-[10.5px] leading-relaxed" style={{ color: 'var(--text-faint)' }}>
+                <p className="mt-3 text-[11px] leading-relaxed" style={{ color: 'var(--text-faint)' }}>
                   {cleanupData.total.toLocaleString()} in library.
                   {cleanupData.newestScan ? ` Last scan ${new Date(cleanupData.newestScan).toLocaleDateString()}.` : ''}
                   {' '}Removing is safe: re-scan anytime to add anything back.
@@ -768,8 +768,8 @@ function EpcCard({ p, canBlog, amazonTag, passportEnabled, canRemove, onQuickPos
           ? <img loading="lazy" decoding="async" src={p.image_url} alt="" className="w-16 h-16 rounded-lg object-contain flex-shrink-0 bg-white" />
           : <div className="w-16 h-16 rounded-lg flex-shrink-0" style={{ background: 'rgb(var(--brand-rgb) / 0.08)' }} />}
         <div className="flex-1 min-w-0">
-          {p.brand && <div className="text-[10px] font-semibold uppercase tracking-wide truncate" style={{ color: 'var(--accent)' }}>{p.brand}</div>}
-          <p className="text-[12.5px] font-medium leading-snug line-clamp-2" style={{ color: 'var(--text)' }}>{p.title || p.asin}</p>
+          {p.brand && <div className="text-[10px] font-semibold truncate" style={{ color: 'var(--accent)' }}>{p.brand}</div>}
+          <p className="text-[13px] font-medium leading-snug line-clamp-2" style={{ color: 'var(--text)' }}>{p.title || p.asin}</p>
           <p className="text-[11px] mt-0.5" style={{ color: 'var(--text-soft)' }}>
             {p.price_cents != null ? `$${(p.price_cents / 100).toFixed(2)}` : ''}
             {p.rating != null ? <> · <Star size={9} className="inline -mt-0.5" style={{ color: '#ff9500' }} /> {p.rating}{p.review_count != null && p.review_count > 0 ? ` (${p.review_count >= 1000 ? `${Math.round(p.review_count / 1000)}k` : p.review_count.toLocaleString()})` : ''}</> : null}
@@ -794,7 +794,7 @@ function EpcCard({ p, canBlog, amazonTag, passportEnabled, canRemove, onQuickPos
         </div>
       )}
       <div className="px-3 pb-2 flex items-center gap-2 flex-wrap">
-        <span className="inline-flex items-baseline gap-1 px-2 py-1 rounded-md text-[12px] font-bold" style={{ background: 'rgba(52,199,89,0.12)', color: '#1f7a4d' }}>
+        <span className="inline-flex items-baseline gap-1 px-2 py-1 rounded-md text-[12px] font-semibold" style={{ background: 'rgba(52,199,89,0.12)', color: '#1f7a4d' }}>
           {p.epc_display || (p.epc_value != null ? `Up to $${p.epc_value.toFixed(2)}` : 'EPC n/a')}
         </span>
         {(() => { const d = dealBadge(p.deal_quality, p.discount_pct); return d
@@ -814,7 +814,7 @@ function EpcCard({ p, canBlog, amazonTag, passportEnabled, canRemove, onQuickPos
       {/* Get link — the standard associate link that earns EPC on offsite clicks. */}
       <div className="px-3 pb-2">
         <button onClick={copyLink} disabled={linking}
-          className="w-full inline-flex items-center justify-center gap-1.5 text-[11.5px] font-semibold rounded-lg py-1.5 border disabled:opacity-60"
+          className="w-full inline-flex items-center justify-center gap-1.5 text-[12px] font-semibold rounded-lg py-1.5 border disabled:opacity-60"
           style={{ borderColor: 'rgb(var(--brand-rgb) / 0.4)', color: 'var(--accent)', background: 'rgb(var(--brand-rgb) / 0.06)' }}
           title={passportEnabled
             ? 'Copy your Passport Link. Sends each visitor to their own country’s Amazon and tracks clicks'

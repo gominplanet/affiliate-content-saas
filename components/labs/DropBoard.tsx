@@ -139,11 +139,11 @@ const bgAllowed = () => { try { return window.localStorage.getItem('mvp_liftoff_
 const wakeBackground = async (inMinutes?: number) => (bgAllowed() ? setLiftoffAuto(true, inMinutes) : null)
 const has = (v: Vid, place: PlaceId) => v.places.includes(place)
 
-const field = 'w-full rounded-lg border px-2.5 py-1.5 text-[12.5px] bg-transparent font-normal'
+const field = 'w-full rounded-lg border px-2.5 py-1.5 text-[13px] bg-transparent font-normal'
 const fieldStyle = { borderColor: 'var(--border)', color: 'var(--text)' }
 const card = 'rounded-2xl border p-4 flex flex-col gap-3'
 const cardStyle = { borderColor: 'var(--border)', background: 'var(--surface)' }
-const label = 'flex flex-col gap-1 text-[11.5px] font-semibold'
+const label = 'flex flex-col gap-1 text-[12px] font-semibold'
 
 export default function DropBoard() {
   const [vids, setVids] = useState<Vid[]>([])
@@ -820,9 +820,9 @@ export default function DropBoard() {
 
   return (
     <div className="flex flex-col gap-5 max-w-4xl">
-      {loadError && <p className="rounded-lg px-3 py-2 text-[12.5px] text-red-700 bg-red-500/10 dark:text-red-300 dark:bg-red-400/15">{loadError}</p>}
+      {loadError && <p className="rounded-lg px-3 py-2 text-[13px] text-red-700 bg-red-500/10 dark:text-red-300 dark:bg-red-400/15">{loadError}</p>}
       {!available && (
-        <p className="rounded-lg px-3 py-2 text-[12.5px] flex items-start gap-2 text-amber-700 bg-amber-500/15 dark:text-amber-300 dark:bg-amber-400/15">
+        <p className="rounded-lg px-3 py-2 text-[13px] flex items-start gap-2 text-amber-700 bg-amber-500/15 dark:text-amber-300 dark:bg-amber-400/15">
           <AlertTriangle size={14} className="shrink-0 mt-0.5" /> {needs || 'Drop needs migration 436 in the database first.'}
         </p>
       )}
@@ -832,13 +832,13 @@ export default function DropBoard() {
 
       {/* ── the setup, done once ───────────────────────────────────────────── */}
       {!loaded ? (
-        <p className="inline-flex items-center gap-2 text-[12.5px]" style={{ color: 'var(--text-2)' }}><Loader2 size={13} className="animate-spin" /> Reading your setup</p>
+        <p className="inline-flex items-center gap-2 text-[13px]" style={{ color: 'var(--text-2)' }}><Loader2 size={13} className="animate-spin" /> Reading your setup</p>
       ) : showSetup ? (
         <DropSetup plans={plans} settings={settings} why={whyNot} onSave={saveSetup} onClose={() => setSetupOpen(false)} first={!plans.settings} />
       ) : (
         <section data-tour="dr-setup" className="rounded-2xl border px-4 py-3 flex flex-col sm:flex-row sm:items-start gap-3" style={cardStyle}>
-          <div className="min-w-0 flex-1 grid gap-1.5 text-[12.5px]">
-            <p className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: 'var(--text-2)' }}>Your setup</p>
+          <div className="min-w-0 flex-1 grid gap-1.5 text-[13px]">
+            <p className="text-[11px] font-semibold " style={{ color: 'var(--text-2)' }}>Your setup</p>
             <p className="min-w-0" style={{ color: 'var(--text)' }}><span className="font-semibold">Long videos:</span> <span style={{ color: 'var(--text-2)' }}>{planLine('long')}</span></p>
             <p className="min-w-0" style={{ color: 'var(--text)' }}><span className="font-semibold">Vertical videos:</span> <span style={{ color: 'var(--text-2)' }}>{planLine('vertical')}</span></p>
             {plans.long.includes('liftoff') && (
@@ -855,7 +855,7 @@ export default function DropBoard() {
             )}
           </div>
           <button type="button" onClick={() => setSetupOpen(true)}
-            className="inline-flex items-center gap-1.5 self-start rounded-lg border px-3 py-1.5 text-[12.5px] font-semibold" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>
+            className="inline-flex items-center gap-1.5 self-start rounded-lg border px-3 py-1.5 text-[13px] font-semibold" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>
             <Settings2 size={13} /> Change setup
           </button>
         </section>
@@ -873,7 +873,7 @@ export default function DropBoard() {
           <>
             <span className="rounded-full p-3" style={{ background: 'rgba(14,165,164,0.12)', color: TEAL }}><UploadCloud size={24} /></span>
             <p className="text-[15px] font-semibold mt-1" style={{ color: 'var(--text)' }}>Drop your finished videos here</p>
-            <p className="text-[12.5px] max-w-md" style={{ color: 'var(--text-2)' }}>
+            <p className="text-[13px] max-w-md" style={{ color: 'var(--text-2)' }}>
               Each one follows your setup. Long videos are prepared while you check them: the product, thumbnail, title and time are on each card. Press Launch once. Up to {DROP_MAX} at a time.
             </p>
             <button type="button" onClick={() => inputRef.current?.click()}
@@ -884,11 +884,11 @@ export default function DropBoard() {
         ) : (
           <>
             <UploadCloud size={18} style={{ color: TEAL }} className="shrink-0" />
-            <p className="text-[12.5px] min-w-0 flex-1" style={{ color: 'var(--text-2)' }}>
+            <p className="text-[13px] min-w-0 flex-1" style={{ color: 'var(--text-2)' }}>
               {vids.length} of {DROP_MAX} videos. Drop more here.
             </p>
             <button type="button" onClick={() => inputRef.current?.click()} disabled={vids.length >= DROP_MAX || launching}
-              className="inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-[12.5px] font-semibold disabled:opacity-50" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>
+              className="inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-[13px] font-semibold disabled:opacity-50" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>
               <Plus size={13} /> Add
             </button>
           </>
@@ -915,24 +915,24 @@ export default function DropBoard() {
                     <figure className="shrink-0 flex flex-col gap-0.5">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={li.thumbnail_url} alt={`Thumbnail for ${li.title || v.name}`} className="aspect-video w-[112px] sm:w-[148px] rounded-lg object-cover" style={{ background: 'var(--surface-2)' }} />
-                      <figcaption className="text-[10.5px]" style={{ color: 'var(--text-2)' }}>{li.thumbnail_source === 'creator' ? 'Your own thumbnail' : 'Built in your look'}</figcaption>
+                      <figcaption className="text-[11px]" style={{ color: 'var(--text-2)' }}>{li.thumbnail_source === 'creator' ? 'Your own thumbnail' : 'Built in your look'}</figcaption>
                     </figure>
                   ) : (
                     <DropThumb file={v.file} src={v.url} vertical={v.kind === 'vertical'} label={v.name} />
                   )}
                   <div className="min-w-0 flex-1 flex flex-col gap-1">
                     <div className="flex items-start gap-2">
-                      <p className="text-[13.5px] font-semibold line-clamp-2 break-words min-w-0 flex-1" style={{ color: 'var(--text)' }} title={li?.title || v.name}>{li?.title || v.name}</p>
+                      <p className="text-[13px] font-semibold line-clamp-2 break-words min-w-0 flex-1" style={{ color: 'var(--text)' }} title={li?.title || v.name}>{li?.title || v.name}</p>
                       <button type="button" aria-label={`Remove ${v.name}`} disabled={launching || v.up === 'uploading' || v.adding}
                         onClick={() => void removeVid(v)}
                         className="rounded-lg p-1 -mt-1 -mr-1 disabled:opacity-40" style={{ color: 'var(--text-2)' }}><X size={15} /></button>
                     </div>
                     {li && tone && (
-                      <span className={`self-start inline-flex items-center gap-1 rounded-md px-1.5 py-px text-[10.5px] font-semibold ${TONE[tone].cls}`}>
+                      <span className={`self-start inline-flex items-center gap-1 rounded-md px-1.5 py-px text-[11px] font-semibold ${TONE[tone].cls}`}>
                         {tone === 'busy' && <Loader2 size={9} className="animate-spin" />}Liftoff: {itemProgressLabel({ ...li, state: li.state as ItemState })}
                       </span>
                     )}
-                    <p className="text-[11.5px] tabular-nums break-words" style={{ color: 'var(--text-2)' }}>
+                    <p className="text-[12px] tabular-nums break-words" style={{ color: 'var(--text-2)' }}>
                       <span className="rounded-md px-1.5 py-px mr-1.5 font-semibold" style={{ background: 'var(--surface-2)', color: 'var(--text)' }}>{v.kind === 'vertical' ? 'Vertical' : 'Long'}</span>
                       {v.width && v.height ? `${v.width}×${v.height}` : 'frame size not read, treated as long'}
                       {v.duration ? ` · ${clock(v.duration)}` : ''} · {mb(v.size)}{li?.title ? ` · ${v.name}` : ''}
@@ -942,7 +942,7 @@ export default function DropBoard() {
                         <div className="h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--surface-2)' }}>
                           <div className="h-full rounded-full transition-[width]" style={{ width: `${v.up === 'failed' ? 100 : pct}%`, background: v.up === 'failed' ? '#EF4444' : TEAL }} />
                         </div>
-                        <p className={`text-[11.5px] tabular-nums ${v.up === 'failed' ? 'text-red-700 dark:text-red-300' : ''}`} style={v.up === 'failed' ? undefined : { color: 'var(--text-2)' }}>
+                        <p className={`text-[12px] tabular-nums ${v.up === 'failed' ? 'text-red-700 dark:text-red-300' : ''}`} style={v.up === 'failed' ? undefined : { color: 'var(--text-2)' }}>
                           {v.up === 'failed' ? `Not uploaded: ${v.error}` : v.up === 'waiting' ? 'Waiting to upload' : pct >= 100 ? 'Uploaded, saving it to the drop' : `Uploading ${pct}% · ${mb(v.sent)} of ${mb(v.size)}`}
                         </p>
                       </div>
@@ -950,12 +950,12 @@ export default function DropBoard() {
                       // A WAY BACK FROM HERE (Lisa, 2026-11-12: three videos stuck
                       // on "Cannot go" with no button on Drop; Try again lived only
                       // on the Liftoff board). The same retry, where she saw it.
-                      <p className="text-[11.5px] text-red-700 dark:text-red-300">
+                      <p className="text-[12px] text-red-700 dark:text-red-300">
                         {li.reason}{' '}
                         <button type="button" onClick={() => void retryLiftoff(li.id)} className="ml-1 inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-semibold" style={{ borderColor: 'currentColor' }}><RotateCcw size={11} /> Try again</button>
                       </p>
                     ) : (
-                      <p className="text-[11.5px] text-emerald-700 dark:text-emerald-300">Uploaded to MVP</p>
+                      <p className="text-[12px] text-emerald-700 dark:text-emerald-300">Uploaded to MVP</p>
                     )}
                   </div>
                 </header>
@@ -1006,8 +1006,8 @@ export default function DropBoard() {
                       faces={faces} faceAvailable={draftBatch.faceAvailable} onReload={loadBatch} />
                     {toYouTube && draftBatch.batch.send_to_youtube !== false && (
                       <div className="rounded-xl border p-3 flex flex-col gap-1" style={{ borderColor: 'var(--border)' }}>
-                        <p className="text-[12.5px] font-medium inline-flex items-center gap-1.5" style={{ color: 'var(--text)' }}><Clock size={12} /> When it goes public on YouTube</p>
-                        <p className="text-[11.5px]" style={{ color: 'var(--text-2)' }}>
+                        <p className="text-[13px] font-medium inline-flex items-center gap-1.5" style={{ color: 'var(--text)' }}><Clock size={12} /> When it goes public on YouTube</p>
+                        <p className="text-[12px]" style={{ color: 'var(--text-2)' }}>
                           {draftBatch.ownSchedules
                             ? <>Given the next free time on your setup&apos;s times and days, after your other videos. To use another day, change it here and press Set. Times are yours: {draftBatch.batch.timezone}.</>
                             : <>It follows your daily pattern for now. A time of its own needs a database update (migration 364).</>}
@@ -1022,7 +1022,7 @@ export default function DropBoard() {
                             onDirty={(d) => setDirtyRows((m) => (m[li.id] === d ? m : { ...m, [li.id]: d }))} />
                         </ul>
                         {at && at.at.getTime() <= Date.now() && (
-                          <p className="text-[11.5px] text-amber-700 dark:text-amber-300">This time has passed ({fmt(at.at)}): it goes public as soon as it is on YouTube.</p>
+                          <p className="text-[12px] text-amber-700 dark:text-amber-300">This time has passed ({fmt(at.at)}): it goes public as soon as it is on YouTube.</p>
                         )}
                       </div>
                     )}
@@ -1063,7 +1063,7 @@ export default function DropBoard() {
                   <DropTrybePicker brands={brands} brandsError={brandsError} value={v.trybe} onChange={(c) => change(v.key, { trybe: c })} />
                 )}
                 {v.places.length === 0 && (
-                  <p className="text-[11.5px] text-amber-700 dark:text-amber-300">Not going anywhere yet. Pick a place above, or remove it.</p>
+                  <p className="text-[12px] text-amber-700 dark:text-amber-300">Not going anywhere yet. Pick a place above, or remove it.</p>
                 )}
               </article>
             )
@@ -1099,9 +1099,9 @@ export default function DropBoard() {
 
       {/* ── what happened ─────────────────────────────────────────────────── */}
       {drops === null ? (
-        <p className="inline-flex items-center gap-2 text-[12.5px]" style={{ color: 'var(--text-2)' }}><Loader2 size={13} className="animate-spin" /> Reading your drops</p>
+        <p className="inline-flex items-center gap-2 text-[13px]" style={{ color: 'var(--text-2)' }}><Loader2 size={13} className="animate-spin" /> Reading your drops</p>
       ) : drops.length === 0 && vids.length === 0 ? (
-        <p className="text-[12.5px]" style={{ color: 'var(--text-2)' }}>
+        <p className="text-[13px]" style={{ color: 'var(--text-2)' }}>
           Nothing launched yet. Your first drop shows up here, with where each video went. <Link href="/liftoff" className="underline">Liftoff</Link> and <Link href="/clip-factory" className="underline">Clip Factory</Link> still work on their own.
         </p>
       ) : (

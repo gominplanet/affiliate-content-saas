@@ -228,7 +228,7 @@ export default function LaunchReport({
     <section className="rounded-2xl border p-4" style={{ borderColor: allDone ? (problems.length ? WARN : GOOD) : 'var(--border)', background: 'var(--surface)' }}>
       {/* FINISHED IS NOT THE SAME AS FINE: a finished batch with failures
           says so in the headline, not only in the list below it. */}
-      <h2 className="text-[13.5px] font-semibold" style={{ color: allDone ? (problems.length ? WARN : GOOD) : text.color }}>
+      <h2 className="text-[13px] font-semibold" style={{ color: allDone ? (problems.length ? WARN : GOOD) : text.color }}>
         {allDone
           ? (problems.length ? 'Finished, with things to look at below. Here is where every video landed.' : 'All done. Here is where every video landed.')
           : 'Launch report'}
@@ -242,7 +242,7 @@ export default function LaunchReport({
       </p>
 
       <div className="mt-3 overflow-x-auto">
-        <table className="w-full text-[11.5px] border-collapse" style={{ minWidth: 360 + mkts.length * 96 }}>
+        <table className="w-full text-[12px] border-collapse" style={{ minWidth: 360 + mkts.length * 96 }}>
           <thead>
             <tr style={muted}>
               <th className="text-left font-medium py-1.5 pr-2">Video</th>
@@ -252,7 +252,7 @@ export default function LaunchReport({
                   <span className="block" style={text}>{m.country}</span>
                   {/* WHAT THIS COUNTRY GETS, so nobody has to remember which
                       stores were dubbed and which image each one carries. */}
-                  <span className="block text-[10.5px] font-normal">
+                  <span className="block text-[11px] font-normal">
                     {m.needsTranslation ? `${m.langName} dub, no-words thumbnail` : 'English, thumbnail with hook'}
                   </span>
                 </th>
@@ -330,7 +330,7 @@ export default function LaunchReport({
           </p>
           <ul className="flex flex-col gap-0.5">
             {problems.map((p, n) => (
-              <li key={n} className="text-[11.5px]" style={text}>
+              <li key={n} className="text-[12px]" style={text}>
                 <strong>{p.video}</strong> <span style={muted}>· {p.where}:</span> {p.what}
               </li>
             ))}

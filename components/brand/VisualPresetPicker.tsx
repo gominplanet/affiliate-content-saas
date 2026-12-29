@@ -83,7 +83,7 @@ function Preview({ preset }: { preset: VisualPreset }) {
         fontFamily: preset.previewSerif ? 'Georgia, serif' : 'inherit',
         fontSize: preset.id === 'premium' || preset.id === 'mono' ? 8 : 12,
         letterSpacing: preset.id === 'premium' || preset.id === 'mono' ? '0.18em' : preset.id === 'retro' ? '-0.02em' : 0,
-        textTransform: preset.id === 'premium' || preset.id === 'retro' || preset.id === 'mono' ? 'uppercase' : 'none',
+        textTransform: preset.id === 'premium' || preset.id === 'retro' || preset.id === 'mono' ? '' : 'none',
         lineHeight: 1.05,
       }}>
         {preset.id === 'retro' || preset.id === 'comic' ? 'THE ONE TO BUY' : 'The one to buy'}
@@ -141,7 +141,7 @@ export default function VisualPresetPicker({ value, onChange, disabled }: {
           is ticked. Leaving it up would have been the same class of mistake as
           a badge that calls every link an Amazon link: text describing the
           configuration somebody used to have. */}
-      <p className="text-[11.5px] mb-2.5 leading-relaxed" style={{ color: 'var(--text-faint)' }}>
+      <p className="text-[12px] mb-2.5 leading-relaxed" style={{ color: 'var(--text-faint)' }}>
         {many ? (
           <>
             This sets the style of every image MVP makes for you: blog headers, YouTube thumbnails and
@@ -166,7 +166,7 @@ export default function VisualPresetPicker({ value, onChange, disabled }: {
         if (!inFamily.length) return null
         return (
           <div key={family} className="mb-3">
-            <p className="text-[10.5px] font-semibold uppercase tracking-wide mb-1.5" style={{ color: 'var(--text-faint)' }}>
+            <p className="text-[11px] font-semibold mb-1.5" style={{ color: 'var(--text-faint)' }}>
               {family}
             </p>
             <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
@@ -193,7 +193,7 @@ export default function VisualPresetPicker({ value, onChange, disabled }: {
                       <span className="text-[12px] font-semibold" style={{ color: 'var(--text)' }}>{p.name}</span>
                       {selected && <Check size={12} style={{ color: 'var(--accent, #7C3AED)' }} />}
                     </div>
-                    <p className="text-[10.5px] mt-0.5 leading-snug" style={{ color: 'var(--text-faint)' }}>{p.blurb}</p>
+                    <p className="text-[11px] mt-0.5 leading-snug" style={{ color: 'var(--text-faint)' }}>{p.blurb}</p>
                   </button>
                 )
               })}

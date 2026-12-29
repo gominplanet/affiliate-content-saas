@@ -10,7 +10,7 @@ import { STANDING_WORDS, type Standing } from '@/lib/trybe-standing'
 
 export default function StandingBadges({ st, onInvites, small = false }: { st: Standing[]; onInvites?: () => void; small?: boolean }) {
   if (!st.length) return null
-  const cls = `rounded-full px-2 py-0.5 font-bold whitespace-nowrap ${small ? 'text-[10.5px]' : 'text-[11.5px]'}`
+  const cls = `rounded-full px-2 py-0.5 font-semibold whitespace-nowrap ${small ? 'text-[11px]' : 'text-[12px]'}`
   return (
     <>
       {st.map((x) => (

@@ -143,7 +143,7 @@ export default function ProductDeepDiveModal({ asin, title, imageUrl, onClose }:
             <div className="w-16 h-16 rounded-lg flex-shrink-0" style={{ background: 'rgb(var(--brand-rgb) / 0.06)' }} />
           )}
           <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-semibold uppercase tracking-wide" style={{ color: 'var(--text-faint)' }}>Product research</p>
+            <p className="text-[10px] font-semibold " style={{ color: 'var(--text-faint)' }}>Product research</p>
             <p className="text-[13px] font-semibold leading-snug line-clamp-2" style={{ color: 'var(--text)' }}>{title || asin}</p>
             <span className="text-[10px] font-mono" style={{ color: 'var(--text-faint)' }}>{asin}</span>
           </div>
@@ -160,8 +160,8 @@ export default function ProductDeepDiveModal({ asin, title, imageUrl, onClose }:
               {/* Price + verdict */}
               <div className="rounded-xl border p-3.5" style={{ borderColor: 'var(--border-2)' }}>
                 <div className="flex items-baseline gap-2 mb-1">
-                  {money(data.priceNow) && <span className="text-[22px] font-extrabold" style={{ color: '#16a34a' }}>{money(data.priceNow)}</span>}
-                  {data.discountPct != null && data.discountPct > 0 && <span className="text-[13px] font-bold" style={{ color: '#e11d48' }}>{data.discountPct}% off</span>}
+                  {money(data.priceNow) && <span className="text-[22px] font-semibold" style={{ color: '#16a34a' }}>{money(data.priceNow)}</span>}
+                  {data.discountPct != null && data.discountPct > 0 && <span className="text-[13px] font-semibold" style={{ color: '#e11d48' }}>{data.discountPct}% off</span>}
                 </div>
                 {data.quality && <VerdictBadge quality={data.quality} label={data.label} />}
                 {pos != null && (
@@ -224,7 +224,7 @@ export default function ProductDeepDiveModal({ asin, title, imageUrl, onClose }:
                       <span className="text-[10px]" style={{ color: 'var(--text-faint)' }}>last 12 mo · higher = selling better</span>
                     </div>
                     <RankSparkline ranks={spark} />
-                    <p className="text-[11.5px] mt-1.5 font-medium" style={{ color: data.sellsConsistently ? '#059669' : 'var(--text-soft)' }}>
+                    <p className="text-[12px] mt-1.5 font-medium" style={{ color: data.sellsConsistently ? '#059669' : 'var(--text-soft)' }}>
                       {headline}
                     </p>
                   </div>
@@ -273,7 +273,7 @@ export default function ProductDeepDiveModal({ asin, title, imageUrl, onClose }:
                         <span className="inline-flex items-center gap-1" style={{ color: 'var(--text-faint)' }}><Globe size={12} /> Marketplaces</span>
                         <span className="flex flex-wrap gap-1 justify-end">
                           {sellers.marketplaces.map(m => (
-                            <span key={m.code} className="rounded px-1.5 py-0.5 text-[10.5px] font-semibold"
+                            <span key={m.code} className="rounded px-1.5 py-0.5 text-[11px] font-semibold"
                               style={m.available
                                 ? { background: 'rgba(5,150,105,0.12)', color: '#059669' }
                                 : { background: 'var(--surface-2,rgba(0,0,0,0.05))', color: 'var(--text-faint)', textDecoration: 'line-through' }}
@@ -322,9 +322,9 @@ export default function ProductDeepDiveModal({ asin, title, imageUrl, onClose }:
 function Cell({ label, value, sub, divider }: { label: string; value: string; sub?: string; divider?: boolean }) {
   return (
     <div className="px-1.5 py-2 text-center min-w-0" style={divider ? { borderLeft: '1px solid var(--border-2)' } : undefined}>
-      <div className="text-[14px] font-bold leading-tight truncate" style={{ color: 'var(--text)' }}>{value}</div>
+      <div className="text-[14px] font-semibold leading-tight truncate" style={{ color: 'var(--text)' }}>{value}</div>
       {sub ? <div className="text-[9px] leading-tight truncate" style={{ color: 'var(--text-faint)' }}>{sub}</div> : null}
-      <div className="text-[9px] uppercase tracking-wide mt-0.5 truncate" style={{ color: 'var(--text-faint)' }}>{label}</div>
+      <div className="text-[9px] mt-0.5 truncate" style={{ color: 'var(--text-faint)' }}>{label}</div>
     </div>
   )
 }

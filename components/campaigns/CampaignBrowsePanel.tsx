@@ -326,7 +326,7 @@ export default function CampaignBrowsePanel({
           <span className="grid place-items-center w-14 h-14 rounded-2xl mx-auto mb-4" style={{ background: 'rgb(var(--brand-rgb) / 0.10)' }}>
             <Lock size={26} style={{ color: 'var(--accent)' }} />
           </span>
-          <h3 className="text-[16px] font-bold mb-2" style={{ color: 'var(--text)' }}>Creator Connections access required</h3>
+          <h3 className="text-[16px] font-semibold mb-2" style={{ color: 'var(--text)' }}>Creator Connections access required</h3>
           <p className="text-[13px] leading-relaxed mb-1" style={{ color: 'var(--text-soft)' }}>
             The shared campaign catalog is Amazon Creator Connections data, kept private to invited creators. Confirm your own Creator Connections access once and Browse all unlocks for you.
           </p>
@@ -555,7 +555,7 @@ function BrowseCard({ c, saved, covered, onToggleSave, onMessageBrand, onDeepDiv
           </div>
         )}
         {c.discountPct != null && c.discountPct > 0 && (
-          <span className="absolute top-2 left-2 text-[11px] font-bold text-white rounded px-1.5 py-0.5" style={{ background: '#e11d48' }}>-{c.discountPct}%</span>
+          <span className="absolute top-2 left-2 text-[11px] font-semibold text-white rounded px-1.5 py-0.5" style={{ background: '#e11d48' }}>-{c.discountPct}%</span>
         )}
         {c.asinCount > 1 && (
           <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 text-[10px] font-semibold rounded-full px-2 py-1"
@@ -580,14 +580,14 @@ function BrowseCard({ c, saved, covered, onToggleSave, onMessageBrand, onDeepDiv
         </div>
 
         {/* Title */}
-        <p className="text-[12.5px] font-semibold leading-snug line-clamp-2 min-h-[2.3rem]" style={{ color: 'var(--text)' }}>{c.campaignName}</p>
+        <p className="text-[13px] font-semibold leading-snug line-clamp-2 min-h-[2.3rem]" style={{ color: 'var(--text)' }}>{c.campaignName}</p>
 
         {/* Price */}
         {c.priceNow != null ? (
           <div className="flex items-baseline gap-1.5">
             {c.priceWas != null && c.priceWas > c.priceNow && <span className="text-[12px] line-through" style={{ color: 'var(--text-faint)' }}>${c.priceWas.toFixed(2)}</span>}
-            <span className="text-[15px] font-extrabold" style={{ color: '#16a34a' }}>${c.priceNow.toFixed(2)}</span>
-            {c.discountPct != null && c.discountPct > 0 && <span className="text-[12px] font-bold" style={{ color: '#e11d48' }}>{c.discountPct}% off</span>}
+            <span className="text-[15px] font-semibold" style={{ color: '#16a34a' }}>${c.priceNow.toFixed(2)}</span>
+            {c.discountPct != null && c.discountPct > 0 && <span className="text-[12px] font-semibold" style={{ color: '#e11d48' }}>{c.discountPct}% off</span>}
           </div>
         ) : <div className="h-[1.1rem]" />}
 
@@ -622,7 +622,7 @@ function BrowseCard({ c, saved, covered, onToggleSave, onMessageBrand, onDeepDiv
         {/* Slots claimed */}
         {c.totalSlot != null && c.slotsClaimed != null && (
           <div>
-            <div className="flex items-center justify-between text-[10px] uppercase tracking-wide mb-1" style={{ color: 'var(--text-faint)' }}>
+            <div className="flex items-center justify-between text-[10px] mb-1" style={{ color: 'var(--text-faint)' }}>
               <span>Slots claimed</span><span className="font-semibold" style={{ color: 'var(--text-soft)' }}>{c.slotsClaimed}<span style={{ color: 'var(--text-faint)' }}> / {c.totalSlot}</span></span>
             </div>
             <div className="h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--surface-2)' }}>
@@ -680,9 +680,9 @@ function StatRow({ cells }: { cells: { label: string; value: string; sub?: strin
     <div className="grid grid-cols-3 rounded-lg border overflow-hidden" style={{ borderColor: 'var(--border-2)' }}>
       {cells.map((cell, i) => (
         <div key={i} className="px-1 py-1.5 text-center min-w-0" style={i > 0 ? { borderLeft: '1px solid var(--border-2)' } : undefined}>
-          <div className="text-[13px] font-bold leading-tight truncate" style={{ color: cell.accent || 'var(--text)' }}>{cell.value}</div>
+          <div className="text-[13px] font-semibold leading-tight truncate" style={{ color: cell.accent || 'var(--text)' }}>{cell.value}</div>
           {cell.sub ? <div className="text-[9px] leading-tight truncate" style={{ color: 'var(--text-faint)' }}>{cell.sub}</div> : null}
-          <div className="text-[9px] uppercase tracking-wide mt-0.5 truncate" style={{ color: 'var(--text-faint)' }}>{cell.label}</div>
+          <div className="text-[9px] mt-0.5 truncate" style={{ color: 'var(--text-faint)' }}>{cell.label}</div>
         </div>
       ))}
     </div>

@@ -90,7 +90,7 @@ export default function AmzFinderPage() {
       <div className="mb-2">
         <div className="flex items-center gap-2 mb-2 flex-wrap">
           <ShoppingBag size={16} style={{ color: 'var(--accent)' }} />
-          <p className="text-[13px] font-bold uppercase tracking-wide" style={{ color: 'var(--accent)' }}>Amazon Product Research</p>
+          <p className="text-[13px] font-semibold " style={{ color: 'var(--accent)' }}>Amazon Product Research</p>
           <span className="text-[11px] font-medium" style={{ color: 'var(--text-faint)' }}>: the whole catalogue, filterable. Buy to review or write a review in one click.</span>
         </div>
         <AmazonResearchPanel canAct={canUseFinder} onSavedChange={() => setSavedReloadKey(k => k + 1)} />

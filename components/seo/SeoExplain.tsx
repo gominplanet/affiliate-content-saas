@@ -84,20 +84,20 @@ export function SeoSection({ id, index, children, defaultOpen = true, badge }: {
   return (
     <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-24 mb-6">
       <div className="flex items-start gap-3 mb-3">
-        <span className="mt-0.5 w-7 h-7 rounded-full bg-[#7C3AED]/10 text-[#7C3AED] text-[13px] font-bold grid place-items-center flex-shrink-0 tabular-nums">{index}</span>
+        <span className="mt-0.5 w-7 h-7 rounded-full bg-[#7C3AED]/10 text-[#7C3AED] text-[13px] font-semibold grid place-items-center flex-shrink-0 tabular-nums">{index}</span>
         <div className="flex-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 id={`${id}-title`} className="text-[17px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7]" style={{ textWrap: 'balance' } as React.CSSProperties}>{info.title}</h2>
+            <h2 id={`${id}-title`} className="text-[17px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]" style={{ textWrap: 'balance' } as React.CSSProperties}>{info.title}</h2>
             {badge && <span className="text-[11px] font-semibold rounded-full px-2 py-0.5" style={{ color: tone, background: `${tone}1a` }}>{badge.text}</span>}
             <span className="hidden sm:inline-flex gap-1">
-              {info.helps.map((h) => <span key={h} className="text-[10px] font-semibold uppercase tracking-wider rounded-full px-1.5 py-0.5 bg-black/[0.04] dark:bg-white/[0.06] text-[#6e6e73] dark:text-[#a1a1a6]">{JOURNEY_WORD[h]}</span>)}
+              {info.helps.map((h) => <span key={h} className="text-[10px] font-semibold rounded-full px-1.5 py-0.5 bg-black/[0.04] dark:bg-white/[0.06] text-[#6e6e73] dark:text-[#a1a1a6]">{JOURNEY_WORD[h]}</span>)}
             </span>
             <button onClick={toggle} aria-expanded={open} aria-controls={`${id}-body`}
               className="ml-auto inline-flex items-center gap-1 text-[12px] font-semibold text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#7C3AED]">
               {open ? 'Hide' : 'Show'} <ChevronDown size={13} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
             </button>
           </div>
-          <div className="mt-1 grid gap-x-6 gap-y-1 sm:grid-cols-2 text-[12.5px] leading-relaxed max-w-4xl">
+          <div className="mt-1 grid gap-x-6 gap-y-1 sm:grid-cols-2 text-[13px] leading-relaxed max-w-4xl">
             <p className="text-[#4b4b4f] dark:text-[#b0b0b5]"><span className="font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">What this is: </span>{info.what}</p>
             <p className="text-[#4b4b4f] dark:text-[#b0b0b5]"><span className="font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">What it means for you: </span>{info.forYou}</p>
           </div>
@@ -122,7 +122,7 @@ export function SeoIntro() {
       {SECTIONS.map((s, i) => (
         <button key={s.id} onClick={() => jump(s.id)}
           className="inline-flex items-center gap-1.5 rounded-full border border-black/10 dark:border-white/15 px-2.5 py-1 text-[12px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] hover:border-[#7C3AED]/60 hover:text-[#7C3AED]">
-          <span className="tabular-nums text-[#7C3AED] font-bold">{i + 1}</span> {s.title}
+          <span className="tabular-nums text-[#7C3AED] font-semibold">{i + 1}</span> {s.title}
         </button>
       ))}
     </nav>
@@ -142,7 +142,7 @@ export function SeoIntro() {
       <div className="flex items-start gap-3">
         <Compass size={18} className="mt-0.5 text-[#7C3AED] flex-shrink-0" />
         <div className="flex-1 min-w-0">
-          <p className="text-[15px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">How this page works</p>
+          <p className="text-[15px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">How this page works</p>
           <p className="mt-1 text-[13px] leading-relaxed text-[#4b4b4f] dark:text-[#b0b0b5] max-w-3xl">
             Google sends readers to a post only after four things happen, in this order. This page shows where each of your posts is stuck, and every section helps with one or more of these steps. You do not need to know SEO: each section says what it is and what it means for you, and every <HelpCircle size={12} className="inline -mt-0.5" /> explains a word.
           </p>
@@ -153,14 +153,14 @@ export function SeoIntro() {
       <ol className="mt-4 grid gap-2 grid-cols-2 lg:grid-cols-4">
         {JOURNEY.map((j, i) => (
           <li key={j.id} className="rounded-xl border border-black/[0.07] dark:border-white/10 bg-[#7C3AED]/[0.03] px-3 py-2.5">
-            <p className="text-[13px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7]"><span className="text-[#7C3AED] tabular-nums">{i + 1}.</span> {j.title}</p>
+            <p className="text-[13px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]"><span className="text-[#7C3AED] tabular-nums">{i + 1}.</span> {j.title}</p>
             <p className="mt-0.5 text-[12px] leading-snug text-[#4b4b4f] dark:text-[#b0b0b5]">{j.says}</p>
             <p className="mt-1 text-[11px] text-[#86868b]">Measured by: {j.measure}</p>
           </li>
         ))}
       </ol>
 
-      <p className="mt-4 mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[#86868b]">Jump to</p>
+      <p className="mt-4 mb-1.5 text-[11px] font-semibold text-[#86868b]">Jump to</p>
       {nav}
 
       <div className="mt-4 flex flex-wrap gap-2">

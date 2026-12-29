@@ -23,7 +23,7 @@ export default function VideoEditingOff({ feature, kept, team = false }: {
 }) {
   if (team) {
     return (
-      <p role="note" className="rounded-xl border px-3 py-2 text-[12.5px]" style={{ borderColor: 'var(--border-2)', color: 'var(--text-3)' }}>
+      <p role="note" className="rounded-xl border px-3 py-2 text-[13px]" style={{ borderColor: 'var(--border-2)', color: 'var(--text-3)' }}>
         {feature}: {VIDEO_EDITING_TEAM_NOTE}
       </p>
     )
@@ -34,12 +34,12 @@ export default function VideoEditingOff({ feature, kept, team = false }: {
         <Scissors size={17} />
       </span>
       <div className="min-w-0">
-        <h2 className="text-[17px] font-extrabold" style={{ color: 'var(--text)' }}>{VIDEO_EDITING_OFF_TITLE}</h2>
+        <h2 className="text-[17px] font-semibold" style={{ color: 'var(--text)' }}>{VIDEO_EDITING_OFF_TITLE}</h2>
         <p className="mt-1 text-[14px] leading-relaxed max-w-[62ch]" style={{ color: 'var(--text-2)' }}>
           {feature} is part of it. {VIDEO_EDITING_OFF_WORDS}
         </p>
         {kept && (
-          <p className="mt-1.5 text-[13.5px] leading-relaxed max-w-[62ch]" style={{ color: 'var(--text-3)' }}>
+          <p className="mt-1.5 text-[13px] leading-relaxed max-w-[62ch]" style={{ color: 'var(--text-3)' }}>
             {typeof kept === 'string' ? kept : VIDEO_EDITING_OFF_KEPT}
           </p>
         )}

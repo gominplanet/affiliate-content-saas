@@ -201,7 +201,7 @@ export default function WalmartPBPage() {
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
       {/* Affiliate-network identity pill */}
       <div className="mb-2">
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide"
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold "
           style={{ background: 'rgba(34,211,238,0.14)', color: '#0E7490' }}>
           <Store size={11} /> Affiliate network
         </span>
@@ -332,7 +332,7 @@ export default function WalmartPBPage() {
               through MVP's rulebook. Self-gates on the PartnerBoost token. */}
           <WalmartOffers />
           <div className="flex items-center gap-2 mb-3">
-            <span className="text-[12px] font-semibold uppercase tracking-wide" style={{ color: 'var(--text-faint)' }}>Or browse a specific brand</span>
+            <span className="text-[12px] font-semibold " style={{ color: 'var(--text-faint)' }}>Or browse a specific brand</span>
             <span className="flex-1 h-px" style={{ background: 'var(--border)' }} />
           </div>
         </>
@@ -431,7 +431,7 @@ export default function WalmartPBPage() {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 flex-wrap">
                     <p className="text-[14px] font-semibold truncate" style={{ color: 'var(--text)' }}>{b.merchant_name || '—'}</p>
-                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide"
+                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold "
                       style={{ background: rs.bg, color: rs.fg }}>
                       {rs.icon} {b.relationship || 'Unknown'}
                     </span>
@@ -506,7 +506,7 @@ export default function WalmartPBPage() {
                               {pr.image ? <img src={pr.image} alt="" className="w-full h-full object-contain" /> : <Package size={15} style={{ color: 'var(--text-soft)' }} />}
                             </div>
                             <div className="min-w-0 flex-1">
-                              <p className="text-[12.5px] font-medium truncate" style={{ color: 'var(--text)' }}>{pr.name}</p>
+                              <p className="text-[13px] font-medium truncate" style={{ color: 'var(--text)' }}>{pr.name}</p>
                               <p className="text-[11px] flex items-center gap-1.5" style={{ color: 'var(--text-soft)' }}>
                                 <span>{pr.price ? `$${pr.price}` : '—'}{pr.oldPrice ? ` (was $${pr.oldPrice})` : ''}{pr.category ? ` · ${pr.category}` : ''}</span>
                                 {pr.url && (

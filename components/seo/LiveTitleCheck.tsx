@@ -180,8 +180,8 @@ export default function LiveTitleCheck() {
                   {d.url} <ExternalLink size={11} />
                 </a>
                 <div className="mt-1.5 grid gap-1">
-                  <div><span className="text-[11px] uppercase tracking-wide text-[#86868b]">On your site</span><p className={d.suggest === 'mvp' ? 'text-[#c93400]' : ''}>{d.liveTitle}</p></div>
-                  <div><span className="text-[11px] uppercase tracking-wide text-[#86868b]">MVP has</span><p className={d.suggest === 'site' ? 'text-[#c93400]' : ''}>{d.mvpTitle}</p></div>
+                  <div><span className="text-[11px] text-[#86868b]">On your site</span><p className={d.suggest === 'mvp' ? 'text-[#c93400]' : ''}>{d.liveTitle}</p></div>
+                  <div><span className="text-[11px] text-[#86868b]">MVP has</span><p className={d.suggest === 'site' ? 'text-[#c93400]' : ''}>{d.mvpTitle}</p></div>
                 </div>
                 <p className="text-[12px] text-[#6e6e73] mt-1">{d.why}</p>
                 {done[d.postId]

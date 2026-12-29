@@ -187,14 +187,14 @@ export default function CoverageBoard() {
           <h2 className="text-[15px] font-semibold" style={text}>Countries you sell in</h2>
           <button
             type="button" onClick={() => void checkSignIn()} disabled={checking || ticked.length === 0}
-            className="inline-flex items-center gap-1.5 text-[12.5px] font-medium disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 text-[13px] font-medium disabled:opacity-50"
             style={{ color: '#0EA5A4' }}
           >
             {checking ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />}
             Check sign-in
           </button>
         </div>
-        <p className="mt-1 text-[12.5px]" style={muted}>
+        <p className="mt-1 text-[13px]" style={muted}>
           Tick a store and your whole catalogue starts working towards it in the background.
           Uploading needs you signed in to that country&rsquo;s Creator account, which only your own
           browser can confirm, so SCOUT checks and reports back.
@@ -210,13 +210,13 @@ export default function CoverageBoard() {
                   onChange={(e) => void toggle(m.domain, e.target.checked)}
                 />
                 <span className="min-w-0">
-                  <span className="text-[13.5px] font-medium block truncate" style={text}>
+                  <span className="text-[13px] font-medium block truncate" style={text}>
                     {m.country} <span style={muted}>{m.langName}</span>
                   </span>
                   {/* THE FACT, not the tick. These are different things and a
                       screen that merges them promises listings in a country the
                       creator cannot reach. */}
-                  <span className="text-[11.5px]" style={
+                  <span className="text-[12px]" style={
                     m.signin === 'ready' ? { color: '#10B981' }
                       : m.signin === 'unknown' ? muted
                       : { color: '#d97706' }
@@ -248,7 +248,7 @@ export default function CoverageBoard() {
             {head.earningAbroad} of {head.videos} videos are earning outside your home store
           </p>
           {ticked.length === 0 && (
-            <p className="mt-1.5 text-[12.5px]" style={{ color: '#d97706' }}>
+            <p className="mt-1.5 text-[13px]" style={{ color: '#d97706' }}>
               Tick a country above and MVP starts working through your catalogue for it.
             </p>
           )}
@@ -257,12 +257,12 @@ export default function CoverageBoard() {
             {(board?.markets ?? []).map((m) => (
               <div key={m.domain} className="rounded-xl border p-3.5" style={{ borderColor: 'var(--border)' }}>
                 <div className="flex items-baseline justify-between gap-3 flex-wrap">
-                  <p className="text-[13.5px] font-semibold" style={text}>{m.country}</p>
-                  <p className="text-[12.5px]" style={m.deliverable ? { color: '#10B981' } : { color: '#d97706' }}>
+                  <p className="text-[13px] font-semibold" style={text}>{m.country}</p>
+                  <p className="text-[13px]" style={m.deliverable ? { color: '#10B981' } : { color: '#d97706' }}>
                     {m.signinLabel}
                   </p>
                 </div>
-                <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px]" style={muted}>
+                <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[13px]" style={muted}>
                   {/* Live and uploaded are shown apart, always. One is confirmed
                       on the storefront and the other is only what SCOUT did. */}
                   {m.live > 0 && <span><strong style={{ color: '#10B981' }}>{m.live}</strong> live</span>}
@@ -303,7 +303,7 @@ export default function CoverageBoard() {
           <h2 className="text-[15px] font-semibold" style={text}>
             {board.ready.total} listings ready to go up
           </h2>
-          <p className="mt-1 text-[12.5px]" style={muted}>
+          <p className="mt-1 text-[13px]" style={muted}>
             Everything else runs on our side. This last step goes through your own Amazon Creator
             account in this browser, so it needs SCOUT running and this tab open.
           </p>
@@ -311,7 +311,7 @@ export default function CoverageBoard() {
           {/* COUNTED APART, because a queue that looks busy while nothing can
               move is the worst kind of progress. */}
           {board.ready.unreachable > 0 && (
-            <p className="mt-2 text-[12.5px]" style={{ color: '#d97706' }}>
+            <p className="mt-2 text-[13px]" style={{ color: '#d97706' }}>
               Another {board.ready.unreachable} are prepared for countries you are not signed in to.
               Sign in above and they join the queue.
             </p>
@@ -330,7 +330,7 @@ export default function CoverageBoard() {
 
           {board.ready.items.length > 0 && (
             <details className="mt-4">
-              <summary className="cursor-pointer text-[12px] font-semibold uppercase tracking-[0.08em]" style={muted}>
+              <summary className="cursor-pointer text-[12px] font-semibold " style={muted}>
                 What goes up next
               </summary>
               <ul className="mt-2 flex flex-col gap-1.5">
@@ -340,7 +340,7 @@ export default function CoverageBoard() {
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={i.thumbnail} alt="" className="rounded object-cover flex-shrink-0" style={{ width: 56, height: 32 }} />
                     )}
-                    <span className="text-[12.5px] truncate" style={text}>{i.title}</span>
+                    <span className="text-[13px] truncate" style={text}>{i.title}</span>
                     <span className="text-[12px] whitespace-nowrap" style={muted}>{i.country}</span>
                   </li>
                 ))}
@@ -351,13 +351,13 @@ export default function CoverageBoard() {
       )}
 
       {!board && (
-        <p className="mt-5 text-[12.5px] inline-flex items-center gap-2" style={muted}>
+        <p className="mt-5 text-[13px] inline-flex items-center gap-2" style={muted}>
           <Loader2 size={13} className="animate-spin" /> Reading your coverage…
         </p>
       )}
 
       {board && head && ticked.length > 0 && (board.ready?.total ?? 0) === 0 && unreachable.length === 0 && (
-        <p className="mt-5 text-[12.5px] inline-flex items-center gap-2" style={muted}>
+        <p className="mt-5 text-[13px] inline-flex items-center gap-2" style={muted}>
           <Globe size={13} /> Nothing is waiting on you. MVP keeps working through your catalogue in
           the background and this fills up on its own.
         </p>

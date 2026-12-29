@@ -64,7 +64,7 @@ export function FacebookFixHelper({
 
   const Step = ({ n, children }: { n: number; children: React.ReactNode }) => (
     <li className="flex gap-2">
-      <span className="flex-none w-4 h-4 mt-0.5 rounded-full bg-[#7C3AED] text-white text-[10px] font-bold flex items-center justify-center">{n}</span>
+      <span className="flex-none w-4 h-4 mt-0.5 rounded-full bg-[#7C3AED] text-white text-[10px] font-semibold flex items-center justify-center">{n}</span>
       <span>{children}</span>
     </li>
   )

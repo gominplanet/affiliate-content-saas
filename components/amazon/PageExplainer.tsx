@@ -36,7 +36,7 @@ export default function PageExplainer({
     <section className="mb-6">
       <TealH2 note={intro}>{heading}</TealH2>
       <TealSteps steps={steps.map((x) => [x.title, x.body] as [string, string])} className="mb-2" />
-      {footnote && <p className="text-[12.5px] leading-relaxed" style={{ color: 'var(--text-3)' }}>{footnote}</p>}
+      {footnote && <p className="text-[13px] leading-relaxed" style={{ color: 'var(--text-3)' }}>{footnote}</p>}
     </section>
   )
   return (
@@ -44,14 +44,14 @@ export default function PageExplainer({
       className="mb-8 rounded-2xl border p-5 sm:p-6"
       style={{ borderColor: 'rgba(234,88,12,0.25)', background: 'linear-gradient(180deg, rgba(234,88,12,0.05), transparent)' }}
     >
-      <p className="text-[11px] font-semibold uppercase tracking-wider mb-1.5" style={{ color: '#d97706' }}>
+      <p className="text-[11px] font-semibold mb-1.5" style={{ color: '#d97706' }}>
         {eyebrow}
       </p>
-      <h2 className="text-lg font-bold tracking-tight mb-1.5" style={{ color: 'var(--text)' }}>
+      <h2 className="text-lg font-semibold tracking-tight mb-1.5" style={{ color: 'var(--text)' }}>
         {heading}
       </h2>
       {intro && (
-        <p className="text-[13.5px] leading-relaxed mb-4 max-w-3xl" style={{ color: 'var(--text-soft)' }}>
+        <p className="text-[13px] leading-relaxed mb-4 max-w-3xl" style={{ color: 'var(--text-soft)' }}>
           {intro}
         </p>
       )}
@@ -64,7 +64,7 @@ export default function PageExplainer({
           >
             <div className="flex items-center gap-2 mb-1.5">
               <span
-                className="w-6 h-6 rounded-full grid place-items-center text-[12px] font-bold text-white flex-shrink-0"
+                className="w-6 h-6 rounded-full grid place-items-center text-[12px] font-semibold text-white flex-shrink-0"
                 style={{ backgroundColor: '#C2410C' }}
               >
                 {i + 1}
@@ -73,7 +73,7 @@ export default function PageExplainer({
                 {s.title}
               </p>
             </div>
-            <p className="text-[12.5px] leading-relaxed" style={{ color: 'var(--text-soft)' }}>
+            <p className="text-[13px] leading-relaxed" style={{ color: 'var(--text-soft)' }}>
               {s.body}
             </p>
           </li>

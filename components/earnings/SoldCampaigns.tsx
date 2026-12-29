@@ -72,7 +72,7 @@ export default function SoldCampaigns() {
     }
   }
 
-  if (error) return <p className="text-[12.5px] text-[#ff3b30] flex items-center gap-1.5"><AlertCircle size={13} /> {error}</p>
+  if (error) return <p className="text-[13px] text-[#ff3b30] flex items-center gap-1.5"><AlertCircle size={13} /> {error}</p>
   if (!data) return null
   if (!data.synced) return null // no earnings synced yet: the page above already asks for that
   const open = data.matches.filter((m) => outcome[m.campaignId]?.state !== 'accepted' && outcome[m.campaignId]?.state !== 'already')
@@ -87,7 +87,7 @@ export default function SoldCampaigns() {
               ? `${data.matches.length} Creator Connections campaign${data.matches.length === 1 ? '' : 's'} for products you already sell`
               : 'No open campaigns for products you already sell'}
           </p>
-          <p className="text-[12.5px] text-[#4b4b4f] dark:text-[#b0b0b5] mt-0.5">
+          <p className="text-[13px] text-[#4b4b4f] dark:text-[#b0b0b5] mt-0.5">
             {data.matches.length
               ? `These products sold through your links in the last ${data.days} days, and their brands are running campaigns you have not joined. Accept one and its commission is added to every sale after that. SCOUT accepts them in your own Amazon session, one at a time.`
               : `MVP checked the ${data.soldProducts} product${data.soldProducts === 1 ? '' : 's'} that sold in the last ${data.days} days against every open campaign it knows of.`}
@@ -96,8 +96,8 @@ export default function SoldCampaigns() {
         {open.length > 0 && (
           <div className="flex gap-2 shrink-0 items-center">
             {running
-              ? <button onClick={() => { stop.current = true }} className="text-[12.5px] font-semibold px-3 py-1.5 rounded-lg border border-gray-300 dark:border-white/20">Stop after this one</button>
-              : <button onClick={() => acceptAll(open)} className="text-[12.5px] font-semibold px-3 py-1.5 rounded-lg text-white bg-[#7C3AED] hover:opacity-90">Accept all {open.length}</button>}
+              ? <button onClick={() => { stop.current = true }} className="text-[13px] font-semibold px-3 py-1.5 rounded-lg border border-gray-300 dark:border-white/20">Stop after this one</button>
+              : <button onClick={() => acceptAll(open)} className="text-[13px] font-semibold px-3 py-1.5 rounded-lg text-white bg-[#7C3AED] hover:opacity-90">Accept all {open.length}</button>}
           </div>
         )}
       </div>
@@ -111,7 +111,7 @@ export default function SoldCampaigns() {
           {data.families.error ? ` The rest only match exactly for now: ${data.families.error}.` : data.families.known < data.families.asked ? ' The rest are looked up in the background and only match exactly until then.' : ''}
         </p>
       )}
-      <label className="mt-3 flex items-start gap-2 text-[12.5px] text-[#4b4b4f] dark:text-[#b0b0b5] cursor-pointer">
+      <label className="mt-3 flex items-start gap-2 text-[13px] text-[#4b4b4f] dark:text-[#b0b0b5] cursor-pointer">
         <input type="checkbox" checked={auto} onChange={(e) => void switchAuto(e.target.checked)} className="mt-0.5" />
         <span>
           <b className="text-[#1d1d1f] dark:text-[#f5f5f7]">Accept new matches every day.</b> The first time you open MVP each day,
@@ -133,7 +133,7 @@ export default function SoldCampaigns() {
             const o = outcome[m.campaignId]
             const busy = current === m.campaignId
             return (
-              <div key={m.campaignId} className="py-2 flex items-center gap-3 text-[12.5px]">
+              <div key={m.campaignId} className="py-2 flex items-center gap-3 text-[13px]">
                 <div className="flex-1 min-w-0">
                   <div className="font-medium text-[#1d1d1f] dark:text-[#f5f5f7] truncate">{m.brand || m.campaignName} · {m.commissionPct}% commission</div>
                   <div className="text-[#86868b] truncate">

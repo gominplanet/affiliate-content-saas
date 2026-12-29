@@ -44,7 +44,7 @@ export default function VaConnections({ who }: { who: WhoAmI }) {
         {connected && connected.length > 0 && (
           <ul className="flex flex-wrap gap-2">
             {connected.map((p) => (
-              <li key={p} className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12.5px] font-semibold"
+              <li key={p} className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[13px] font-semibold"
                 style={who.canPublish ? { background: 'rgba(16,185,129,0.1)', color: '#10B981' } : { background: 'var(--surface-2, rgba(0,0,0,0.05))', color: 'var(--text-soft)' }}>
                 {who.canPublish ? <Check size={13} /> : <Lock size={12} />} {LABEL[p] || p}
               </li>

@@ -262,7 +262,7 @@ export default function ThumbnailBoostPanel({ boost, face, disabled, showQuestio
       )}
       {/* Quick style */}
       <div className="flex flex-col gap-1.5">
-        <span className="text-[11px] font-semibold uppercase tracking-wide" style={muted}>Quick style</span>
+        <span className="text-[11px] font-semibold " style={muted}>Quick style</span>
         <div className="flex flex-wrap gap-1.5">
           {showQuestionToggle && (
             <button type="button" disabled={disabled} onClick={() => boost.setQuestion(!boost.question)} title="Headline becomes a curiosity question, with a matching expression" className={chip(boost.question)}>
@@ -283,7 +283,7 @@ export default function ThumbnailBoostPanel({ boost, face, disabled, showQuestio
 
       {/* Match a look */}
       <div className="flex flex-col gap-1.5">
-        <span className="text-[11px] font-semibold uppercase tracking-wide" style={muted}>Match a look</span>
+        <span className="text-[11px] font-semibold " style={muted}>Match a look</span>
         <div className="flex items-center gap-1.5 flex-wrap">
           {boost.savedStyles.map(s => (
             <span key={s.id} className="inline-flex items-center">
@@ -319,7 +319,7 @@ export default function ThumbnailBoostPanel({ boost, face, disabled, showQuestio
 
       {/* Fine-tune */}
       <details className="rounded-xl border border-gray-200 dark:border-white/10 px-3 py-2 group">
-        <summary className="flex items-center gap-1.5 cursor-pointer list-none text-[11px] font-semibold uppercase tracking-wide" style={muted}>
+        <summary className="flex items-center gap-1.5 cursor-pointer list-none text-[11px] font-semibold " style={muted}>
           Fine-tune <span className="normal-case font-normal tracking-normal text-[#a1a1a6]">(optional)</span>
           <ChevronDown size={12} className="ml-auto text-[#86868b] transition-transform group-open:rotate-180" />
         </summary>

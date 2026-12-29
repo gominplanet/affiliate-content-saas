@@ -270,7 +270,7 @@ export default function LearnPage() {
           channel's videos. Read-only, collapsible so the list stays tidy. */}
       {channelVoices.length > 0 && (
         <div className="max-w-3xl mb-4">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] mb-2" style={{ color: 'var(--text-faint)' }}>
+          <p className="text-[11px] font-semibold mb-2" style={{ color: 'var(--text-faint)' }}>
             Voice per channel
           </p>
           <div className="space-y-2">

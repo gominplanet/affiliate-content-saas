@@ -52,7 +52,7 @@ export default function SocialConnections() {
   return (
     <div id="connections" className="mb-6 scroll-mt-24">
       <div className="flex items-center justify-between mb-3">
-        <h2 className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-soft)' }}>
+        <h2 className="text-xs font-semibold " style={{ color: 'var(--text-soft)' }}>
           Your connections
         </h2>
         {/* amazon-safe: rendered only when canManageAll, which excludes the
@@ -73,7 +73,7 @@ export default function SocialConnections() {
               <GlyphDot color={p.color} />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[13px] font-bold leading-tight" style={{ color: 'var(--text)' }}>{p.name}</span>
+                  <span className="text-[13px] font-semibold leading-tight" style={{ color: 'var(--text)' }}>{p.name}</span>
                   {isConnected && (
                     <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-[#34c759]">
                       <Check size={11} /> Connected

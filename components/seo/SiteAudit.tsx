@@ -118,7 +118,7 @@ export default function SiteAudit({ onGetFound, onChanged }: Props) {
       <div className="flex flex-wrap items-start gap-3">
         <span className="w-10 h-10 shrink-0 rounded-xl inline-flex items-center justify-center" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: PURPLE }}><ScanSearch size={19} /></span>
         <div className="min-w-[14rem] flex-1">
-          <h2 className="text-[17px] font-bold leading-tight" style={{ color: 'var(--text)' }}>Audit my site</h2>
+          <h2 className="text-[17px] font-semibold leading-tight" style={{ color: 'var(--text)' }}>Audit my site</h2>
           <p className="text-[13px] mt-0.5" style={soft}>
             {audit && !running
               ? <>Last audit {ago(audit.at)}{audit.siteUrl ? <> of {audit.siteUrl.replace(/^https?:\/\//, '')}</> : null}.</>
@@ -178,7 +178,7 @@ export function AuditBody({ audit, busy, outcomes, onAct }: { audit: Audit; busy
 function Step({ n, s, busy, anyBusy, outcome, onAct }: { n: number; s: AuditStep; busy: boolean; anyBusy: boolean; outcome?: Outcome; onAct: () => void }) {
   const [open, setOpen] = useState(n === 1)
   const colour = s.tone === 'blocked' ? RED : PURPLE
-  const btn = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12.5px] font-semibold text-white disabled:opacity-60'
+  const btn = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-semibold text-white disabled:opacity-60'
   const action = (() => {
     if (s.action === 'none' || !s.actionLabel) return null
     if (s.action === 'connect-gsc') return <a href="/api/auth/gsc?returnTo=/seo" className={btn} style={{ background: colour }}>{s.actionLabel}</a>
@@ -196,10 +196,10 @@ function Step({ n, s, busy, anyBusy, outcome, onAct }: { n: number; s: AuditStep
   return (
     <li className="rounded-xl border" style={{ borderColor: 'var(--border)' }}>
       <button onClick={() => setOpen((v) => !v)} className="w-full flex items-start gap-3 px-3.5 py-3 text-left" aria-expanded={open}>
-        <span className="w-6 h-6 shrink-0 rounded-full inline-flex items-center justify-center text-[12px] font-bold text-white tabular-nums" style={{ background: outcome?.ok ? GREEN : colour }}>{outcome?.ok ? <CheckCircle2 size={13} /> : n}</span>
+        <span className="w-6 h-6 shrink-0 rounded-full inline-flex items-center justify-center text-[12px] font-semibold text-white tabular-nums" style={{ background: outcome?.ok ? GREEN : colour }}>{outcome?.ok ? <CheckCircle2 size={13} /> : n}</span>
         <span className="flex-1 min-w-0">
           <span className="block text-[14px] font-semibold" style={{ color: 'var(--text)' }}>{s.title}</span>
-          <span className="mt-0.5 inline-flex items-center gap-1 text-[11.5px]" style={{ color: 'var(--text-soft)' }}>
+          <span className="mt-0.5 inline-flex items-center gap-1 text-[12px]" style={{ color: 'var(--text-soft)' }}>
             {s.who === 'mvp' ? <><Wrench size={11} /> MVP does this for you</> : <><User size={11} /> You do this</>}
           </span>
         </span>
@@ -210,7 +210,7 @@ function Step({ n, s, busy, anyBusy, outcome, onAct }: { n: number; s: AuditStep
           <p className="text-[13px]" style={{ color: 'var(--text-2)' }}>{s.why}</p>
           <ol className="list-decimal pl-4 space-y-0.5 text-[13px]" style={{ color: 'var(--text)' }}>{s.doThis.map((d) => <li key={d}>{d}</li>)}</ol>
           {s.posts && s.posts.length > 0 && (
-            <ul className="text-[12.5px] space-y-0.5 rounded-lg px-3 py-2" style={{ background: 'var(--surface-2, rgba(0,0,0,0.035))' }}>
+            <ul className="text-[13px] space-y-0.5 rounded-lg px-3 py-2" style={{ background: 'var(--surface-2, rgba(0,0,0,0.035))' }}>
               {s.posts.slice(0, 10).map((p) => (
                 <li key={p.id} className="[overflow-wrap:anywhere]">
                   {p.url ? <a href={p.url} target="_blank" rel="noopener noreferrer" className="underline" style={{ color: 'var(--text)' }}>{p.title}</a> : <span>{p.title}</span>}
@@ -225,7 +225,7 @@ function Step({ n, s, busy, anyBusy, outcome, onAct }: { n: number; s: AuditStep
             </ul>
           )}
           {action && <div className="pt-0.5">{action}</div>}
-          {outcome && <p className="text-[12.5px]" style={{ color: outcome.ok ? GREEN : RED }}>{outcome.text}</p>}
+          {outcome && <p className="text-[13px]" style={{ color: outcome.ok ? GREEN : RED }}>{outcome.text}</p>}
         </div>
       )}
     </li>

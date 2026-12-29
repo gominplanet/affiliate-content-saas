@@ -267,7 +267,7 @@ export default function TikTokShop() {
                   <p className="text-[12px] font-medium leading-snug line-clamp-3" style={{ color: 'var(--text)' }}>{p.title}</p>
                   <div className="flex items-baseline gap-2 flex-wrap">
                     {p.price
-                      ? <span className="text-[15px] font-bold" style={{ color: 'var(--text)' }}>{p.currency_symbol || '$'}{p.price}</span>
+                      ? <span className="text-[15px] font-semibold" style={{ color: 'var(--text)' }}>{p.currency_symbol || '$'}{p.price}</span>
                       // Never a blank where a price goes: an empty slot reads as
                       // free, and the reason it is missing is worth one line.
                       : <span className="text-[11px]" style={muted}>Price not listed on the page</span>}

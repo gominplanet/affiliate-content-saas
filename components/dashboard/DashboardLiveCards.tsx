@@ -95,7 +95,7 @@ export function DashboardLiveCards() {
             </p>
             {clicks.groups.length > 0 && (
               <div className="mt-3 pt-3 border-t" style={{ borderColor: 'var(--border)' }}>
-                <p className="text-[10px] font-semibold uppercase tracking-[0.1em] mb-1.5" style={{ color: 'var(--text-faint)' }}>
+                <p className="text-[10px] font-semibold mb-1.5" style={{ color: 'var(--text-faint)' }}>
                   Where they came from
                 </p>
                 <div className="flex flex-col gap-1">
@@ -126,7 +126,7 @@ function Card({ icon, title, href, cta, children }: { icon: React.ReactNode; tit
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2" style={{ color: 'var(--text-soft)' }}>
           {icon}
-          <span className="text-[11px] font-semibold uppercase tracking-[0.12em]">{title}</span>
+          <span className="text-[11px] font-semibold ">{title}</span>
         </div>
         <Link href={href} className="text-[11px] font-medium text-[#7C3AED] hover:text-[#9D6BFF] inline-flex items-center gap-1">
           {cta} <ArrowUpRight size={11} />

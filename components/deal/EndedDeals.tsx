@@ -174,7 +174,7 @@ export default function EndedDeals() {
           className="inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-[var(--border-2,#e5e5e7)] text-[12px] disabled:opacity-60">
           <RefreshCw size={12} className={refreshing ? 'animate-spin' : ''} /> {refreshing ? 'Refreshing…' : 'Refresh'}
         </button>
-        {loadedAt && <span className="self-center text-[11.5px] text-[#86868b]">Updated {loadedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>}
+        {loadedAt && <span className="self-center text-[12px] text-[#86868b]">Updated {loadedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>}
       </div>
 
       {error && <div className="card p-3 mb-3 text-[12px] text-[#ff3b30]">Could not load your deal posts: {error}</div>}

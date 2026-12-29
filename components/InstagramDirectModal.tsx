@@ -238,7 +238,7 @@ export function InstagramDirectModal({
                 <div className="flex items-center gap-2 pb-3 border-b border-gray-100 dark:border-white/10">
                   <div className="w-7 h-7 rounded-full bg-gradient-to-br from-[#e6683c] to-[#bc1888]" />
                   <div className="flex-1 min-w-0">
-                    <p className="text-[10px] text-[#86868b] uppercase tracking-wide font-semibold">Posting as</p>
+                    <p className="text-[10px] text-[#86868b] font-semibold">Posting as</p>
                     <p className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">@{meta.igUsername}</p>
                   </div>
                 </div>
@@ -268,7 +268,7 @@ export function InstagramDirectModal({
 
               {/* Product input — optional. */}
               <div>
-                <label className="block text-[10px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7] uppercase tracking-wide mb-1.5 flex items-center gap-1">
+                <label className="block text-[10px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7] mb-1.5 flex items-center gap-1">
                   <Package size={11} /> Product (optional)
                 </label>
                 <div className="flex gap-2">
@@ -302,7 +302,7 @@ export function InstagramDirectModal({
               </div>
 
               <div>
-                <label className="block text-[10px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7] uppercase tracking-wide mb-1.5">
+                <label className="block text-[10px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7] mb-1.5">
                   Caption (AI-generated, edit freely)
                 </label>
                 <textarea
@@ -317,7 +317,7 @@ export function InstagramDirectModal({
               </div>
 
               <div>
-                <p className="text-[10px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7] uppercase tracking-wide mb-1.5">
+                <p className="text-[10px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7] mb-1.5">
                   Post as
                 </p>
                 <div className="grid grid-cols-3 gap-2">

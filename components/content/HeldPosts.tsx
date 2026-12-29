@@ -57,7 +57,7 @@ export function HeldPosts() {
       <div className="text-[14px] font-semibold" style={{ color: 'var(--text)' }}>
         {held.length} post{held.length !== 1 ? 's' : ''} held for your review
       </div>
-      <p className="text-[12.5px] mt-1 mb-3" style={{ color: 'var(--text-soft)' }}>
+      <p className="text-[13px] mt-1 mb-3" style={{ color: 'var(--text-soft)' }}>
         These were saved as drafts on your site instead of going live. Each says why: a link that is for a different product than the video, or an auto-pilot post with nothing first-hand in it or that reads as machine-written. Fix what it names, then publish. They stay drafts until you do.
       </p>
       <div className="flex flex-col gap-2">
@@ -74,11 +74,11 @@ export function HeldPosts() {
               <div className="flex gap-2 shrink-0">
                 {edit && (
                   <a href={edit} target="_blank" rel="noopener noreferrer"
-                    className="inline-flex items-center h-8 px-3 rounded-lg border text-[12.5px] font-medium"
+                    className="inline-flex items-center h-8 px-3 rounded-lg border text-[13px] font-medium"
                     style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>Open draft</a>
                 )}
                 <button onClick={() => publish(h)} disabled={busy === h.id}
-                  className="inline-flex items-center h-8 px-3 rounded-lg text-[12.5px] font-medium text-white disabled:opacity-50"
+                  className="inline-flex items-center h-8 px-3 rounded-lg text-[13px] font-medium text-white disabled:opacity-50"
                   style={{ background: 'var(--accent, #6d28d9)' }}>
                   {busy === h.id ? 'Publishing…' : 'Publish anyway'}
                 </button>
@@ -87,7 +87,7 @@ export function HeldPosts() {
           )
         })}
         {held.length > 3 && (
-          <button type="button" onClick={() => setAll((v) => !v)} className="self-start text-[12.5px] font-medium" style={{ color: 'var(--accent, #6d28d9)' }}>
+          <button type="button" onClick={() => setAll((v) => !v)} className="self-start text-[13px] font-medium" style={{ color: 'var(--accent, #6d28d9)' }}>
             {all ? 'Show fewer' : `Show all ${held.length}`}
           </button>
         )}

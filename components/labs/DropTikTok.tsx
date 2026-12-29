@@ -79,11 +79,11 @@ export default function DropTikTok({ info, infoError, value, onChange }: {
     )
   }
   const set = (p: Partial<TikTokChoice>) => onChange({ ...value, ...p })
-  const field = 'w-full rounded-lg border px-2.5 py-1.5 text-[12.5px] bg-transparent'
+  const field = 'w-full rounded-lg border px-2.5 py-1.5 text-[13px] bg-transparent'
   return (
     <div className="flex flex-col gap-2.5 rounded-xl border p-3" style={{ borderColor: 'var(--border)', background: 'var(--surface-2)' }}>
       <p className="text-[12px]" style={{ color: 'var(--text-2)' }}>Posting to TikTok as <span className="font-semibold" style={{ color: 'var(--text)' }}>@{info.username}</span></p>
-      <label className="flex flex-col gap-1 text-[11.5px] font-semibold" style={{ color: 'var(--text-2)' }}>
+      <label className="flex flex-col gap-1 text-[12px] font-semibold" style={{ color: 'var(--text-2)' }}>
         Who can view this <span className="sr-only">(required)</span>
         <select className={field} style={{ borderColor: 'var(--border)', color: 'var(--text)' }} value={value.privacyLevel}
           onChange={(e) => set({ privacyLevel: e.target.value as TikTokPrivacy | '' })}>
@@ -101,7 +101,7 @@ export default function DropTikTok({ info, infoError, value, onChange }: {
         )}
       </label>
       <div className="flex flex-col gap-1">
-        <p className="text-[11.5px] font-semibold" style={{ color: 'var(--text-2)' }}>Allow viewers to</p>
+        <p className="text-[12px] font-semibold" style={{ color: 'var(--text-2)' }}>Allow viewers to</p>
         <div className="flex flex-wrap gap-x-4 gap-y-1">
           <Switch label="Comment" on={value.allowComment} disabled={info.commentDisabled} hint={info.commentDisabled ? 'off on TikTok' : undefined} onChange={(v) => set({ allowComment: v })} />
           <Switch label="Duet" on={value.allowDuet} disabled={info.duetDisabled} hint={info.duetDisabled ? 'off on TikTok' : undefined} onChange={(v) => set({ allowDuet: v })} />

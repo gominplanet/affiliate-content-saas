@@ -248,7 +248,7 @@ export default function RedirectsPage() {
             {/* Bulk actions — the fast path. Most 404s with no live match just
                 want to point at the homepage; do it in one click. */}
             <div data-tour="rd-bulk" className="flex items-center gap-2 mb-3 flex-wrap">
-              <span className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: 'var(--text-faint)' }}>Bulk:</span>
+              <span className="text-[11px] font-semibold " style={{ color: 'var(--text-faint)' }}>Bulk:</span>
               {unmatchedCount > 0 && (
                 <button onClick={sendUnmatchedToHome}
                   className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12px] font-semibold text-white bg-[#7C3AED] hover:bg-[#6d28d9]">

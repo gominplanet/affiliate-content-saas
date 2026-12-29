@@ -186,7 +186,7 @@ function BannerBlockEditor({
                 ))}
               </div>
             </div>
-            <p className="text-[11px] text-[var(--text-3)] mt-1">Shown as a small uppercase eyebrow above the banner. Leave blank for a clean look.</p>
+            <p className="text-[11px] text-[var(--text-3)] mt-1">Shown as a small eyebrow above the banner. Leave blank for a clean look.</p>
           </div>
 
           {/* Type tabs */}
@@ -526,7 +526,7 @@ export default function AdsPage() {
             <div data-tour="ads-homepage" className={`grid grid-cols-1 sm:grid-cols-3 gap-4 transition-opacity ${data.homepageAdsEnabled ? '' : 'opacity-50 pointer-events-none'}`}>
               {data.homepageAds.map((ad, i) => (
                 <div key={ad.id} className="flex flex-col gap-2.5 p-3 rounded-xl bg-[var(--surface-2)] border border-[var(--border-2)]">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-3)]">Slot {i + 1}</p>
+                  <p className="text-[11px] font-semibold text-[var(--text-3)]">Slot {i + 1}</p>
                   {ad.imageUrl ? (
                     <div className="relative">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -552,7 +552,7 @@ export default function AdsPage() {
                     </label>
                   )}
                   <div>
-                    <label className="block text-[10px] font-medium text-[var(--text-3)] uppercase tracking-wider mb-1">Destination URL</label>
+                    <label className="block text-[10px] font-medium text-[var(--text-3)] mb-1">Destination URL</label>
                     <input
                       type="url"
                       value={ad.linkUrl}

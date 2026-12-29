@@ -486,13 +486,13 @@ export default function PhotoboothPage() {
                     <div className="flex items-center gap-2 flex-wrap">
                       <p className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">{m.name}</p>
                       {m.status === 'ready' && (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-[#34c759]/10 text-[#34c759]"><CheckCircle size={9} /> Ready</span>
+                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-[#34c759]/10 text-[#34c759]"><CheckCircle size={9} /> Ready</span>
                       )}
                       {m.status === 'training' && (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-[#ff9500]/10 text-[#ff9500]"><Loader2 size={9} className="animate-spin" /> Settling</span>
+                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-[#ff9500]/10 text-[#ff9500]"><Loader2 size={9} className="animate-spin" /> Settling</span>
                       )}
                       {m.status === 'failed' && (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-[#ff3b30]/10 text-[#ff3b30]"><AlertCircle size={9} /> Failed</span>
+                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-[#ff3b30]/10 text-[#ff3b30]"><AlertCircle size={9} /> Failed</span>
                       )}
                     </div>
                     <p className="text-[11px] text-[#86868b] dark:text-[#8e8e93] mt-0.5">

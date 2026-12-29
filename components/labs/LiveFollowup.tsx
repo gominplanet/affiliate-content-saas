@@ -157,7 +157,7 @@ export default function LiveFollowup() {
 
   const card = 'rounded-2xl border p-5 flex flex-col gap-3'
   const cardStyle = { borderColor: 'var(--border)', background: 'var(--surface)' }
-  const btn = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12.5px] font-semibold disabled:opacity-50'
+  const btn = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-semibold disabled:opacity-50'
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 flex flex-col gap-6">
@@ -169,7 +169,7 @@ export default function LiveFollowup() {
       ) : (
         <>
           <header>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.12em]" style={{ color: 'var(--text-faint)' }}>Amazon Live</p>
+            <p className="text-[11px] font-semibold " style={{ color: 'var(--text-faint)' }}>Amazon Live</p>
             <h1 className="text-[24px] font-semibold tracking-tight" style={{ color: 'var(--text)' }}>Live follow-up</h1>
             <p className="text-[13px] max-w-2xl" style={{ color: 'var(--text-soft)' }}>
               After a Live, paste the replay link. MVP finds the moment you showed each product, cuts a vertical clip for each, and writes an &quot;everything I showed&quot; post. Nothing posts from here: each clip opens in Clip Factory as a draft.
@@ -198,7 +198,7 @@ export default function LiveFollowup() {
           </button>
           {reading && usingScout && <span className="text-[12px]" style={{ color: 'var(--text-faint)' }}>A tab opens for a few seconds while the video starts, then closes.</span>}
         </div>
-        {readError && <p className="text-[12.5px] text-[#ff3b30]">{readError}</p>}
+        {readError && <p className="text-[13px] text-[#ff3b30]">{readError}</p>}
       </section>
 
       {current && (
@@ -212,7 +212,7 @@ export default function LiveFollowup() {
             </div>
             <button onClick={() => remove(current.id)} aria-label="Delete" title="Delete" className="p-1.5" style={{ color: 'var(--text-faint)' }}><Trash2 size={15} /></button>
           </div>
-          {current.error && <p className="text-[12.5px] text-[#ff3b30]">Last step failed: {current.error}</p>}
+          {current.error && <p className="text-[13px] text-[#ff3b30]">Last step failed: {current.error}</p>}
           {current.state !== 'read' && !current.audio_url && (
             <p className="text-[12px]" style={{ color: 'var(--text-faint)' }}>Using Amazon&apos;s own captions for this replay, so no transcription was needed.</p>
           )}
@@ -233,7 +233,7 @@ export default function LiveFollowup() {
           {busy === 'transcribe' && <p className="text-[12px]" style={{ color: 'var(--text-faint)' }}>Pulling the audio and transcribing. An hour long Live takes a few minutes.</p>}
 
           {current.state === 'matched' && current.moments.length === 0 && (
-            <p className="text-[12.5px] text-[#ff9500]">No product could be placed in the replay. Check the plan matches this Live.</p>
+            <p className="text-[13px] text-[#ff9500]">No product could be placed in the replay. Check the plan matches this Live.</p>
           )}
 
           {current.moments.length > 0 && (
@@ -244,9 +244,9 @@ export default function LiveFollowup() {
                     ? <video src={m.clipUrl} controls playsInline className="w-full sm:w-36 aspect-[9/16] rounded-lg bg-black object-cover flex-shrink-0" />
                     : <div className="w-full sm:w-36 aspect-[9/16] rounded-lg flex-shrink-0 grid place-items-center text-[11px] text-center px-2" style={{ background: 'var(--border)', color: 'var(--text-faint)' }}>{busy === `clip:${m.asin}` ? 'Cutting…' : 'No clip yet'}</div>}
                   <div className="flex-1 min-w-0 flex flex-col gap-1.5">
-                    <p className="text-[13.5px] font-semibold" style={{ color: 'var(--text)' }}>{shortTitle(m.title)}</p>
+                    <p className="text-[13px] font-semibold" style={{ color: 'var(--text)' }}>{shortTitle(m.title)}</p>
                     <p className="text-[12px] tabular-nums" style={{ color: 'var(--text-faint)' }}>{fmtClock(m.startSec)} to {fmtClock(m.endSec)} in the replay ({Math.round(m.endSec - m.startSec)}s)</p>
-                    {m.hook && <p className="text-[12.5px]" style={{ color: 'var(--text-soft)' }}>&ldquo;{m.hook}&rdquo;</p>}
+                    {m.hook && <p className="text-[13px]" style={{ color: 'var(--text-soft)' }}>&ldquo;{m.hook}&rdquo;</p>}
                     {m.clipError && <p className="text-[12px] text-[#ff3b30]">{m.clipError}</p>}
                     <Framing m={m} x={draftX[m.asin] ?? m.cropX ?? 0.5} busy={busy === `frame:${m.asin}`} disabled={!!busy}
                       onX={(x) => setDraftX((d) => ({ ...d, [m.asin]: x }))} onFind={() => frame(m)} onLayout={(l) => setLayout(m, l)} edited={draftX[m.asin] != null} />
@@ -272,9 +272,9 @@ export default function LiveFollowup() {
 
           {roundup && (
             <div className="flex flex-col gap-2">
-              <span className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: 'var(--text-soft)' }}>Roundup post</span>
+              <span className="text-[11px] font-semibold " style={{ color: 'var(--text-soft)' }}>Roundup post</span>
               <textarea id="live-roundup" value={roundup.text} onChange={(e) => setRoundup({ ...roundup, text: e.target.value })} rows={10}
-                className="rounded-lg border p-2 text-[12.5px] bg-transparent" style={{ borderColor: 'var(--border)', color: 'var(--text)' }} />
+                className="rounded-lg border p-2 text-[13px] bg-transparent" style={{ borderColor: 'var(--border)', color: 'var(--text)' }} />
               {roundup.noLink.length > 0 && <p className="text-[12px] text-[#ff9500]">No link could be made for: {roundup.noLink.map(shortTitle).join(', ')}. They are left out.</p>}
               <button onClick={() => { navigator.clipboard.writeText(roundup.text).then(() => toast.success('Copied'), () => toast.error('Copy failed: select the text instead')) }} className={`${btn} border self-start`} style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>
                 <Copy size={13} /> Copy
@@ -286,16 +286,16 @@ export default function LiveFollowup() {
 
       <section data-tour="lf-earlier" className="flex flex-col gap-2">
         <h2 className="text-[13px] font-semibold" style={{ color: 'var(--text)' }}>Earlier follow-ups</h2>
-        {listError && <p className="text-[12.5px] text-[#ff3b30]">{listError}</p>}
-        {list === null && <p className="text-[12.5px]" style={{ color: 'var(--text-faint)' }}><Loader2 size={13} className="inline animate-spin" /> Loading…</p>}
-        {list && list.length === 0 && !listError && <p className="text-[12.5px]" style={{ color: 'var(--text-faint)' }}>None yet.</p>}
+        {listError && <p className="text-[13px] text-[#ff3b30]">{listError}</p>}
+        {list === null && <p className="text-[13px]" style={{ color: 'var(--text-faint)' }}><Loader2 size={13} className="inline animate-spin" /> Loading…</p>}
+        {list && list.length === 0 && !listError && <p className="text-[13px]" style={{ color: 'var(--text-faint)' }}>None yet.</p>}
         {list && list.length > 0 && (
           <ul className="rounded-xl border divide-y" style={{ borderColor: 'var(--border)' }}>
             {list.map((f) => (
               <li key={f.id}>
                 <button onClick={() => open(f.id)} className="w-full text-left px-4 py-2.5 text-[13px] flex items-center justify-between gap-3" style={{ color: 'var(--text)' }}>
                   <span className="truncate">{f.title || 'Amazon Live replay'}</span>
-                  <span className="text-[11.5px] flex-shrink-0" style={{ color: f.error ? '#ff3b30' : 'var(--text-faint)' }}>
+                  <span className="text-[12px] flex-shrink-0" style={{ color: f.error ? '#ff3b30' : 'var(--text-faint)' }}>
                     {f.error ? 'needs a retry' : f.state === 'matched' ? `${(f.moments ?? []).length} products` : f.state}
                   </span>
                 </button>
@@ -321,7 +321,7 @@ function Framing(p: { m: LiveMoment; x: number; busy: boolean; disabled: boolean
   if (!m.frameUrl) {
     return (
       <div className="flex items-center gap-2 flex-wrap">
-        <button onClick={p.onFind} disabled={p.disabled} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12.5px] font-semibold border disabled:opacity-50" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>
+        <button onClick={p.onFind} disabled={p.disabled} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-semibold border disabled:opacity-50" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>
           {p.busy && <Loader2 size={13} className="animate-spin" />} {p.busy ? 'Finding the speaker…' : 'Frame on the speaker'}
         </button>
         {status && <span className="text-[12px]" style={{ color: m.framing === 'centre' ? '#ff9500' : 'var(--text-faint)' }}>{status}</span>}

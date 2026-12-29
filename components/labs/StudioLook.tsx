@@ -110,7 +110,7 @@ export function LookPhone({ mix, brand, title, width = 150, label, pack = null }
 function Chip({ on, onClick, children, title }: { on: boolean; onClick: () => void; children: React.ReactNode; title?: string }) {
   return (
     <button type="button" onClick={onClick} title={title} aria-pressed={on}
-      className="rounded-full px-3 py-1.5 text-[12.5px] font-semibold transition-colors"
+      className="rounded-full px-3 py-1.5 text-[13px] font-semibold transition-colors"
       style={on ? { background: PURPLE, color: '#fff', border: `1px solid ${PURPLE}` } : { border: '1px solid var(--border)', color: 'var(--text-2)' }}>
       {children}
     </button>
@@ -170,7 +170,7 @@ export default function StudioLook({ kit, onChange, brand, title, savedKit, onSa
   return (
     <div className="rounded-xl p-3 sm:p-4 space-y-3" style={{ border: '1px solid var(--border)' }}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[11.5px] font-bold uppercase inline-flex items-center gap-1.5" style={{ ...soft, letterSpacing: '0.07em' }}><Palette size={12} /> Look (Labs)</p>
+        <p className="text-[12px] font-semibold inline-flex items-center gap-1.5" style={{ ...soft }}><Palette size={12} /> Look (Labs)</p>
         <button type="button" disabled={saving || isSaved} onClick={async () => { setSaving(true); await onSaveDefault(kit); setSaving(false) }}
           className="rounded-lg px-2.5 py-1.5 text-[12px] font-semibold inline-flex items-center gap-1.5 disabled:opacity-70"
           style={{ border: `1px solid ${isSaved ? 'var(--border)' : PURPLE}`, color: isSaved ? 'var(--text-3)' : PURPLE }}>
@@ -178,11 +178,11 @@ export default function StudioLook({ kit, onChange, brand, title, savedKit, onSa
           {isSaved ? 'Your look for new sets' : 'Use for all my new sets'}
         </button>
       </div>
-      <p className="text-[12.5px]" style={soft}>How every video in this set looks: the title on the hook, the captions, the end cue and the colour.</p>
+      <p className="text-[13px]" style={soft}>How every video in this set looks: the title on the hook, the captions, the end cue and the colour.</p>
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Look">
         {LOOK_MODES.map((m: LookMode) => <Chip key={m} on={kit.mode === m} onClick={() => set({ mode: m })} title={MODE_WORDS[m].says}>{MODE_WORDS[m].name}</Chip>)}
       </div>
-      <p className="text-[12.5px]">{MODE_WORDS[kit.mode].says}.</p>
+      <p className="text-[13px]">{MODE_WORDS[kit.mode].says}.</p>
 
       {phones.length > 0 && (
         <div className="flex flex-wrap gap-3">
@@ -191,7 +191,7 @@ export default function StudioLook({ kit, onChange, brand, title, savedKit, onSa
       )}
 
       {kit.mode === 'own' && (
-        <div className="space-y-2.5 text-[12.5px]">
+        <div className="space-y-2.5 text-[13px]">
           <Row name="Title">
             {TITLE_STYLES.map((s) => <Chip key={s} on={kit.own.title === s} onClick={() => setOwn({ title: s })} title={TITLE_WORDS[s].says}>{TITLE_WORDS[s].name}</Chip>)}
             <Chip on={kit.own.title === 'none'} onClick={() => setOwn({ title: 'none' })}>None</Chip>
@@ -218,7 +218,7 @@ export default function StudioLook({ kit, onChange, brand, title, savedKit, onSa
 
       {/* NONE (Seb, 2026-12-11): the captions alone, in the style and colour picked here, when they are on above. */}
       {kit.mode === 'none' && (
-        <div className="space-y-2.5 text-[12.5px]">
+        <div className="space-y-2.5 text-[13px]">
           <Row name="Captions">
             {CAPTION_STYLES.map((s) => <Chip key={s} on={kit.own.captions === s} onClick={() => setOwn({ captions: s })} title={CAPTION_WORDS[s].says}>{CAPTION_WORDS[s].name}</Chip>)}
           </Row>
@@ -234,7 +234,7 @@ export default function StudioLook({ kit, onChange, brand, title, savedKit, onSa
 
       {/* WHAT GOES ON IT (Seb, 2026-12-11: "give people optionality"): each piece of a ready-made look on or off. */}
       {kit.mode !== 'classic' && kit.mode !== 'none' && kit.mode !== 'own' && (
-        <div className="space-y-1.5 text-[12.5px]">
+        <div className="space-y-1.5 text-[13px]">
           {onOff('title')}
           {onOff('cue')}
           {onOff('grade')}
@@ -242,7 +242,7 @@ export default function StudioLook({ kit, onChange, brand, title, savedKit, onSa
       )}
 
       {extrasOn(kit) && intent && (
-        <div className="space-y-1.5 text-[12.5px]">
+        <div className="space-y-1.5 text-[13px]">
           <Row name="Titles">
             <Chip on={!editorOn} onClick={() => setPiece('editor', false)} title={`No ${PIECE_WORDS.editor.name.toLowerCase()}`}>Off</Chip>
             {INTENSITIES.map((v) => <Chip key={v} on={editorOn && (kit.intensity ?? DEFAULT_INTENSITY) === v} onClick={() => set({ intensity: v, off: (kit.off ?? []).filter((x) => x !== 'editor') })} title={INTENSITY_WORDS[v].says}>{INTENSITY_WORDS[v].name}</Chip>)}
@@ -255,7 +255,7 @@ export default function StudioLook({ kit, onChange, brand, title, savedKit, onSa
       )}
 
       {extrasOn(kit) && sfx && (
-        <div className="space-y-1.5 text-[12.5px]">
+        <div className="space-y-1.5 text-[13px]">
           <Row name="Sound">
             {SFX_LEVELS.map((v) => <Chip key={v} on={(kit.sfx ?? 'none') === v} onClick={() => set({ sfx: v === 'none' ? undefined : v })} title={SFX_WORDS[v].says}>{SFX_WORDS[v].name}</Chip>)}
           </Row>
@@ -264,7 +264,7 @@ export default function StudioLook({ kit, onChange, brand, title, savedKit, onSa
       )}
 
       {extrasOn(kit) && cutouts && (
-        <div className="space-y-1.5 text-[12.5px]">
+        <div className="space-y-1.5 text-[13px]">
           <Row name="Product">
             <Chip on={!kit.cutout} onClick={() => set({ cutout: undefined })} title="No product pop-out">Off</Chip>
             <Chip on={kit.cutout === true} onClick={() => set({ cutout: true })} title="The product cut out of your B-roll pops on screen">Pop out</Chip>
@@ -274,7 +274,7 @@ export default function StudioLook({ kit, onChange, brand, title, savedKit, onSa
       )}
 
       {extrasOn(kit) && packs && (
-        <div className="space-y-1.5 text-[12.5px]">
+        <div className="space-y-1.5 text-[13px]">
           <div className="flex flex-wrap items-center gap-1.5">
             <label htmlFor="look-event-pack" className="w-20 shrink-0 font-semibold">Event look</label>
             <select id="look-event-pack" value={packChoice} onChange={(e) => set({ pack: e.target.value as PackChoice })}
@@ -295,7 +295,7 @@ export default function StudioLook({ kit, onChange, brand, title, savedKit, onSa
       )}
 
       {kit.mode !== 'classic' && (
-        <div className="grid sm:grid-cols-2 gap-2 text-[12.5px]">
+        <div className="grid sm:grid-cols-2 gap-2 text-[13px]">
           {mix0 && mix0.cue !== 'none' && <label className="flex flex-col gap-1">
             <span className="font-semibold">End cue words <span className="font-normal" style={soft}>(empty: {cueTextFor({ ...kit, cueText: '' }, brand)})</span></span>
             <input id="look-cue-text" value={cueDraft} maxLength={CUE_MAX} onChange={(e) => setCueDraft(e.target.value)} onBlur={() => set({ cueText: cueDraft })}

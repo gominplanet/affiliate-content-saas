@@ -65,12 +65,12 @@ export default function IntentReview({ editId, plan, packed, edits, intensity, b
   const beatOf = (t: number) => plan.beats.find((b) => b.type && t >= b.start - 0.05 && t <= b.end + 0.05)
 
   if (!open) return (
-    <button type="button" onClick={() => setOpen(true)} className="text-[12.5px] font-semibold inline-flex items-center gap-1" style={{ color: ACCENT }}>
+    <button type="button" onClick={() => setOpen(true)} className="text-[13px] font-semibold inline-flex items-center gap-1" style={{ color: ACCENT }}>
       <PenLine size={12} /> Change its titles ({rows.filter((r) => r.shows && !r.removed).length} showing)
     </button>
   )
   return (
-    <div className="rounded-xl p-3 space-y-2.5 text-[12.5px]" style={{ border: '1px solid var(--border)' }}>
+    <div className="rounded-xl p-3 space-y-2.5 text-[13px]" style={{ border: '1px solid var(--border)' }}>
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="font-semibold mr-1">How much shows</span>
         {INTENSITIES.map((v) => (
@@ -94,7 +94,7 @@ export default function IntentReview({ editId, plan, packed, edits, intensity, b
               const marks = anchors.get(k)
               return (
                 <span key={k}>
-                  {marks && <span className="text-[10px] font-bold rounded px-1 mr-0.5 align-top" style={{ background: ACCENT, color: '#fff' }}>{marks.join(', ')}</span>}
+                  {marks && <span className="text-[10px] font-semibold rounded px-1 mr-0.5 align-top" style={{ background: ACCENT, color: '#fff' }}>{marks.join(', ')}</span>}
                   <span title={b?.type ? `${b.type.replace('_', ' ')}${b.why ? `: ${b.why}` : ''}` : undefined} style={colour ? { background: `${colour}22`, borderBottom: `2px solid ${colour}` } : undefined}>{w.text}</span>{' '}
                 </span>
               )
@@ -113,15 +113,15 @@ export default function IntentReview({ editId, plan, packed, edits, intensity, b
               <span className="tabular-nums w-11 shrink-0" style={soft}>{r.at.toFixed(1)}s</span>
               <span className="font-semibold">{r.name}</span>
               {r.cleaned && !r.removed
-                ? <span className="text-[10.5px] font-bold rounded-full px-1.5 py-0.5" style={{ background: 'var(--surface-2)', color: AMBER }} title={`${r.cleaned === 'repeat' ? 'MVP left it out: it says what the voice says at that moment, so it would read as a second caption.' : 'MVP left it out to keep the video clean (3 to 5 titles per 30 seconds).'} Change its words to bring it back.`}>Left out</span>
-                : <span className="text-[10.5px] font-bold rounded-full px-1.5 py-0.5" style={{ background: 'var(--surface-2)', color: r.shows ? 'var(--text-2)' : AMBER }} title={r.shows ? 'Shows at this level' : `Shows at ${LEVEL_WORDS[r.level]}`}>{r.shows ? LEVEL_WORDS[r.level] : `at ${LEVEL_WORDS[r.level]}`}</span>}
+                ? <span className="text-[11px] font-semibold rounded-full px-1.5 py-0.5" style={{ background: 'var(--surface-2)', color: AMBER }} title={`${r.cleaned === 'repeat' ? 'MVP left it out: it says what the voice says at that moment, so it would read as a second caption.' : 'MVP left it out to keep the video clean (3 to 5 titles per 30 seconds).'} Change its words to bring it back.`}>Left out</span>
+                : <span className="text-[11px] font-semibold rounded-full px-1.5 py-0.5" style={{ background: 'var(--surface-2)', color: r.shows ? 'var(--text-2)' : AMBER }} title={r.shows ? 'Shows at this level' : `Shows at ${LEVEL_WORDS[r.level]}`}>{r.shows ? LEVEL_WORDS[r.level] : `at ${LEVEL_WORDS[r.level]}`}</span>}
               {hasWords
                 ? <input aria-label={`${r.name} words`} value={r.text} disabled={r.removed} maxLength={60} onChange={(e) => change(r.i, { text: e.target.value })}
-                    className="flex-1 min-w-[9rem] rounded-lg border bg-transparent px-2 py-1 text-[12.5px]" style={{ borderColor: 'var(--border)', textDecoration: r.removed ? 'line-through' : undefined }} />
+                    className="flex-1 min-w-[9rem] rounded-lg border bg-transparent px-2 py-1 text-[13px]" style={{ borderColor: 'var(--border)', textDecoration: r.removed ? 'line-through' : undefined }} />
                 : <span className="flex-1" style={soft}>{r.device === 'grade_split' ? 'until the turning word' : r.device === 'react' ? 'on its punchline' : `on "${r.text}"`}</span>}
               {hasWords && (r.sub != null || ['counter', 'tag', 'stamp'].includes(r.device) || (r.device === 'strike' && r.pairWith == null)) && (
                 <input aria-label={`${r.name} second line`} value={r.sub ?? ''} disabled={r.removed} maxLength={60} placeholder="Second line" onChange={(e) => change(r.i, { sub: e.target.value })}
-                  className="w-36 rounded-lg border bg-transparent px-2 py-1 text-[12.5px]" style={{ borderColor: 'var(--border)' }} />
+                  className="w-36 rounded-lg border bg-transparent px-2 py-1 text-[13px]" style={{ borderColor: 'var(--border)' }} />
               )}
               {r.swap.length > 0 && !r.removed && (
                 <select aria-label="Swap" value={c.device ?? r.device} onChange={(e) => change(r.i, { device: e.target.value as 'title' | 'stamp' })} className="rounded-lg border bg-transparent px-1.5 py-1 text-[12px]" style={{ borderColor: 'var(--border)' }}>
@@ -144,10 +144,10 @@ export default function IntentReview({ editId, plan, packed, edits, intensity, b
 
       <p><span className="font-semibold">With the sound off it will read:</span> <span style={soft}>{read.length ? read.join(' › ') : 'nothing: no titles at this level'}</span></p>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" disabled={!!saving || busy || !dirty} onClick={() => void save(true)} className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[12.5px] font-semibold disabled:opacity-50" style={{ background: ACCENT, color: '#fff' }}>
+        <button type="button" disabled={!!saving || busy || !dirty} onClick={() => void save(true)} className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[13px] font-semibold disabled:opacity-50" style={{ background: ACCENT, color: '#fff' }}>
           {saving === 'make' ? <Loader2 size={12} className="animate-spin" /> : <RotateCcw size={12} />} Save and make it again
         </button>
-        <button type="button" disabled={!!saving || !dirty} onClick={() => void save(false)} className="rounded-xl px-3 py-1.5 text-[12.5px] font-semibold disabled:opacity-50" style={{ border: '1px solid var(--border)' }}>
+        <button type="button" disabled={!!saving || !dirty} onClick={() => void save(false)} className="rounded-xl px-3 py-1.5 text-[13px] font-semibold disabled:opacity-50" style={{ border: '1px solid var(--border)' }}>
           {saving === 'save' ? <Loader2 size={12} className="animate-spin" /> : null} Save only
         </button>
         {changes.size > 0 && <button type="button" onClick={() => setChanges(new Map())} className="underline" style={soft}>Undo all my changes</button>}

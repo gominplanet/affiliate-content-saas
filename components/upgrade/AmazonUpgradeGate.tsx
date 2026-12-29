@@ -45,7 +45,7 @@ export default function AmazonUpgradeGate({
             </div>
             <div className="flex-1 min-w-0">
               <h2 className="text-[22px] font-semibold leading-tight mb-1.5" style={{ color: 'var(--text)' }}>{feature}</h2>
-              <p className="text-[13.5px] leading-relaxed" style={{ color: 'var(--text-soft)' }}>{redirect.body}</p>
+              <p className="text-[13px] leading-relaxed" style={{ color: 'var(--text-soft)' }}>{redirect.body}</p>
             </div>
           </div>
           <Link
@@ -80,13 +80,13 @@ export default function AmazonUpgradeGate({
                 {feature}
               </h2>
               <span
-                className="text-[10px] font-bold uppercase tracking-[0.1em] px-2 py-0.5 rounded-full"
+                className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
                 style={{ backgroundColor: `${ACCENT}26`, color: ACCENT }}
               >
                 Not in Amazon Influencer
               </span>
             </div>
-            <p className="text-[13.5px] leading-relaxed" style={{ color: 'var(--text-soft)' }}>
+            <p className="text-[13px] leading-relaxed" style={{ color: 'var(--text-soft)' }}>
               Your Amazon Influencer plan is built around your storefront: Art Director thumbnails,
               product research, and ready-to-post pins, Reels and Facebook designs. {feature} is part
               of MVP&apos;s full creator toolkit. Upgrade to add the whole blog and YouTube engine on top
@@ -107,7 +107,7 @@ export default function AmazonUpgradeGate({
 
         {/* Footer: CTA + current-plan hint */}
         <div className="mt-6 pt-5 border-t flex items-center justify-between gap-4 flex-wrap" style={{ borderColor: 'var(--border)' }}>
-          <p className="text-[11.5px]" style={{ color: 'var(--text-faint)' }}>
+          <p className="text-[12px]" style={{ color: 'var(--text-faint)' }}>
             You&apos;re on the <span className="font-semibold" style={{ color: 'var(--text-soft)' }}>Amazon Influencer</span> plan.
             Everything above is added, not swapped.
           </p>

@@ -279,7 +279,7 @@ export default function TitleAuditPage() {
                   }
                   <div className="flex-1 min-w-0 space-y-2">
                     <div>
-                      <p className="text-[10px] uppercase tracking-wider text-[#86868b] dark:text-[#8e8e93]">Current title</p>
+                      <p className="text-[10px] text-[#86868b] dark:text-[#8e8e93]">Current title</p>
                       <p className="text-sm font-semibold text-[#ff3b30] line-through decoration-2 decoration-[#ff3b30]/50">{m.oldTitle}</p>
                     </div>
                     {m.reason && (
@@ -291,7 +291,7 @@ export default function TitleAuditPage() {
                       </div>
                     )}
                     <div>
-                      <p className="text-[10px] uppercase tracking-wider text-[#86868b] dark:text-[#8e8e93]">Suggested title (edit before applying if you want)</p>
+                      <p className="text-[10px] text-[#86868b] dark:text-[#8e8e93]">Suggested title (edit before applying if you want)</p>
                       <input
                         type="text"
                         value={editedTitle}

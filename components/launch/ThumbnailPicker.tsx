@@ -192,7 +192,7 @@ export default function ThumbnailPicker({ value, chosen, saving, onSave }: {
           storefront receives is decided by its language, not by anything the
           creator sets here. Saying it once at the point of choosing stops the
           text-free copy looking like a thumbnail that failed. */}
-      <p className="text-[11.5px] mt-4 px-2.5 py-2 rounded"
+      <p className="text-[12px] mt-4 px-2.5 py-2 rounded"
         style={{ color: 'var(--text-2)', background: 'var(--surface-2)' }}>
         Every video gets one of these, and it goes everywhere: YouTube and
         every Amazon country. Amazon takes a thumbnail with an English hook on

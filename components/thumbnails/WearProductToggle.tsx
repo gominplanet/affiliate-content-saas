@@ -58,14 +58,14 @@ export default function WearProductToggle({ wear, onChange, disabled, compact }:
           onChange={() => onChange(!wear)}
           className="accent-[#d97706] w-4 h-4 flex-shrink-0 mt-[2px]"
         />
-        <span className={`${compact ? 'text-[12px]' : 'text-[12.5px]'} leading-relaxed`} style={{ color: 'var(--text-soft)' }}>
+        <span className={`${compact ? 'text-[12px]' : 'text-[13px]'} leading-relaxed`} style={{ color: 'var(--text-soft)' }}>
           <b style={{ color: 'var(--text)' }}>Make me wear it</b>{' '}
           (clothing, shoes, watches, bags, glasses). It goes on you instead of being held up beside you.
           Nothing changes for a product nobody wears.
         </span>
       </label>
       {wear && (
-        <p className={`${compact ? 'text-[11px]' : 'text-[11.5px]'} mt-1.5 pl-6 leading-relaxed`} style={{ color: '#b45309' }}>
+        <p className={`${compact ? 'text-[11px]' : 'text-[12px]'} mt-1.5 pl-6 leading-relaxed`} style={{ color: '#b45309' }}>
           {WEAR_CAVEAT}
         </p>
       )}

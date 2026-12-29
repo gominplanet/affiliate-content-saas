@@ -79,7 +79,7 @@ export default function DropThumb({ file, src, vertical, className = '', size = 
       {(!url || failed) && (
         <span className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-center px-1" style={{ color: 'var(--text-3)' }}>
           {vertical ? <Smartphone size={18} /> : <Film size={18} />}
-          {failed && playable && big && <span className="text-[10.5px] leading-tight">No preview in this browser</span>}
+          {failed && playable && big && <span className="text-[11px] leading-tight">No preview in this browser</span>}
         </span>
       )}
       {canPlay && (

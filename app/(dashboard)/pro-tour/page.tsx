@@ -25,11 +25,11 @@ export default function ProTourPage() {
         <header className="mb-10">
           <div className="flex items-center gap-2 mb-4">
             <Compass size={14} className="text-[#7C3AED]" />
-            <span className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-soft)' }}>
+            <span className="text-[11px] font-semibold " style={{ color: 'var(--text-soft)' }}>
               Capabilities tour
             </span>
           </div>
-          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight mb-4" style={{ color: 'var(--text)' }}>
+          <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight mb-4" style={{ color: 'var(--text)' }}>
             Everything Pro unlocks on MVP Affiliate today
           </h1>
           <p className="text-[15px] leading-relaxed max-w-3xl" style={{ color: 'var(--text-soft)' }}>

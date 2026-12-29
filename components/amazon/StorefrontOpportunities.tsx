@@ -55,11 +55,11 @@ export default function StorefrontOpportunities() {
       <div className="px-4 sm:px-5 py-4 border-b" style={{ borderColor: 'var(--border)' }}>
         <div className="flex items-center gap-2 mb-1">
           <span className="w-7 h-7 rounded-lg grid place-items-center text-white flex-shrink-0" style={{ backgroundColor: ACCENT }}><Video size={14} /></span>
-          <p className="font-bold text-[15px]" style={{ color: 'var(--text)' }}>
+          <p className="font-semibold text-[15px]" style={{ color: 'var(--text)' }}>
             {int(opps.length)} product{opps.length === 1 ? '' : 's'} you have a video for {opps.length === 1 ? 'isn’t' : 'aren’t'} earning
           </p>
         </div>
-        <p className="text-[12.5px]" style={{ color: 'var(--text-soft)' }}>
+        <p className="text-[13px]" style={{ color: 'var(--text-soft)' }}>
           You already made the video. These just aren&rsquo;t turning into Amazon sales. Fix the cheap stuff first: check the affiliate link in the description still works, refresh the pinned comment, and re-share. This is your fastest money.
         </p>
       </div>
@@ -71,13 +71,13 @@ export default function StorefrontOpportunities() {
               ? <img src={p.image} alt="" className="w-10 h-10 rounded-md object-cover flex-shrink-0" style={{ background: 'var(--surface-2, transparent)' }} />
               : <div className="w-10 h-10 rounded-md flex-shrink-0" style={{ background: 'var(--border)' }} />}
             <div className="flex-1 min-w-0">
-              <p className="text-[12.5px] truncate flex items-center gap-1.5" style={{ color: 'var(--text)' }}>
+              <p className="text-[13px] truncate flex items-center gap-1.5" style={{ color: 'var(--text)' }}>
                 <Video size={12} className="flex-shrink-0" style={{ color: ACCENT }} aria-label="Has video" />
                 <span className="truncate">{p.title}</span>
               </p>
               <p className="text-[11px] truncate" style={{ color: 'var(--text-faint)' }}>{p.listTitle || p.asin}</p>
             </div>
-            <span className="text-[10.5px] font-semibold rounded-full px-2 py-0.5 flex-shrink-0" style={{ background: 'rgba(234,88,12,0.14)', color: ACCENT }}>no sales yet</span>
+            <span className="text-[11px] font-semibold rounded-full px-2 py-0.5 flex-shrink-0" style={{ background: 'rgba(234,88,12,0.14)', color: ACCENT }}>no sales yet</span>
             <a href={p.amazonUrl} target="_blank" rel="noopener noreferrer" className="flex-shrink-0" style={{ color: 'var(--text-faint)' }} title="Check the product on Amazon"><ExternalLink size={13} /></a>
           </div>
         ))}

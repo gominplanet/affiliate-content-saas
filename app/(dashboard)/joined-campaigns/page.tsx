@@ -302,15 +302,15 @@ export default function JoinedCampaignsPage() {
         <>
           {loadError && (
             <div className="rounded-2xl border p-3 mb-4" style={{ borderColor: 'rgba(217,119,6,0.4)', background: 'rgba(217,119,6,0.06)' }}>
-              <p className="text-[12.5px]" style={{ color: 'var(--text)' }}>
+              <p className="text-[13px]" style={{ color: 'var(--text)' }}>
                 Some of your campaigns could not be read, so this list may be short.
               </p>
-              <p className="text-[11.5px] mt-1 font-mono break-words" style={{ color: 'var(--text-soft)' }}>{loadError}</p>
+              <p className="text-[12px] mt-1 font-mono break-words" style={{ color: 'var(--text-soft)' }}>{loadError}</p>
             </div>
           )}
           {/* The verdict, in the creator's terms, before any list. */}
           <div data-tour="jc-summary" className="rounded-2xl border p-4 sm:p-5 mb-5" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
-            <p className="text-[14px] font-bold leading-relaxed" style={{ color: 'var(--text)' }}>{data.verdict}</p>
+            <p className="text-[14px] font-semibold leading-relaxed" style={{ color: 'var(--text)' }}>{data.verdict}</p>
             <p className="text-[13px] mt-1.5 leading-relaxed" style={{ color: 'var(--text-soft)' }}>{data.doThis}</p>
             {s && s.joined > 0 && (
               <div className="flex flex-wrap items-center gap-x-6 gap-y-2 mt-4 pt-3.5" style={{ borderTop: '1px solid var(--border)' }}>
@@ -321,14 +321,14 @@ export default function JoinedCampaignsPage() {
                   ['Closed empty', s.missed, STATE.missed.color],
                 ] as const).map(([label, n, color]) => (
                   <div key={label}>
-                    <p className="text-[10.5px] uppercase tracking-wide" style={{ color: 'var(--text-faint)' }}>{label}</p>
-                    <p className="text-[16px] font-bold tabular-nums" style={{ color }}>{n}</p>
+                    <p className="text-[11px] " style={{ color: 'var(--text-faint)' }}>{label}</p>
+                    <p className="text-[16px] font-semibold tabular-nums" style={{ color }}>{n}</p>
                   </div>
                 ))}
                 {s.earnedCents != null && (
                   <div>
-                    <p className="text-[10.5px] uppercase tracking-wide" style={{ color: 'var(--text-faint)' }}>Amazon paid on these products</p>
-                    <p className="text-[16px] font-bold tabular-nums" style={{ color: 'var(--text)' }}>{money(s.earnedCents)}</p>
+                    <p className="text-[11px] " style={{ color: 'var(--text-faint)' }}>Amazon paid on these products</p>
+                    <p className="text-[16px] font-semibold tabular-nums" style={{ color: 'var(--text)' }}>{money(s.earnedCents)}</p>
                     {s.unreported > 0 && <p className="text-[11px]" style={{ color: 'var(--text-faint)' }}>{s.unreported} not reported by Amazon yet</p>}
                   </div>
                 )}
@@ -362,7 +362,7 @@ export default function JoinedCampaignsPage() {
               answer, because the three routes have opposite shapes. */}
           {s && s.due > 0 && (filter === 'all' || filter === 'due') && (
             <div data-tour="jc-route" className="rounded-xl border p-3 mb-3" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
-              <p className="text-[11px] font-semibold uppercase tracking-wide mb-2" style={{ color: 'var(--text-faint)' }}>
+              <p className="text-[11px] font-semibold mb-2" style={{ color: 'var(--text-faint)' }}>
                 What are you making?
               </p>
               <div className="flex flex-wrap gap-1.5">
@@ -409,25 +409,25 @@ export default function JoinedCampaignsPage() {
                           {r.product || r.brand || r.asin}
                         </span>
                         {r.commissionPct != null && (
-                          <span className="text-[10px] font-bold px-1.5 py-[1px] rounded flex-shrink-0" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: 'var(--accent)' }}>
+                          <span className="text-[10px] font-semibold px-1.5 py-[1px] rounded flex-shrink-0" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: 'var(--accent)' }}>
                             {r.commissionPct}%{r.perSaleCents != null ? ` · ${money(r.perSaleCents)} a sale` : ''}
                           </span>
                         )}
                         {r.state === 'due' && (
-                          <span title={r.runway.headline} className="text-[10px] font-bold px-1.5 py-[1px] rounded flex-shrink-0"
+                          <span title={r.runway.headline} className="text-[10px] font-semibold px-1.5 py-[1px] rounded flex-shrink-0"
                             style={{ background: `${ROUTE_CHIP[r.runway.best].color}1a`, color: ROUTE_CHIP[r.runway.best].color }}>
                             {ROUTE_CHIP[r.runway.best].label}
                           </span>
                         )}
                         {r.daysLeft != null && r.daysLeft >= 0 && (
-                          <span className="text-[10px] font-bold px-1.5 py-[1px] rounded flex-shrink-0 tabular-nums"
+                          <span className="text-[10px] font-semibold px-1.5 py-[1px] rounded flex-shrink-0 tabular-nums"
                             style={{ background: urgent ? 'rgba(225,29,72,0.12)' : 'var(--surface-2)', color: urgent ? '#e11d48' : 'var(--text-soft)' }}>
                             {r.daysLeft === 0 ? 'ends today' : `${r.daysLeft}d left`}
                           </span>
                         )}
                       </div>
                       {(r.brand || r.joinedSource) && (
-                        <p className="text-[11.5px] truncate" style={{ color: 'var(--text-faint)' }}>
+                        <p className="text-[12px] truncate" style={{ color: 'var(--text-faint)' }}>
                           {r.brand && r.product ? r.brand : ''}
                           {r.brand && r.product && r.joinedSource ? ' · ' : ''}
                           {r.joinedSource ? (SOURCE_LABEL[r.joinedSource] ?? r.joinedSource) : ''}
@@ -441,14 +441,14 @@ export default function JoinedCampaignsPage() {
                           other states earn their line, because there it differs:
                           what was published, what Amazon paid, when it closed. */}
                       {r.state !== 'due' && (
-                        <p className="text-[12.5px] mt-1 leading-relaxed" style={{ color: 'var(--text-soft)' }}>{r.note}</p>
+                        <p className="text-[13px] mt-1 leading-relaxed" style={{ color: 'var(--text-soft)' }}>{r.note}</p>
                       )}
                       {/* What the product itself is doing. A high commission on
                           something nobody buys is not an opportunity, and these
                           are the numbers that tell them apart. Anything unknown
                           is left out rather than shown as a zero. */}
                       {(r.priceCents != null || r.signals) && (
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5 text-[11.5px]" style={{ color: 'var(--text-faint)' }}>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5 text-[12px]" style={{ color: 'var(--text-faint)' }}>
                           {r.priceCents != null && (
                             <span style={{ color: 'var(--text-soft)' }} className="font-semibold">{money(r.priceCents)}</span>
                           )}
@@ -471,7 +471,7 @@ export default function JoinedCampaignsPage() {
                         <div className="flex flex-wrap gap-x-3 gap-y-1 mt-1.5">
                           {r.content.filter(c => c.url).slice(0, 4).map((c, i) => (
                             <a key={i} href={c.url as string} target="_blank" rel="noreferrer"
-                              className="inline-flex items-center gap-1 text-[11.5px] font-medium hover:underline" style={{ color: 'var(--accent)' }}>
+                              className="inline-flex items-center gap-1 text-[12px] font-medium hover:underline" style={{ color: 'var(--accent)' }}>
                               <ExternalLink size={11} /> {c.title || c.kind}
                             </a>
                           ))}
@@ -491,7 +491,7 @@ export default function JoinedCampaignsPage() {
                       </button>
                       {r.detailsUrl && (
                         <a href={r.detailsUrl} target="_blank" rel="noreferrer"
-                          className="text-[11.5px] font-medium hover:underline" style={{ color: 'var(--text-faint)' }}>
+                          className="text-[12px] font-medium hover:underline" style={{ color: 'var(--text-faint)' }}>
                           On Amazon
                         </a>
                       )}
@@ -506,7 +506,7 @@ export default function JoinedCampaignsPage() {
                           target="_blank"
                           rel="noreferrer"
                           title={`${r.brand} replied and you haven't read it yet`}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold"
                           style={{ color: '#1c7a35', background: 'rgba(52,199,89,0.15)' }}>
                           <Mail size={11} /> {r.brand} replied
                         </a>

@@ -82,14 +82,14 @@ export default function StudioMusic({ picked, onPick, disabled = false, brandId 
           </div>
         )}
       </div>
-      {!beds && !err && <p className="text-[12.5px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> Reading your music...</p>}
-      {beds && beds.length === 0 && library.length === 0 && <p className="text-[12.5px]" style={soft}>No music beds yet. Make one below: tick a mood, a tempo and a style, listen, and accept it.</p>}
+      {!beds && !err && <p className="text-[13px] inline-flex items-center gap-1.5" style={soft}><Loader2 size={12} className="animate-spin" /> Reading your music...</p>}
+      {beds && beds.length === 0 && library.length === 0 && <p className="text-[13px]" style={soft}>No music beds yet. Make one below: tick a mood, a tempo and a style, listen, and accept it.</p>}
       {allowWords && <p className="text-[12px]" style={soft}>{allowWords}</p>}
-      {err && <p className="text-[12.5px] inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={12} className="mt-0.5 shrink-0" /> {err}</p>}
-      <button onClick={() => setMaking(!making)} className="text-[12.5px] font-semibold underline" style={{ color: ACCENT }}>{making ? 'Close' : 'Make a new music bed'}</button>
-      {making && <div className="pt-1"><MusicBedMaker defaultSeconds={60} /><button onClick={() => void load()} className="mt-2 text-[12.5px] font-semibold underline" style={{ color: ACCENT }}>Show my accepted beds above</button></div>}
-      {!MUSIC_IN_RENDER && picked && <p className="text-[12.5px]" style={{ color: AMBER }}>Your pick is kept with this set. The music goes into your videos with the next update to MVP&rsquo;s video server; until then they are made without it.</p>}
-      {MUSIC_IN_RENDER && picked && <p className="text-[12.5px]" style={soft}>Every video made from now on in this set gets this music, quiet under your voice, faded in and out. Videos already made keep their sound: make one again to add it. Each video says on its card whether the music went in.</p>}
+      {err && <p className="text-[13px] inline-flex items-start gap-1.5" style={{ color: AMBER }}><AlertTriangle size={12} className="mt-0.5 shrink-0" /> {err}</p>}
+      <button onClick={() => setMaking(!making)} className="text-[13px] font-semibold underline" style={{ color: ACCENT }}>{making ? 'Close' : 'Make a new music bed'}</button>
+      {making && <div className="pt-1"><MusicBedMaker defaultSeconds={60} /><button onClick={() => void load()} className="mt-2 text-[13px] font-semibold underline" style={{ color: ACCENT }}>Show my accepted beds above</button></div>}
+      {!MUSIC_IN_RENDER && picked && <p className="text-[13px]" style={{ color: AMBER }}>Your pick is kept with this set. The music goes into your videos with the next update to MVP&rsquo;s video server; until then they are made without it.</p>}
+      {MUSIC_IN_RENDER && picked && <p className="text-[13px]" style={soft}>Every video made from now on in this set gets this music, quiet under your voice, faded in and out. Videos already made keep their sound: make one again to add it. Each video says on its card whether the music went in.</p>}
     </div>
   )
 }

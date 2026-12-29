@@ -200,11 +200,11 @@ export default function AmazonThumbnailsPage() {
         <header className="mb-7">
           <div className="flex items-center gap-2 mb-3">
             <Sparkles size={14} className="text-[color:var(--hub)]" />
-            <span className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-soft)' }}>
+            <span className="text-[11px] font-semibold " style={{ color: 'var(--text-soft)' }}>
               Make videos · Thumbnails
             </span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight mb-2" style={{ color: 'var(--text)' }}>
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight mb-2" style={{ color: 'var(--text)' }}>
             MVP Art Director
           </h1>
           <p className="text-sm max-w-2xl" style={{ color: 'var(--text-soft)' }}>
@@ -235,7 +235,7 @@ export default function AmazonThumbnailsPage() {
             placeholder="https://www.amazon.com/dp/B0…  or  B0D5H9M72G  or a geni.us link"
             className="w-full px-3 py-2 rounded-lg text-sm border border-[#d2d2d7] dark:border-[#3a3a3c] bg-white dark:bg-[#1c1c1e] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#a1a1a6]"
           />
-          <span className="text-[11.5px]" style={{ color: 'var(--text-2)' }}>
+          <span className="text-[12px]" style={{ color: 'var(--text-2)' }}>
             {readProductList(product).length >= 2
               ? `${readProductList(product).length} products: MVP designs one thumbnail that compares them side by side.`
               : 'Comparing products? Paste 2 to 4 ASINs or links, separated by commas or spaces, and the thumbnail shows all of them.'}
@@ -327,7 +327,7 @@ export default function AmazonThumbnailsPage() {
         {/* YOUR TAKE: what MVP writes the headline from, when it writes it. */}
         {!headline.trim() && (
           <label data-tour="at-take" className="flex flex-col gap-1.5">
-            <span className="flex items-center gap-1.5 font-semibold uppercase tracking-[0.08em] text-[11px]" style={{ color: 'var(--text-2, #6e6e73)' }}>
+            <span className="flex items-center gap-1.5 font-semibold text-[11px]" style={{ color: 'var(--text-2, #6e6e73)' }}>
               Your take on it <span className="font-normal normal-case tracking-normal">(optional)</span>
             </span>
             <textarea value={take} onChange={(e) => setTake(e.target.value.slice(0, 2000))} disabled={busy} rows={2}
@@ -371,7 +371,7 @@ export default function AmazonThumbnailsPage() {
           onClick={generate}
           disabled={busy}
           className={teal
-            ? 'flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-[color:var(--accent)] hover:bg-[rgb(var(--brand-strong-rgb))] text-white font-extrabold text-[15px] transition disabled:opacity-60'
+            ? 'flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-[color:var(--accent)] hover:bg-[rgb(var(--brand-strong-rgb))] text-white font-semibold text-[15px] transition disabled:opacity-60'
             : 'flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[color:var(--hub)] hover:bg-[color:var(--hub-strong)] text-white font-semibold text-sm transition disabled:opacity-60'}
         >
           {busy ? <><Loader2 size={16} className="animate-spin" /> {status || 'Working…'}</> : <><Wand2 size={16} /> Generate thumbnail</>}
@@ -407,7 +407,7 @@ export default function AmazonThumbnailsPage() {
               is the single easiest thing to get wrong. */}
           {(result.sourceImage || result.sourceTitle) && (
             <div className="mt-4 pt-3 border-t border-gray-200 dark:border-white/10">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-[#86868b] mb-2">What MVP used</p>
+              <p className="text-[11px] font-semibold text-[#86868b] mb-2">What MVP used</p>
               <div className="flex items-start gap-3">
                 {result.sourceImage && (
                   // eslint-disable-next-line @next/next/no-img-element

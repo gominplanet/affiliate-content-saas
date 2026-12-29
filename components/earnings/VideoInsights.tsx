@@ -176,8 +176,8 @@ export default function VideoInsights({ refreshKey }: { refreshKey: number }) {
           { k: 'Average watched', v: pct(t?.avgPctViewed), accent: '#d97706' },
         ].map(c => (
           <div key={c.k} className="card p-4">
-            <p className="text-[11px] font-medium uppercase tracking-wide" style={muted}>{c.k}</p>
-            <p className="text-[22px] font-bold mt-1 tabular-nums" style={{ color: c.accent }}>{c.v}</p>
+            <p className="text-[11px] font-medium " style={muted}>{c.k}</p>
+            <p className="text-[22px] font-semibold mt-1 tabular-nums" style={{ color: c.accent }}>{c.v}</p>
           </div>
         ))}
       </div>
@@ -313,18 +313,18 @@ export default function VideoInsights({ refreshKey }: { refreshKey: number }) {
           </p>
           <div className="flex flex-wrap items-baseline gap-x-8 gap-y-2">
             <div>
-              <p className="text-[11px] uppercase tracking-wide" style={muted}>Earned off Amazon</p>
-              <p className="text-[22px] font-bold tabular-nums" style={{ color: '#d97706' }}>
+              <p className="text-[11px] " style={muted}>Earned off Amazon</p>
+              <p className="text-[22px] font-semibold tabular-nums" style={{ color: '#d97706' }}>
                 {offsiteShare < 1 ? 'under 1%' : `${Math.round(offsiteShare)}%`}
               </p>
             </div>
             <div>
-              <p className="text-[11px] uppercase tracking-wide" style={muted}>Views sitting on Amazon</p>
-              <p className="text-[22px] font-bold tabular-nums" style={{ color: 'var(--accent)' }}>{num(conc?.totalViews)}</p>
+              <p className="text-[11px] " style={muted}>Views sitting on Amazon</p>
+              <p className="text-[22px] font-semibold tabular-nums" style={{ color: 'var(--accent)' }}>{num(conc?.totalViews)}</p>
             </div>
             <div>
-              <p className="text-[11px] uppercase tracking-wide" style={muted}>Onsite / offsite</p>
-              <p className="text-[22px] font-bold tabular-nums" style={label}>
+              <p className="text-[11px] " style={muted}>Onsite / offsite</p>
+              <p className="text-[22px] font-semibold tabular-nums" style={label}>
                 {money(conc?.onsiteCents)} <span style={muted}>/</span> {money(conc?.offsiteCents)}
               </p>
             </div>

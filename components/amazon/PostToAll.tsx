@@ -225,7 +225,7 @@ export default function PostToAll({ presetProduct, defaultOpen = false, hideProd
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Rocket size={16} className="text-[color:var(--hub)]" />
-          <h2 className="text-base font-bold" style={{ color: 'var(--text)' }}>Post to your socials at once</h2>
+          <h2 className="text-base font-semibold" style={{ color: 'var(--text)' }}>Post to your socials at once</h2>
         </div>
         {!defaultOpen && <button onClick={() => setOpen(false)} className="text-[11px] hover:underline" style={{ color: 'var(--text-soft)' }}>Hide</button>}
       </div>
@@ -237,7 +237,7 @@ export default function PostToAll({ presetProduct, defaultOpen = false, hideProd
         <input value={product} onChange={e => setProduct(e.target.value)} placeholder="https://www.amazon.com/dp/B0…  or  B0D5H9M72G"
           className="w-full px-3 py-2 rounded-lg text-sm border border-[#d2d2d7] dark:border-[#3a3a3c] bg-white dark:bg-[#1c1c1e] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#a1a1a6]" />
       )}
-      {!hideProductInput && <p className="text-[11.5px]" style={{ color: 'var(--text-2)' }}>{productBoxHint(product, true)}</p>}
+      {!hideProductInput && <p className="text-[12px]" style={{ color: 'var(--text-2)' }}>{productBoxHint(product, true)}</p>}
       <div className="grid grid-cols-2 gap-2">
         <button onClick={() => setMode('face')} disabled={faces.length === 0}
           className={`flex items-center justify-center gap-2 px-3 py-2 rounded-xl border text-sm font-medium transition disabled:opacity-40 ${mode === 'face' ? 'border-[color:var(--hub)] text-[color:var(--hub)] bg-[rgb(var(--hub-rgb)/0.05)]' : 'border-gray-200 dark:border-white/10'}`} style={mode !== 'face' ? { color: 'var(--text)' } : undefined}>

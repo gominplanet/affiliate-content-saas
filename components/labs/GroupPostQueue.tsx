@@ -257,9 +257,9 @@ export default function GroupPostQueue() {
 
   const card = 'rounded-2xl border p-4 flex flex-col gap-3'
   const cardStyle = { borderColor: 'var(--border)', background: 'var(--surface)' }
-  const btn = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12.5px] font-semibold disabled:opacity-50'
+  const btn = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-semibold disabled:opacity-50'
   const ghost = { borderColor: 'var(--border)', color: 'var(--text)' }
-  const input = 'rounded-lg border px-2 py-1 text-[12.5px] w-24 bg-transparent'
+  const input = 'rounded-lg border px-2 py-1 text-[13px] w-24 bg-transparent'
 
   const list = source === 'epc' ? epc : videos
 
@@ -279,7 +279,7 @@ export default function GroupPostQueue() {
         classic={(
           <>
           <header>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.12em]" style={{ color: 'var(--text-faint)' }}>Facebook</p>
+            <p className="text-[11px] font-semibold " style={{ color: 'var(--text-faint)' }}>Facebook</p>
             <h1 className="text-[24px] font-semibold tracking-tight" style={{ color: 'var(--text)' }}>Group Post Queue</h1>
             <p className="text-[13px] max-w-2xl" style={{ color: 'var(--text-soft)' }}>
               Pick Sponsored Products or your Amazon videos, write every post at once, then work down the list. Each post goes into your Group with your affiliate link: SCOUT fills it in and you press Post. MVP then posts on your Page linking to that Group post, so your Page never uses up Meta's link limit.
@@ -292,7 +292,7 @@ export default function GroupPostQueue() {
       <WhyGroupFirst />
 
       {groups.length === 0 && (
-        <p className="text-[12.5px] rounded-xl border px-3 py-2" style={{ borderColor: '#ff9500', color: 'var(--text-soft)' }}>
+        <p className="text-[13px] rounded-xl border px-3 py-2" style={{ borderColor: '#ff9500', color: 'var(--text-soft)' }}>
           Save your deals Group first: every post here starts in a Group. Add it in <Link href="/meta" className="underline">Meta Hub</Link> or <Link href="/brand" className="underline">Brand Profile</Link> under Facebook Groups.
         </p>
       )}
@@ -313,13 +313,13 @@ export default function GroupPostQueue() {
           </div>
         )}
 
-        {listError && <p className="text-[12.5px] text-[#ff3b30]">{listError}</p>}
-        {list === null && <p className="text-[12.5px]" style={{ color: 'var(--text-faint)' }}><Loader2 size={13} className="inline animate-spin" /> Loading…</p>}
+        {listError && <p className="text-[13px] text-[#ff3b30]">{listError}</p>}
+        {list === null && <p className="text-[13px]" style={{ color: 'var(--text-faint)' }}><Loader2 size={13} className="inline animate-spin" /> Loading…</p>}
         {source === 'epc' && epc && epc.length === 0 && !listError && (
-          <p className="text-[12.5px]" style={{ color: 'var(--text-soft)' }}>Nothing matches. Scan your Sponsored Products into <Link href="/epc-library" className="underline">Amazon&rsquo;s EPC</Link> first, or loosen the filters.</p>
+          <p className="text-[13px]" style={{ color: 'var(--text-soft)' }}>Nothing matches. Scan your Sponsored Products into <Link href="/epc-library" className="underline">Amazon&rsquo;s EPC</Link> first, or loosen the filters.</p>
         )}
         {source === 'videos' && videos && videos.length === 0 && !listError && (
-          <p className="text-[12.5px]" style={{ color: 'var(--text-soft)' }}>No published Amazon videos found. MVP reads them with SCOUT from your Amazon video library.</p>
+          <p className="text-[13px]" style={{ color: 'var(--text-soft)' }}>No published Amazon videos found. MVP reads them with SCOUT from your Amazon video library.</p>
         )}
         {source === 'videos' && videoPending > 0 && (
           <p className="text-[12px]" style={{ color: 'var(--text-faint)' }}>{videoPending} video{videoPending === 1 ? '' : 's'} have no product read yet, so they cannot be posted until MVP finishes reading them.</p>
@@ -335,13 +335,13 @@ export default function GroupPostQueue() {
                     <input type="checkbox" disabled={queued.has(key)} checked={picked.has(key) || queued.has(key)} onChange={() => setPicked((s) => { const n = new Set(s); n.has(key) ? n.delete(key) : n.add(key); return n })} />
                     {r.imageUrl ? <img src={r.imageUrl} alt="" className="w-9 h-9 rounded object-contain bg-white flex-shrink-0" /> : <div className="w-9 h-9 rounded flex-shrink-0" style={{ background: 'var(--border)' }} />}
                     <div className="flex-1 min-w-0">
-                      <p className="text-[12.5px] font-medium truncate" style={{ color: 'var(--text)' }}>{r.title || r.asin}</p>
-                      <p className="text-[11.5px]" style={{ color: 'var(--text-faint)' }}>
+                      <p className="text-[13px] font-medium truncate" style={{ color: 'var(--text)' }}>{r.title || r.asin}</p>
+                      <p className="text-[12px]" style={{ color: 'var(--text-faint)' }}>
                         {r.epcDisplay || (r.epcValue != null ? `EPC up to $${r.epcValue.toFixed(2)}` : 'EPC not shown')}
                         {r.discountPct ? ` · ${r.discountPct}% below usual` : ''}{r.budget ? ` · budget ${r.budget}` : ''}{queued.has(key) ? ' · in queue' : ''}
                       </p>
                     </div>
-                    {r.detailsUrl && <a href={r.detailsUrl} target="_blank" rel="noopener noreferrer" className="text-[11.5px] underline flex-shrink-0" style={{ color: 'var(--text-faint)' }}>Opt in on Amazon</a>}
+                    {r.detailsUrl && <a href={r.detailsUrl} target="_blank" rel="noopener noreferrer" className="text-[12px] underline flex-shrink-0" style={{ color: 'var(--text-faint)' }}>Opt in on Amazon</a>}
                   </li>
                 )
               })}
@@ -352,19 +352,19 @@ export default function GroupPostQueue() {
                     <input type="checkbox" disabled={queued.has(key) || !v.asin} checked={picked.has(key) || queued.has(key)} onChange={() => setPicked((s) => { const n = new Set(s); n.has(key) ? n.delete(key) : n.add(key); return n })} />
                     {v.imageUrl ? <img src={v.imageUrl} alt="" className="w-9 h-9 rounded object-contain bg-white flex-shrink-0" /> : <div className="w-9 h-9 rounded flex-shrink-0 flex items-center justify-center" style={{ background: 'var(--border)' }}><Video size={14} /></div>}
                     <div className="flex-1 min-w-0">
-                      <p className="text-[12.5px] font-medium truncate" style={{ color: 'var(--text)' }}>{v.title || (v.asin ? v.asin : 'Product not read yet')}</p>
-                      <p className="text-[11.5px] truncate" style={{ color: 'var(--text-faint)' }}>
+                      <p className="text-[13px] font-medium truncate" style={{ color: 'var(--text)' }}>{v.title || (v.asin ? v.asin : 'Product not read yet')}</p>
+                      <p className="text-[12px] truncate" style={{ color: 'var(--text-faint)' }}>
                         {v.views != null ? `${v.views.toLocaleString()} views · ` : ''}{v.publishedAt ? new Date(v.publishedAt).toLocaleDateString() : ''}{v.productCount > 1 ? ` · ${v.productCount} products, posts the first` : ''}{queued.has(key) ? ' · in queue' : ''}
                       </p>
                     </div>
-                    <a href={v.vdpUrl} target="_blank" rel="noopener noreferrer" className="text-[11.5px] underline flex-shrink-0" style={{ color: 'var(--text-faint)' }}>Watch</a>
+                    <a href={v.vdpUrl} target="_blank" rel="noopener noreferrer" className="text-[12px] underline flex-shrink-0" style={{ color: 'var(--text-faint)' }}>Watch</a>
                   </li>
                 )
               })}
             </ul>
             <div className="flex items-center gap-2">
               <button onClick={addPicked} disabled={picked.size === 0} className={`${btn} text-white bg-[#7C3AED]`}><ListChecks size={13} /> Add {picked.size || ''} to queue</button>
-              {source === 'epc' && <p className="text-[11.5px]" style={{ color: 'var(--text-faint)' }}>MVP never opts you in for you. Open each product on Amazon to opt in.</p>}
+              {source === 'epc' && <p className="text-[12px]" style={{ color: 'var(--text-faint)' }}>MVP never opts you in for you. Open each product on Amazon to opt in.</p>}
             </div>
           </>
         )}
@@ -377,10 +377,10 @@ export default function GroupPostQueue() {
           {queue.length > 0 && <button onClick={writeAll} disabled={writing} className={`${btn} text-white bg-[#7C3AED]`}>{writing ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}{writing ? 'Writing…' : 'Write all posts with AI'}</button>}
           {doneCount > 0 && <button onClick={() => setQueue((all) => all.filter((q) => !isDone(q)))} className={`${btn} border`} style={ghost}>Clear done</button>}
         </div>
-        {queue.length === 0 && <p className="text-[12.5px]" style={{ color: 'var(--text-faint)' }}>Nothing queued yet. Tick some products or videos above and add them.</p>}
+        {queue.length === 0 && <p className="text-[13px]" style={{ color: 'var(--text-faint)' }}>Nothing queued yet. Tick some products or videos above and add them.</p>}
 
         {queue.length > 0 && groups.length > 1 && (
-          <label className="flex items-center gap-2 text-[12.5px]" style={{ color: 'var(--text-soft)' }}>
+          <label className="flex items-center gap-2 text-[13px]" style={{ color: 'var(--text-soft)' }}>
             Post into
             <select value={target} onChange={(e) => setTarget(e.target.value)} className="rounded-lg border px-2 py-1 bg-transparent" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>
               {groups.map((g) => <option key={g.url} value={g.url}>{g.name || g.url}</option>)}
@@ -400,15 +400,15 @@ export default function GroupPostQueue() {
                 {q.imageUrl ? <img src={q.imageUrl} alt="" className="w-12 h-12 rounded object-contain bg-white flex-shrink-0" /> : <div className="w-12 h-12 rounded flex-shrink-0" style={{ background: 'var(--border)' }} />}
                 <div className="flex-1 min-w-0">
                   <p className="text-[13px] font-semibold truncate" style={{ color: 'var(--text)' }}>{q.title}</p>
-                  <p className="text-[11.5px]" style={{ color: 'var(--text-faint)' }}>{q.kind === 'video' ? 'Your Amazon video' : 'Sponsored Product'} · {q.asin}</p>
+                  <p className="text-[12px]" style={{ color: 'var(--text-faint)' }}>{q.kind === 'video' ? 'Your Amazon video' : 'Sponsored Product'} · {q.asin}</p>
                 </div>
-                {isDone(q) && <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#10b981]"><CheckCircle2 size={13} /> Done</span>}
+                {isDone(q) && <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#10b981]"><CheckCircle2 size={13} /> Done</span>}
                 <button onClick={() => setQueue((all) => all.filter((x) => x.key !== q.key))} disabled={busy} aria-label="Remove" style={{ color: 'var(--text-faint)' }}><Trash2 size={14} /></button>
               </div>
 
               <textarea value={q.caption} disabled={busy} onChange={(e) => patch(q.key, (x) => ({ ...x, caption: e.target.value }))} rows={3}
                 placeholder="Write the post, or use Write all posts with AI. MVP adds your link, disclosure and #ad #sponsored."
-                className="w-full rounded-lg border px-3 py-2 text-[12.5px] bg-transparent" style={{ borderColor: 'var(--border)', color: 'var(--text)' }} />
+                className="w-full rounded-lg border px-3 py-2 text-[13px] bg-transparent" style={{ borderColor: 'var(--border)', color: 'var(--text)' }} />
 
               {g && (
                 <div className="flex flex-col gap-1.5 text-[12px]">
@@ -429,15 +429,15 @@ export default function GroupPostQueue() {
                       <span>{run.message}</span>
                     </p>
                   )}
-                  {run?.linkNote && <p className="text-[11.5px] text-[#ff9500]">{run.linkNote}</p>}
+                  {run?.linkNote && <p className="text-[12px] text-[#ff9500]">{run.linkNote}</p>}
                   {run?.phase === 'need_link' && (
                     <div className="flex flex-wrap items-center gap-2">
                       <input value={manual[q.key] ?? ''} onChange={(e) => setManual((m) => ({ ...m, [q.key]: e.target.value }))} placeholder="https://www.facebook.com/groups/…/posts/…"
-                        className="rounded-lg border px-2 py-1 text-[12.5px] bg-transparent flex-1 min-w-[220px]" style={{ borderColor: 'var(--border)', color: 'var(--text)' }} />
+                        className="rounded-lg border px-2 py-1 text-[13px] bg-transparent flex-1 min-w-[220px]" style={{ borderColor: 'var(--border)', color: 'var(--text)' }} />
                       <button onClick={() => shareOnPage(q, g, (manual[q.key] || '').trim(), 'Your Group post is up.')} disabled={!(manual[q.key] || '').trim()} className={`${btn} border`} style={ghost}>Share on my Page</button>
                     </div>
                   )}
-                  {others.length > 0 && <p className="text-[11.5px]" style={{ color: 'var(--text-faint)' }}>Also done in {others.map(([u]) => groups.find((x) => x.url === u)?.name || 'another Group').join(', ')}.</p>}
+                  {others.length > 0 && <p className="text-[12px]" style={{ color: 'var(--text-faint)' }}>Also done in {others.map(([u]) => groups.find((x) => x.url === u)?.name || 'another Group').join(', ')}.</p>}
                 </div>
               )}
             </div>

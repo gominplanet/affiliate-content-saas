@@ -1111,7 +1111,7 @@ export default function StorefrontStage({ presetVideoId, presetAsin, allowedDoma
                   is restored from localStorage, so it routinely belongs to an
                   earlier run. Unnamed, it reads as being about whatever is
                   ticked above. */}
-              <p className="text-[11.5px] mt-0.5" style={muted}>
+              <p className="text-[12px] mt-0.5" style={muted}>
                 {jobCountries.join(', ')}
               </p>
             </div>
@@ -1208,7 +1208,7 @@ export default function StorefrontStage({ presetVideoId, presetAsin, allowedDoma
                     : <Circle size={13} style={muted} />}
                   <span className="text-sm font-medium" style={label}>{t.country}</span>
                   <span className="text-[11px]" style={muted}>{t.lang}{t.dub ? ' · dub' : ''}</span>
-                  {t.state === 'delivered' && <span className="text-[11px] font-bold inline-flex items-center gap-1 px-2 py-0.5 rounded-full" style={{ color: '#fff', background: '#10B981' }}><Check size={12} /> Uploaded</span>}
+                  {t.state === 'delivered' && <span className="text-[11px] font-semibold inline-flex items-center gap-1 px-2 py-0.5 rounded-full" style={{ color: '#fff', background: '#10B981' }}><Check size={12} /> Uploaded</span>}
                   {uploading && <span className="text-[11px] font-medium" style={{ color: '#0EA5A4' }}>{progress[t.domain]?.step || 'Uploading…'}</span>}
                   {isDubbing && <span className="text-[11px] font-medium" style={{ color: '#0EA5A4' }}>Dubbing into {t.lang.split('-')[0].toUpperCase()}…</span>}
                   {/* NAMED, because "waiting" and "uploading" are different
@@ -1279,7 +1279,7 @@ export default function StorefrontStage({ presetVideoId, presetAsin, allowedDoma
                     nothing on screen to say so. Each message states its own
                     outcome, so there is no prefix to get wrong. */}
                 {outcome[t.domain] && (
-                  <p className="text-[11.5px] mt-1.5 px-2 py-1.5 rounded-lg" style={{ color: '#d97706', background: 'rgba(217,119,6,0.08)' }}>
+                  <p className="text-[12px] mt-1.5 px-2 py-1.5 rounded-lg" style={{ color: '#d97706', background: 'rgba(217,119,6,0.08)' }}>
                     {outcome[t.domain]}
                   </p>
                 )}

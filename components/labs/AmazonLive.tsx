@@ -25,9 +25,9 @@ function Row({ at, minutes, label, sub }: { at: number; minutes: number; label: 
       <span className="text-[12px] font-mono tabular-nums" style={{ color: ACCENT }}>{clockLabel(at)}</span>
       <span className="min-w-0">
         <span className="block text-[13px] font-medium truncate" style={{ color: 'var(--text)' }}>{label}</span>
-        {sub && <span className="block text-[11.5px]" style={{ color: 'var(--text-soft)' }}>{sub}</span>}
+        {sub && <span className="block text-[12px]" style={{ color: 'var(--text-soft)' }}>{sub}</span>}
       </span>
-      <span className="text-[11.5px] tabular-nums" style={{ color: 'var(--text-faint)' }}>{minutes} min</span>
+      <span className="text-[12px] tabular-nums" style={{ color: 'var(--text-faint)' }}>{minutes} min</span>
     </li>
   )
 }
@@ -41,30 +41,30 @@ function SegmentCard({ s, n }: { s: LiveSegment; n: number }) {
           ? <img src={s.image} alt="" className="w-14 h-14 rounded-xl object-contain bg-white border shrink-0" />
           : <div className="w-14 h-14 rounded-xl shrink-0" style={{ background: 'var(--surface-hover)' }} />}
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 flex-wrap text-[11.5px]">
+          <div className="flex items-center gap-2 flex-wrap text-[12px]">
             <span className="font-mono tabular-nums font-semibold" style={{ color: ACCENT }}>{clockLabel(s.startMin)}</span>
             <span style={{ color: 'var(--text-faint)' }}>· {s.minutes} min · product {n}</span>
             {s.saleLabel && (
-              <span className="inline-flex items-center gap-1 font-bold px-1.5 py-0.5 rounded-full" style={{ background: 'rgba(228,87,46,0.12)', color: '#E4572E' }}>
+              <span className="inline-flex items-center gap-1 font-semibold px-1.5 py-0.5 rounded-full" style={{ background: 'rgba(228,87,46,0.12)', color: '#E4572E' }}>
                 <Tag size={10} /> On sale
               </span>
             )}
           </div>
           <p className="text-[14px] font-semibold mt-0.5" style={{ color: 'var(--text)' }}>{s.title}</p>
-          {s.fromVideo && <p className="text-[11.5px]" style={{ color: 'var(--text-soft)' }}>From your video &quot;{s.fromVideo}&quot;</p>}
+          {s.fromVideo && <p className="text-[12px]" style={{ color: 'var(--text-soft)' }}>From your video &quot;{s.fromVideo}&quot;</p>}
         </div>
       </div>
-      <p className="text-[13.5px] mt-3 italic" style={{ color: 'var(--text)' }}>&ldquo;{s.hook}&rdquo;</p>
+      <p className="text-[13px] mt-3 italic" style={{ color: 'var(--text)' }}>&ldquo;{s.hook}&rdquo;</p>
       <div className="grid sm:grid-cols-2 gap-3 mt-3">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wide mb-1" style={{ color: 'var(--text-soft)' }}>Say</p>
+          <p className="text-[11px] font-semibold mb-1" style={{ color: 'var(--text-soft)' }}>Say</p>
           <ul className="list-disc pl-4 text-[13px] flex flex-col gap-1" style={{ color: 'var(--text)' }}>
             {s.talkingPoints.map((t, k) => <li key={k}>{t}</li>)}
           </ul>
         </div>
         {s.show.length > 0 && (
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wide mb-1" style={{ color: 'var(--text-soft)' }}>Show on camera</p>
+            <p className="text-[11px] font-semibold mb-1" style={{ color: 'var(--text-soft)' }}>Show on camera</p>
             <ul className="list-disc pl-4 text-[13px] flex flex-col gap-1" style={{ color: 'var(--text)' }}>
               {s.show.map((t, k) => <li key={k}>{t}</li>)}
             </ul>
@@ -73,8 +73,8 @@ function SegmentCard({ s, n }: { s: LiveSegment; n: number }) {
       </div>
       {s.questions.length > 0 && (
         <div className="mt-3">
-          <p className="text-[11px] font-semibold uppercase tracking-wide mb-1" style={{ color: 'var(--text-soft)' }}>Likely in chat</p>
-          <dl className="flex flex-col gap-1.5 text-[12.5px]">
+          <p className="text-[11px] font-semibold mb-1" style={{ color: 'var(--text-soft)' }}>Likely in chat</p>
+          <dl className="flex flex-col gap-1.5 text-[13px]">
             {s.questions.map((q, k) => (
               <div key={k}>
                 <dt className="font-medium" style={{ color: 'var(--text)' }}>{q.q}</dt>
@@ -332,11 +332,11 @@ export default function AmazonLive({ trybe = false }: { trybe?: boolean } = {}) 
         <section data-tour="al-trybe" className="mb-4 rounded-2xl border-2 p-4 sm:p-5 flex flex-wrap items-center gap-4" style={{ borderColor: ACCENT, background: 'linear-gradient(135deg, rgba(14,124,134,0.10), rgba(14,124,134,0.03))' }} aria-label="Go live with your TRYBE samples">
           <span className="w-12 h-12 shrink-0 rounded-2xl grid place-items-center" style={{ background: ACCENT, color: '#fff' }}><Package size={22} /></span>
           <div className="flex-1 min-w-[16rem]">
-            <h2 className="text-[17px] font-bold" style={{ color: 'var(--text)' }}>Go live with your TRYBE samples</h2>
+            <h2 className="text-[17px] font-semibold" style={{ color: 'var(--text)' }}>Go live with your TRYBE samples</h2>
             <p className="text-[13px] mt-0.5" style={{ color: 'var(--text-soft)' }}>MVP finds which of the samples brands sent you are sold on Amazon, and lines them up as your show: one Live, every product you already have in hand.</p>
           </div>
           <button type="button" onClick={() => void fromTrybe()} disabled={trybeBusy}
-            className="inline-flex items-center gap-2 rounded-xl px-5 py-3 text-[14.5px] font-bold text-white shadow-sm disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-xl px-5 py-3 text-[14px] font-semibold text-white shadow-sm disabled:opacity-60"
             style={{ background: ACCENT }}>
             {trybeBusy ? <Loader2 size={16} className="animate-spin" /> : <Package size={16} />} {trybeBusy ? 'Finding them on Amazon…' : trybeRes ? 'Line them up again' : 'Build my TRYBE live'}
           </button>
@@ -369,7 +369,7 @@ export default function AmazonLive({ trybe = false }: { trybe?: boolean } = {}) 
                 {trybeRes.items.some((i) => i.state === 'found') && (
                   <ul className="mt-2 space-y-1">
                     {trybeRes.items.filter((i) => i.state === 'found').map((i) => (
-                      <li key={i.sampleId} className="text-[12.5px] flex flex-wrap items-baseline gap-x-2" style={{ color: 'var(--text)' }}>
+                      <li key={i.sampleId} className="text-[13px] flex flex-wrap items-baseline gap-x-2" style={{ color: 'var(--text)' }}>
                         <Check size={12} style={{ color: '#16a34a' }} className="shrink-0 self-center" />
                         <b>{i.product}</b><span style={{ color: 'var(--text-soft)' }}>{i.brand} · {i.why}</span>
                         <a href={`https://www.amazon.com/dp/${i.asin}`} target="_blank" rel="noopener noreferrer" className="underline" style={{ color: ACCENT }}>See it on Amazon</a>
@@ -422,7 +422,7 @@ export default function AmazonLive({ trybe = false }: { trybe?: boolean } = {}) 
                         ? <img src={p.image} alt="" className="w-10 h-10 rounded-lg object-contain bg-white border shrink-0" />
                         : <div className="w-10 h-10 rounded-lg shrink-0" style={{ background: 'var(--surface-hover)' }} />}
                       <span className="flex-1 min-w-0">
-                        <span className="block text-[12.5px] font-medium line-clamp-2" style={{ color: 'var(--text)' }}>{p.title}</span>
+                        <span className="block text-[13px] font-medium line-clamp-2" style={{ color: 'var(--text)' }}>{p.title}</span>
                         <span className="block text-[11px]" style={{ color: 'var(--text-faint)' }}>
                           {p.hasVideo ? 'You have a video' : 'No video yet'}
                           {p.earnedCents > 0 && <> · earned ${(p.earnedCents / 100).toFixed(0)} in 6 months</>}
@@ -471,7 +471,7 @@ export default function AmazonLive({ trybe = false }: { trybe?: boolean } = {}) 
               <label className="block mt-3">
                 <span className="text-[11px] font-semibold" style={{ color: 'var(--text-soft)' }}>Anything to include (optional)</span>
                 <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="Mention my storefront, answer questions at the end"
-                  className="mt-1 w-full rounded-lg border px-2.5 py-1.5 text-[12.5px] bg-transparent" style={{ borderColor: 'var(--border)', color: 'var(--text)' }} />
+                  className="mt-1 w-full rounded-lg border px-2.5 py-1.5 text-[13px] bg-transparent" style={{ borderColor: 'var(--border)', color: 'var(--text)' }} />
               </label>
               <button type="button" onClick={() => void build()} disabled={building || picked.length === 0}
                 className="mt-3 w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-[13px] font-semibold text-white disabled:opacity-50"
@@ -479,7 +479,7 @@ export default function AmazonLive({ trybe = false }: { trybe?: boolean } = {}) 
                 {building ? <Loader2 size={14} className="animate-spin" /> : <Radio size={14} />}
                 {building ? 'Building your show…' : 'Build my show'}
               </button>
-              {building && <p className="text-[11.5px] mt-1.5" style={{ color: 'var(--text-faint)' }}>Reading each product and your videos about it. Up to a minute.</p>}
+              {building && <p className="text-[12px] mt-1.5" style={{ color: 'var(--text-faint)' }}>Reading each product and your videos about it. Up to a minute.</p>}
             </section>
 
             {savedErr && (
@@ -512,13 +512,13 @@ export default function AmazonLive({ trybe = false }: { trybe?: boolean } = {}) 
             <button type="button" onClick={() => window.print()} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-[13px] border" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>
               <Printer size={14} /> Print
             </button>
-            <button type="button" onClick={() => { setPlan(null); setPlanId(null) }} className="ml-auto text-[12.5px] underline" style={{ color: 'var(--text-soft)' }}>
+            <button type="button" onClick={() => { setPlan(null); setPlanId(null) }} className="ml-auto text-[13px] underline" style={{ color: 'var(--text-soft)' }}>
               Back to products
             </button>
           </div>
 
           <section className="rounded-2xl border p-4" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
-            <h2 className="text-[17px] font-bold" style={{ color: 'var(--text)' }}>{plan.title}</h2>
+            <h2 className="text-[17px] font-semibold" style={{ color: 'var(--text)' }}>{plan.title}</h2>
             <p className="text-[12px] mb-2" style={{ color: 'var(--text-soft)' }}>{plan.minutes} minutes · {plan.segments.length} products</p>
             <ul>
               <Row at={0} minutes={plan.opening.minutes} label="Opening" />
@@ -532,7 +532,7 @@ export default function AmazonLive({ trybe = false }: { trybe?: boolean } = {}) 
           {deals.length > 0 && (
             <section className="rounded-2xl border p-4" style={{ borderColor: 'rgba(228,87,46,0.35)', background: 'var(--surface)' }}>
               <p className="text-[13px] font-semibold mb-1" style={{ color: 'var(--text)' }}>Deal board</p>
-              <p className="text-[11.5px] mb-2" style={{ color: 'var(--text-soft)' }}>On sale when this plan was built. Check the carousel on the day: prices change during a stream, which is why the script never says a number.</p>
+              <p className="text-[12px] mb-2" style={{ color: 'var(--text-soft)' }}>On sale when this plan was built. Check the carousel on the day: prices change during a stream, which is why the script never says a number.</p>
               <ul className="flex flex-col gap-1 text-[13px]">
                 {deals.map((d) => (
                   <li key={d.asin} className="flex items-center gap-2">
@@ -546,13 +546,13 @@ export default function AmazonLive({ trybe = false }: { trybe?: boolean } = {}) 
           )}
 
           <section className="rounded-2xl border p-4" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
-            <p className="text-[11px] font-semibold uppercase tracking-wide mb-1" style={{ color: 'var(--text-soft)' }}>Opening · {plan.opening.minutes} min</p>
-            <p className="text-[13.5px]" style={{ color: 'var(--text)' }}>{plan.opening.script}</p>
+            <p className="text-[11px] font-semibold mb-1" style={{ color: 'var(--text-soft)' }}>Opening · {plan.opening.minutes} min</p>
+            <p className="text-[13px]" style={{ color: 'var(--text)' }}>{plan.opening.script}</p>
           </section>
           {plan.segments.map((s, i) => <SegmentCard key={s.asin} s={s} n={i + 1} />)}
           {plan.chatPrompts.length > 0 && (
             <section className="rounded-2xl border p-4" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
-              <p className="text-[11px] font-semibold uppercase tracking-wide mb-1" style={{ color: 'var(--text-soft)' }}>Ask the chat</p>
+              <p className="text-[11px] font-semibold mb-1" style={{ color: 'var(--text-soft)' }}>Ask the chat</p>
               <ul className="flex flex-col gap-1 text-[13px]">
                 {plan.chatPrompts.map((p, k) => (
                   <li key={k}><span className="font-mono tabular-nums mr-2" style={{ color: ACCENT }}>{clockLabel(p.atMin)}</span><span style={{ color: 'var(--text)' }}>{p.text}</span></li>
@@ -561,8 +561,8 @@ export default function AmazonLive({ trybe = false }: { trybe?: boolean } = {}) 
             </section>
           )}
           <section className="rounded-2xl border p-4" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
-            <p className="text-[11px] font-semibold uppercase tracking-wide mb-1" style={{ color: 'var(--text-soft)' }}>Closing · {clockLabel(plan.closing.startMin)}</p>
-            <p className="text-[13.5px]" style={{ color: 'var(--text)' }}>{plan.closing.script}</p>
+            <p className="text-[11px] font-semibold mb-1" style={{ color: 'var(--text-soft)' }}>Closing · {clockLabel(plan.closing.startMin)}</p>
+            <p className="text-[13px]" style={{ color: 'var(--text)' }}>{plan.closing.script}</p>
           </section>
         </div>
       )}

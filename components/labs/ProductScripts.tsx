@@ -105,7 +105,7 @@ export default function ProductScripts() {
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 flex flex-col gap-5" onPaste={(e) => { const f = Array.from(e.clipboardData?.files || []).find((x) => /^image\//.test(x.type)); if (f) { e.preventDefault(); void addFile(f) } }}>
       <header>
-        <p className="text-[11px] font-semibold uppercase tracking-[0.12em]" style={{ color: 'var(--text-faint)' }}>Make videos</p>
+        <p className="text-[11px] font-semibold " style={{ color: 'var(--text-faint)' }}>Make videos</p>
         <h1 className="text-[24px] font-semibold tracking-tight" style={{ color: 'var(--text)' }}>Video Scripts</h1>
         <p className="text-[13px] max-w-2xl" style={soft}>
           Drop in any product: a TikTok Shop or Amazon link, a product page, a screenshot, or just its name. MVP reads who buys it and why, then writes {PRODUCT_VIDEOS} short videos, scene by scene, under a minute each and nothing wasted, each opening on the real reason someone needs it.
@@ -113,7 +113,7 @@ export default function ProductScripts() {
       </header>
 
       <section data-tour="vs-product" className={card} style={cardStyle}>
-        <label htmlFor="ps-input" className="text-[12px] font-bold uppercase tracking-wider" style={soft}>The product</label>
+        <label htmlFor="ps-input" className="text-[12px] font-semibold " style={soft}>The product</label>
         <div className="mt-1.5 flex flex-col sm:flex-row gap-2">
           <input id="ps-input" value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !busy) void write() }}
             placeholder="Paste a TikTok Shop or Amazon link, or type the product"
@@ -131,26 +131,26 @@ export default function ProductScripts() {
           </div>
         )}
         <p className="mt-1.5 text-[12px]" style={soft}>You can also paste a screenshot straight onto this page.</p>
-        <button type="button" onClick={() => setNotesOpen((o) => !o)} className="mt-2 inline-flex items-center gap-1 text-[12.5px] font-semibold" style={{ color: PURPLE }}>
+        <button type="button" onClick={() => setNotesOpen((o) => !o)} className="mt-2 inline-flex items-center gap-1 text-[13px] font-semibold" style={{ color: PURPLE }}>
           {notesOpen ? <ChevronUp size={13} /> : <ChevronDown size={13} />} Anything to work in (optional)
         </button>
         {notesOpen && (
           <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} maxLength={1200}
             placeholder="Who you film for, a moment you had with it, what the brand asked for"
-            className="mt-1.5 w-full rounded-lg border px-3 py-2 text-[13.5px]" style={{ borderColor: 'var(--border)', background: 'var(--bg)', color: 'var(--text)' }} />
+            className="mt-1.5 w-full rounded-lg border px-3 py-2 text-[13px]" style={{ borderColor: 'var(--border)', background: 'var(--bg)', color: 'var(--text)' }} />
         )}
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <button data-tour="vs-write" type="button" onClick={() => void write()} disabled={busy} className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[14px] font-bold disabled:opacity-60" style={{ background: 'var(--accent)', color: '#fff' }}>
+          <button data-tour="vs-write" type="button" onClick={() => void write()} disabled={busy} className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[14px] font-semibold disabled:opacity-60" style={{ background: 'var(--accent)', color: '#fff' }}>
             {busy ? <Loader2 size={15} className="animate-spin" /> : <Clapperboard size={15} />} Write {PRODUCT_VIDEOS} scripts
           </button>
-          {step && <span className="text-[12.5px]" style={soft}>{step}</span>}
+          {step && <span className="text-[13px]" style={soft}>{step}</span>}
         </div>
         {error && <p className="mt-2 text-[13px]" style={{ color: AMBER }}>{error}</p>}
       </section>
 
       {recent.length > 0 && (
         <div data-tour="vs-recent" className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] font-bold uppercase tracking-wider" style={soft}>Recent</span>
+          <span className="text-[11px] font-semibold " style={soft}>Recent</span>
           {recent.map((k) => {
             const on = result?.at === k.at
             return (
@@ -167,12 +167,12 @@ export default function ProductScripts() {
 
       {result && (
         <div className="flex flex-col gap-3">
-          <p className="text-[12.5px]" style={{ color: result.read.reviews || result.read.critical || result.read.productRead ? GREEN : AMBER }}>{readWords(result.read, SCOUT_AMAZON_REVIEWS_MIN_VERSION)}</p>
+          <p className="text-[13px]" style={{ color: result.read.reviews || result.read.critical || result.read.productRead ? GREEN : AMBER }}>{readWords(result.read, SCOUT_AMAZON_REVIEWS_MIN_VERSION)}</p>
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => void copyText('all', productScriptsText(result.scripts))} className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12.5px] font-semibold" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>
+            <button type="button" onClick={() => void copyText('all', productScriptsText(result.scripts))} className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] font-semibold" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>
               {copied === 'all' ? <Check size={13} /> : <Copy size={13} />} {copied === 'all' ? 'Copied' : 'Copy all'}
             </button>
-            <button type="button" onClick={() => printSet(result)} className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12.5px] font-semibold" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>
+            <button type="button" onClick={() => printSet(result)} className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] font-semibold" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>
               <Printer size={13} /> Print or save as PDF
             </button>
           </div>
@@ -180,7 +180,7 @@ export default function ProductScripts() {
           <BuyersCard b={result.scripts.buyers} fromReviews={result.read.reviews > 0 || result.read.critical > 0 || result.read.customersSay} />
 
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider" style={soft}>{result.scripts.videos.length} videos{result.scripts.product ? `: ${result.scripts.product}` : ''}</p>
+            <p className="text-[11px] font-semibold " style={soft}>{result.scripts.videos.length} videos{result.scripts.product ? `: ${result.scripts.product}` : ''}</p>
             <BuiltOnLine videos={result.scripts.videos} asked={PRODUCT_BUILT_ON} examples={result.read.examples} />
             <p className="mt-0.5 text-[12px]" style={{ color: openers >= PRODUCT_OPENER_VIDEOS ? GREEN : AMBER }}>
               {openers === 0 ? 'None of these open with one of your proven openers. Write them again for another try.' : `${openers} of ${result.scripts.videos.length} open with one of your proven openers${openers < PRODUCT_OPENER_VIDEOS ? `, fewer than the ${PRODUCT_OPENER_VIDEOS} MVP asked for` : ''}.`}

@@ -140,7 +140,7 @@ export default function SiteSwitcherChip({ currentHostname }: { currentHostname:
           style={{ borderColor: 'var(--border)' }}
           role="listbox"
         >
-          <div className="px-3 py-2 text-[11px] font-semibold uppercase tracking-wide" style={{ color: 'var(--text-faint)' }}>
+          <div className="px-3 py-2 text-[11px] font-semibold " style={{ color: 'var(--text-faint)' }}>
             Your blogs
           </div>
           {sites.map(s => {
@@ -164,7 +164,7 @@ export default function SiteSwitcherChip({ currentHostname }: { currentHostname:
                   <span className="block font-medium truncate">
                     {s.label || hostOf(s.url)}
                     {s.paused && !active && (
-                      <span className="ml-1.5 text-[10px] font-semibold uppercase tracking-wide text-[#ff9500]">paused</span>
+                      <span className="ml-1.5 text-[10px] font-semibold text-[#ff9500]">paused</span>
                     )}
                   </span>
                   <span className="block text-[11px] truncate" style={{ color: 'var(--text-faint)' }}>

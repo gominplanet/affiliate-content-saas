@@ -56,7 +56,7 @@ export default function StepCard({
         className="w-full flex items-center gap-3 px-4 py-3.5 text-left"
       >
         <span
-          className="shrink-0 inline-flex items-center justify-center rounded-full text-[12px] font-bold"
+          className="shrink-0 inline-flex items-center justify-center rounded-full text-[12px] font-semibold"
           style={{
             width: 26, height: 26,
             background: done ? accent : current ? accent : 'var(--surface-hover)',
@@ -69,7 +69,7 @@ export default function StepCard({
           <span className="block text-[14px] font-semibold" style={text}>
             {title}
             {optional && !done && (
-              <span className="ml-2 text-[10.5px] font-semibold px-1.5 py-0.5 rounded"
+              <span className="ml-2 text-[11px] font-semibold px-1.5 py-0.5 rounded"
                 style={{ background: 'var(--surface-hover)', color: 'var(--text-2)' }}>
                 optional
               </span>
@@ -77,7 +77,7 @@ export default function StepCard({
           </span>
           {/* THE SAME SENTENCE THE SERVER GIVES. A screen that writes its own
               summary can be more optimistic than the thing doing the work. */}
-          <span className="block text-[12.5px] mt-0.5" style={done ? { color: '#10B981' } : muted}>
+          <span className="block text-[13px] mt-0.5" style={done ? { color: '#10B981' } : muted}>
             {detail}
           </span>
         </span>

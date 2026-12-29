@@ -465,7 +465,7 @@ export function SocialPreviewModal({
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
               <div
-                className="w-7 h-7 rounded-lg flex items-center justify-center text-white text-xs font-bold"
+                className="w-7 h-7 rounded-lg flex items-center justify-center text-white text-xs font-semibold"
                 style={{ background: brandColor }}
               >
                 {platform.charAt(0)}

@@ -76,8 +76,8 @@ export default function ProTourBanner({ compact = false }: { compact?: boolean }
             <Compass size={18} className="text-white" />
           </div>
           <div className="flex-1 min-w-0">
-            <span className="text-[9px] font-bold uppercase tracking-wider text-white/80">Capabilities tour</span>
-            <p className="text-[14px] font-bold text-white leading-tight">See everything Pro can do</p>
+            <span className="text-[9px] font-semibold text-white/80">Capabilities tour</span>
+            <p className="text-[14px] font-semibold text-white leading-tight">See everything Pro can do</p>
             <span className="text-[12px] text-white/85 inline-flex items-center gap-1 mt-0.5">
               Read the tour <ArrowRight size={12} />
             </span>
@@ -123,11 +123,11 @@ export default function ProTourBanner({ compact = false }: { compact?: boolean }
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/20 text-white">
+            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white/20 text-white">
               Capabilities tour
             </span>
           </div>
-          <p className="text-[16px] sm:text-[17px] font-bold text-white">See everything Pro can do for you</p>
+          <p className="text-[16px] sm:text-[17px] font-semibold text-white">See everything Pro can do for you</p>
           <p className="text-[13px] mt-1 text-white/85">
             The full tour of every Pro feature live today: generation engine, SEO, brand deals, multi-site,
             VAs, and more.

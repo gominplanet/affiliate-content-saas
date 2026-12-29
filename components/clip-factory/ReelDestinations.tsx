@@ -24,12 +24,12 @@ export function ReelPagePicker(p: { pages: ReelPage[] | null; value: string; onC
   if (p.error) return <p className="text-[12px] text-[#ff3b30]">Your Facebook Pages could not be loaded: {p.error}</p>
   if (!p.pages) return <p className="text-[12px] text-[#86868b] inline-flex items-center gap-1.5"><Loader2 size={12} className="animate-spin" /> Finding your Facebook Page…</p>
   if (!p.pages.length) return <p className="text-[12px] text-[#ff3b30]">No Facebook Page is connected, so the Reel has nowhere to go. Connect one under Connect Socials.</p>
-  if (p.pages.length === 1) return <p className="text-[12.5px] text-[#1d1d1f] dark:text-[#f5f5f7]">Posts as a Reel on your Page <b>{p.pages[0].name}</b>.</p>
+  if (p.pages.length === 1) return <p className="text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7]">Posts as a Reel on your Page <b>{p.pages[0].name}</b>.</p>
   return (
-    <label className="flex items-center gap-2 text-[12.5px] text-[#1d1d1f] dark:text-[#f5f5f7] flex-wrap">
+    <label className="flex items-center gap-2 text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] flex-wrap">
       Posts as a Reel on
       <select id="reel-page" value={p.value} onChange={(e) => p.onChange(e.target.value)}
-        className="rounded-lg border border-black/10 dark:border-white/15 bg-transparent px-2 py-1 text-[12.5px]">
+        className="rounded-lg border border-black/10 dark:border-white/15 bg-transparent px-2 py-1 text-[13px]">
         {p.pages.map((pg) => <option key={pg.id} value={pg.id}>{pg.name}{pg.isDefault ? ' (default)' : ''}</option>)}
       </select>
     </label>
@@ -72,7 +72,7 @@ export function ShareReelToGroups(p: { reelUrl: string; text: string; groups: Re
         return (
           <div key={g.url} className="flex flex-col gap-1">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-[12.5px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] min-w-0 truncate">{g.name}</span>
+              <span className="text-[13px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] min-w-0 truncate">{g.name}</span>
               <button onClick={() => share(i, g)} disabled={f?.state === 'working'}
                 className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[12px] font-semibold text-white bg-[#1877F2] disabled:opacity-60">
                 {f?.state === 'working' ? <><Loader2 size={12} className="animate-spin" /> SCOUT is filling it…</> : 'Fill with SCOUT'}
@@ -412,19 +412,19 @@ export function ReelGroupFirst(p: {
         <li><b className="text-[#1d1d1f] dark:text-[#f5f5f7]">MVP</b> posts the Reel on {p.pageName || 'your Page'}, with a link to that exact Group post on its first line.</li>
       </ol>
       {p.groups.length > 1 && (
-        <label className="flex items-center gap-2 text-[12.5px] text-[#1d1d1f] dark:text-[#f5f5f7] flex-wrap">
+        <label className="flex items-center gap-2 text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] flex-wrap">
           Group:
           <select value={groupIdx} onChange={(e) => setGroupIdx(Number(e.target.value))}
-            className="rounded-lg border border-black/10 dark:border-white/15 bg-transparent px-2 py-1 text-[12.5px]">
+            className="rounded-lg border border-black/10 dark:border-white/15 bg-transparent px-2 py-1 text-[13px]">
             {p.groups.map((g, i) => <option key={g.url} value={i}>{g.niche ? `${g.niche}: ` : ''}{g.name || g.url}</option>)}
           </select>
         </label>
       )}
       <label className="flex flex-col gap-1">
         <span className="text-[12px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">The Reel&apos;s caption on your Page</span>
-        <span className="text-[11.5px] text-[#86868b]">On Facebook it reads: &quot;Get it here 👉&quot; and the link to your Group post, your disclaimer, #ad #sponsored, this text, then its hashtags.</span>
+        <span className="text-[12px] text-[#86868b]">On Facebook it reads: &quot;Get it here 👉&quot; and the link to your Group post, your disclaimer, #ad #sponsored, this text, then its hashtags.</span>
         <textarea value={caption} onChange={(e) => setCaption(e.target.value)} rows={4}
-          className="w-full rounded-lg border border-black/10 dark:border-white/15 bg-white dark:bg-[#1c1c1e] px-2.5 py-2 text-[12.5px] text-[#1d1d1f] dark:text-[#f5f5f7]" />
+          className="w-full rounded-lg border border-black/10 dark:border-white/15 bg-white dark:bg-[#1c1c1e] px-2.5 py-2 text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7]" />
       </label>
       {lines.length > 0 && (
         <ul className="flex flex-col gap-1">
@@ -439,7 +439,7 @@ export function ReelGroupFirst(p: {
       {manual && (
         <div className="flex flex-col gap-1.5">
           <input value={manual.link} onChange={(e) => setManual({ link: e.target.value })} placeholder="facebook.com/groups/your-group/posts/… or facebook.com/reel/…"
-            className="w-full rounded-lg border border-black/10 dark:border-white/15 bg-transparent px-2.5 py-1.5 text-[12.5px] font-mono" />
+            className="w-full rounded-lg border border-black/10 dark:border-white/15 bg-transparent px-2.5 py-1.5 text-[13px] font-mono" />
           <div className="flex gap-2 flex-wrap">
             <button disabled={!(isFacebookGroupPostLink(manual.link.trim()) || isFacebookReelLink(manual.link.trim()))} onClick={() => void postReel(manual.link.trim(), 'post')}
               className="rounded-lg px-2.5 py-1 text-[12px] font-semibold text-white bg-[#1877F2] disabled:opacity-50">Post the Reel linking to this post</button>
@@ -453,7 +453,7 @@ export function ReelGroupFirst(p: {
         <button onClick={() => void postReel(retry, isFacebookGroupPostLink(retry) ? 'post' : 'group', true)} className="self-start rounded-lg px-2.5 py-1 text-[12px] font-semibold text-white bg-[#1877F2]">Try the Reel again</button>
       )}
       {watchId && (
-        <details className="rounded-lg border border-black/10 dark:border-white/15 px-2.5 py-1.5 text-[11.5px] text-[#6e6e73] dark:text-[#b0b0b5]">
+        <details className="rounded-lg border border-black/10 dark:border-white/15 px-2.5 py-1.5 text-[12px] text-[#6e6e73] dark:text-[#b0b0b5]">
           <summary className="cursor-pointer select-none font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">
             What Facebook sent (for support){logRows === null ? '' : logRows === 0 ? ': nothing yet' : `: ${logRows} requests`}
           </summary>
@@ -463,7 +463,7 @@ export function ReelGroupFirst(p: {
               <p className="text-[#ff9500]">Your SCOUT does not record this yet. It needs SCOUT 1.46.4 or later.</p>
             )}
             <div className="flex items-center gap-2 flex-wrap">
-              <button onClick={() => void copyLog()} className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11.5px] font-semibold border border-[#1877F2]/40 text-[#1877F2]"><Copy size={11} /> Copy</button>
+              <button onClick={() => void copyLog()} className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[12px] font-semibold border border-[#1877F2]/40 text-[#1877F2]"><Copy size={11} /> Copy</button>
               {copied && <span>{copied}</span>}
             </div>
             {copyFallback && <textarea readOnly value={copyFallback} rows={6} onFocus={(e) => e.currentTarget.select()} className="w-full rounded-lg border border-black/10 dark:border-white/15 bg-transparent px-2 py-1 text-[11px] font-mono" />}

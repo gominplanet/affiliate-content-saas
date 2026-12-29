@@ -59,13 +59,13 @@ export default function RecommendedToolsCard() {
   return (
     <div className="flex flex-col gap-6">
       <section>
-        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] mb-3" style={{ color: 'var(--text-faint)' }}>
+        <p className="text-[11px] font-semibold mb-3" style={{ color: 'var(--text-faint)' }}>
           Recommended tools
         </p>
         <LinkGrid items={TOOLS} />
       </section>
       <section>
-        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] mb-3" style={{ color: 'var(--text-faint)' }}>
+        <p className="text-[11px] font-semibold mb-3" style={{ color: 'var(--text-faint)' }}>
           Recommended programs
         </p>
         <LinkGrid items={PROGRAMS} />

@@ -77,7 +77,7 @@ export function PlanEditor({ plans, why, onSave, onClose }: {
       </div>
       {(['long', 'vertical'] as DropKind[]).map((kind) => (
         <div key={kind} className="flex flex-col gap-2">
-          <p className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: 'var(--text-2)' }}>{kind === 'long' ? 'Long videos' : 'Vertical videos'}</p>
+          <p className="text-[11px] font-semibold " style={{ color: 'var(--text-2)' }}>{kind === 'long' ? 'Long videos' : 'Vertical videos'}</p>
           <div className="grid gap-2 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
             {PLACES_OF[kind].map((p) => <PlaceTile key={p} place={p} on={draft[kind].includes(p)} why={why(p)} onClick={() => flip(kind, p)} />)}
           </div>
@@ -85,10 +85,10 @@ export function PlanEditor({ plans, why, onSave, onClose }: {
       ))}
       <div className="flex flex-wrap gap-2">
         <button type="button" disabled={saving} onClick={async () => { setSaving(true); const ok = await onSave(draft); setSaving(false); if (ok) onClose() }}
-          className="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-[12.5px] font-semibold text-white disabled:opacity-60" style={{ background: TEAL }}>
+          className="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-[13px] font-semibold text-white disabled:opacity-60" style={{ background: TEAL }}>
           {saving && <Loader2 size={13} className="animate-spin" />} Save plan
         </button>
-        <button type="button" onClick={onClose} className="rounded-lg border px-3.5 py-1.5 text-[12.5px] font-semibold" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>Cancel</button>
+        <button type="button" onClick={onClose} className="rounded-lg border px-3.5 py-1.5 text-[13px] font-semibold" style={{ borderColor: 'var(--border)', color: 'var(--text)' }}>Cancel</button>
       </div>
     </div>
   )

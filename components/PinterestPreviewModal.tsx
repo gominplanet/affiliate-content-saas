@@ -176,7 +176,7 @@ export function PinterestPreviewModal({
             {/* Title — curiosity-driven, editable */}
             <div>
               <div className="flex items-center gap-1.5 mb-1">
-                <p className="text-[10px] font-semibold text-[#86868b] dark:text-[#8e8e93] uppercase tracking-wide">Title</p>
+                <p className="text-[10px] font-semibold text-[#86868b] dark:text-[#8e8e93] ">Title</p>
                 <Edit3 size={10} className="text-[#86868b] dark:text-[#8e8e93]" />
                 <span className="text-[10px] text-[#86868b] dark:text-[#8e8e93]">editable · {title.length}/100</span>
               </div>
@@ -191,7 +191,7 @@ export function PinterestPreviewModal({
             {/* Description — editable */}
             <div className="flex-1">
               <div className="flex items-center gap-1.5 mb-1">
-                <p className="text-[10px] font-semibold text-[#86868b] dark:text-[#8e8e93] uppercase tracking-wide">Description</p>
+                <p className="text-[10px] font-semibold text-[#86868b] dark:text-[#8e8e93] ">Description</p>
                 <Edit3 size={10} className="text-[#86868b] dark:text-[#8e8e93]" />
                 <span className="text-[10px] text-[#86868b] dark:text-[#8e8e93]">editable</span>
               </div>
@@ -206,7 +206,7 @@ export function PinterestPreviewModal({
             {/* Hashtags — relevant, SEO + viral, auto-appended */}
             {data.hashtags.length > 0 && (
               <div>
-                <p className="text-[10px] font-semibold text-[#86868b] dark:text-[#8e8e93] uppercase tracking-wide mb-1.5">Tags: auto-appended</p>
+                <p className="text-[10px] font-semibold text-[#86868b] dark:text-[#8e8e93] mb-1.5">Tags: auto-appended</p>
                 <div className="flex flex-wrap gap-1.5">
                   {data.hashtags.map(t => (
                     <span key={t} className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#E60023]/8 text-[#c0001a] dark:text-[#ff6b81]">#{t}</span>
@@ -221,7 +221,7 @@ export function PinterestPreviewModal({
                 near-white and vanished on the cream in dark mode) for full
                 legibility in both themes. */}
             <div className="rounded-lg p-3" style={{ background: '#fff8f0', border: '1px solid #ffe4cc' }}>
-              <p className="text-[10px] font-semibold uppercase tracking-wide mb-1" style={{ color: '#b35a00' }}>Affiliate disclaimer + tags: auto-appended</p>
+              <p className="text-[10px] font-semibold mb-1" style={{ color: '#b35a00' }}>Affiliate disclaimer + tags: auto-appended</p>
               <p className="text-xs leading-relaxed" style={{ color: '#3a3a3c' }}>{data.disclaimer}</p>
               <p className="text-xs font-semibold mt-1.5" style={{ color: '#c0001a' }}>{data.complianceTags}</p>
             </div>
@@ -233,7 +233,7 @@ export function PinterestPreviewModal({
             {/* Pin destination — blog post (default) or the direct product link.
                 The product option only shows when a product link resolved. */}
             <div>
-              <p className="text-[10px] font-semibold text-[#86868b] dark:text-[#8e8e93] uppercase tracking-wide mb-1.5">Pin links to</p>
+              <p className="text-[10px] font-semibold text-[#86868b] dark:text-[#8e8e93] mb-1.5">Pin links to</p>
               {(hasProduct || hasShop) && (
                 <div className="inline-flex rounded-lg border border-gray-200 dark:border-white/10 p-0.5 mb-2">
                   <button

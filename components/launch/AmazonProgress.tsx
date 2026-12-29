@@ -63,15 +63,15 @@ export default function AmazonProgress({ running, startedAt, listings, watch }: 
     <div className="mt-3 rounded-lg px-3 py-2.5" style={{ background: 'var(--surface)' }} aria-live="polite">
       <div className="flex items-center gap-2 flex-wrap">
         <Loader2 size={13} className="animate-spin shrink-0" style={{ color: TEAL }} />
-        <span className="text-[12.5px] font-semibold" style={{ color: 'var(--text)' }}>{head}</span>
-        {elapsed && <span className="ml-auto text-[11.5px] tabular-nums" style={{ color: 'var(--text-2)' }}>running {elapsed}</span>}
+        <span className="text-[13px] font-semibold" style={{ color: 'var(--text)' }}>{head}</span>
+        {elapsed && <span className="ml-auto text-[12px] tabular-nums" style={{ color: 'var(--text-2)' }}>running {elapsed}</span>}
       </div>
       {view.overallPct != null && (
         <div className="mt-2">
           <div className="h-2 w-full rounded-full overflow-hidden" style={{ background: 'var(--surface-2)' }}>
             <div className="h-full rounded-full" style={{ width: `${view.overallPct}%`, background: TEAL, transition: 'width .4s ease' }} />
           </div>
-          <p className="text-[10.5px] mt-0.5 tabular-nums" style={{ color: 'var(--text-2)' }}>{view.overallPct}% of the whole run</p>
+          <p className="text-[11px] mt-0.5 tabular-nums" style={{ color: 'var(--text-2)' }}>{view.overallPct}% of the whole run</p>
         </div>
       )}
       {view.rows.map((r) => {
@@ -81,14 +81,14 @@ export default function AmazonProgress({ running, startedAt, listings, watch }: 
           : null
         return (
           <div key={r.domain} className="mt-2">
-            <div className="flex items-baseline gap-2 text-[11.5px]">
+            <div className="flex items-baseline gap-2 text-[12px]">
               <span className="font-semibold" style={{ color: 'var(--text)' }}>{country}</span>
               <span style={{ color: r.step === 'Failed' ? '#d97706' : 'var(--text-2)' }}>
                 {r.finished ? (r.total != null ? `done, ${r.total} video${r.total === 1 ? '' : 's'}` : r.step) : [which, r.step].filter(Boolean).join(': ')}
               </span>
               {!r.finished && r.pct != null && <span className="ml-auto tabular-nums" style={{ color: 'var(--text-2)' }}>{r.pct}%</span>}
             </div>
-            {!r.finished && r.title && <p className="text-[10.5px] truncate" style={{ color: 'var(--text-2)' }} title={r.title}>{r.title}</p>}
+            {!r.finished && r.title && <p className="text-[11px] truncate" style={{ color: 'var(--text-2)' }} title={r.title}>{r.title}</p>}
             {/* A RESTART FROM 0% SAYS WHY (Seb, 2026-10-13: "keeps going to 100%
                 and back to 0%"). */}
             {!r.finished && r.lastError && (
@@ -108,12 +108,12 @@ export default function AmazonProgress({ running, startedAt, listings, watch }: 
         )
       })}
       {view.quiet ? (
-        <p className="mt-2 text-[11.5px] inline-flex items-start gap-1.5" style={{ color: '#d97706' }}>
+        <p className="mt-2 text-[12px] inline-flex items-start gap-1.5" style={{ color: '#d97706' }}>
           <AlertTriangle size={13} className="mt-0.5 shrink-0" />
           No word from SCOUT for {clock(view.quietFor ?? STALL_SECONDS)}. A big video can sit on one step for a few minutes, but if this keeps climbing, look at the Amazon tab SCOUT opened: it may be asking you to sign in.
         </p>
       ) : view.quietFor != null && (running || view.rows.length > 0) ? (
-        <p className="mt-2 text-[10.5px] tabular-nums" style={{ color: 'var(--text-2)' }}>SCOUT last reported {view.quietFor <= 3 ? 'just now' : `${clock(view.quietFor)} ago`}. Keep Chrome open.</p>
+        <p className="mt-2 text-[11px] tabular-nums" style={{ color: 'var(--text-2)' }}>SCOUT last reported {view.quietFor <= 3 ? 'just now' : `${clock(view.quietFor)} ago`}. Keep Chrome open.</p>
       ) : null}
       <style>{`
         @keyframes mvpAmzSlide { 0% { transform: translateX(-100%) } 100% { transform: translateX(300%) } }

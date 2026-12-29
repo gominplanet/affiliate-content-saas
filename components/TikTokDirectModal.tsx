@@ -597,7 +597,7 @@ export function TikTokDirectModal({
                   <div className="w-8 h-8 rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e]" />
                 )}
                 <div className="flex-1 min-w-0">
-                  <p className="text-[10px] text-[#86868b] uppercase tracking-wide font-semibold">Posting as</p>
+                  <p className="text-[10px] text-[#86868b] font-semibold">Posting as</p>
                   <p className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
                     {info.displayName || info.username || 'Your TikTok account'}{info.username ? <span className="text-[#86868b] font-normal"> · @{info.username}</span> : null}
                   </p>
@@ -631,7 +631,7 @@ export function TikTokDirectModal({
                   URL / Geniuslink and we re-fetch the caption with product info. */}
               {!isBurned && (
               <div>
-                <label className="block text-[10px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7] uppercase tracking-wide mb-1.5 flex items-center gap-1">
+                <label className="block text-[10px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7] mb-1.5 flex items-center gap-1">
                   <Package size={11} /> Product (optional)
                 </label>
                 <div className="flex gap-2">
@@ -667,7 +667,7 @@ export function TikTokDirectModal({
 
               {/* Caption */}
               <div>
-                <label className="block text-[10px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7] uppercase tracking-wide mb-1.5">
+                <label className="block text-[10px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7] mb-1.5">
                   Caption (AI-generated, edit freely)
                 </label>
                 <textarea
@@ -685,7 +685,7 @@ export function TikTokDirectModal({
 
               {/* Privacy — NO default */}
               <div>
-                <label className="block text-[10px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7] uppercase tracking-wide mb-1.5">
+                <label className="block text-[10px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7] mb-1.5">
                   Who can view this <span className="text-[#ff3b30]">*</span>
                 </label>
                 <select
@@ -722,7 +722,7 @@ export function TikTokDirectModal({
 
               {/* Interaction toggles */}
               <div>
-                <p className="text-[10px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7] uppercase tracking-wide mb-2">
+                <p className="text-[10px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7] mb-2">
                   Allow viewers to
                 </p>
                 <div className="flex flex-col gap-1.5">
@@ -925,7 +925,7 @@ export function TikTokDirectModal({
               // scroll back to it. Put the choice RIGHT HERE, above the button,
               // as big tap targets so there's nothing to hunt for.
               <div className="mx-5 mt-3 rounded-xl border-2 border-[#ff0050]/40 bg-[#ff0050]/5 px-4 py-3">
-                <p className="text-[13px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] mb-0.5">One more step. Who can see this video?</p>
+                <p className="text-[13px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-0.5">One more step. Who can see this video?</p>
                 <p className="text-[11px] text-[#86868b] mb-2.5">TikTok requires you to choose. Tap one to turn on the Post button.</p>
                 <div className="flex flex-wrap gap-2">
                   {info.privacyLevelOptions.map(opt => {

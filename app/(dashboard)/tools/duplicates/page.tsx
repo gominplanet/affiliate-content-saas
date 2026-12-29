@@ -189,7 +189,7 @@ export default function DuplicatesPage() {
                             className="w-full flex items-center gap-3 py-2 text-left disabled:cursor-default">
                             <div className="w-14 flex-shrink-0">
                               {isKeep
-                                ? <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-[#248a3d]"><CheckCircle2 size={11} /> Keep</span>
+                                ? <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-[#248a3d]"><CheckCircle2 size={11} /> Keep</span>
                                 : <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold" style={{ color: 'var(--text-faint)' }}><Copy size={10} /> Extra</span>}
                             </div>
                             <div className="min-w-0 flex-1">

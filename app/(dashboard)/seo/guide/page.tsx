@@ -45,7 +45,7 @@ const FAQ: Array<{ q: string; a: string }> = [
   { q: 'Can I pay or do something to make Google index faster?', a: 'No one can force Google. What you control: every post in your sitemap, links between your posts, posts that are clearly better than what Google already has, shares that bring first readers, and links from other sites (earn them; never buy them).' },
 ]
 
-const h2 = 'text-[19px] font-bold mb-2 scroll-mt-24'
+const h2 = 'text-[19px] font-semibold mb-2 scroll-mt-24'
 const p = 'text-[14px] leading-relaxed max-w-[68ch]'
 const box = 'rounded-xl border px-4 py-3.5'
 
@@ -88,7 +88,7 @@ export default function SeoGuidePage() {
 
       <div className="grid gap-8 lg:grid-cols-[220px_minmax(0,1fr)]">
         <nav aria-label="In this guide" className="lg:sticky lg:top-6 self-start">
-          <p className="text-[11px] font-semibold uppercase tracking-wider mb-2" style={{ color: 'var(--text-2)' }}>In this guide</p>
+          <p className="text-[11px] font-semibold mb-2" style={{ color: 'var(--text-2)' }}>In this guide</p>
           <ol className="flex flex-col gap-1">
             {CONTENTS.map((c) => (
               <li key={c.id}><a href={`#${c.id}`} className="text-[13px] hover:underline" style={{ color: 'var(--text)' }}>{c.label}</a></li>
@@ -117,7 +117,7 @@ export default function SeoGuidePage() {
             <ol className="grid gap-2 sm:grid-cols-2">
               {JOURNEY.map((j, i) => (
                 <li key={j.id} className={box} style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
-                  <p className="text-[13.5px] font-semibold" style={{ color: 'var(--text)' }}><span style={{ color: PURPLE }}>{i + 1}.</span> {j.title}</p>
+                  <p className="text-[13px] font-semibold" style={{ color: 'var(--text)' }}><span style={{ color: PURPLE }}>{i + 1}.</span> {j.title}</p>
                   <p className="text-[13px] mt-0.5">{j.says}</p>
                   <p className="text-[12px] mt-1">What shows it: {j.measure}.</p>
                 </li>
@@ -161,11 +161,11 @@ export default function SeoGuidePage() {
             <div className="flex flex-col gap-2.5">
               {SECTIONS.map((s, i) => (
                 <div key={s.id} className={box} style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
-                  <Link href={`/seo#${s.id}`} className="text-[14.5px] font-semibold hover:underline inline-flex items-center gap-1" style={{ color: 'var(--text)' }}>
+                  <Link href={`/seo#${s.id}`} className="text-[14px] font-semibold hover:underline inline-flex items-center gap-1" style={{ color: 'var(--text)' }}>
                     <span style={{ color: PURPLE }}>{i + 1}.</span> {s.title} <ArrowRight size={13} />
                   </Link>
-                  <p className="text-[13.5px] mt-1"><strong style={{ color: 'var(--text)' }}>What it is:</strong> {s.what}</p>
-                  <p className="text-[13.5px] mt-1"><strong style={{ color: 'var(--text)' }}>What it means for you:</strong> {s.forYou}</p>
+                  <p className="text-[13px] mt-1"><strong style={{ color: 'var(--text)' }}>What it is:</strong> {s.what}</p>
+                  <p className="text-[13px] mt-1"><strong style={{ color: 'var(--text)' }}>What it means for you:</strong> {s.forYou}</p>
                   <p className="text-[12px] mt-1.5">Helps with: {s.helps.map((h) => JOURNEY.find((j) => j.id === h)?.title).filter(Boolean).join(', ')}.</p>
                 </div>
               ))}
@@ -183,8 +183,8 @@ export default function SeoGuidePage() {
               {LANES.map((l) => (
                 <div key={l.id} className={box} style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
                   <p className="text-[14px] font-semibold" style={{ color: 'var(--text)' }}>{l.title}</p>
-                  <p className="text-[13.5px] mt-0.5">{l.blurb}</p>
-                  <p className="text-[13.5px] mt-1.5"><strong style={{ color: 'var(--text)' }}>What to do:</strong> {LANE_DO[l.id]}</p>
+                  <p className="text-[13px] mt-0.5">{l.blurb}</p>
+                  <p className="text-[13px] mt-1.5"><strong style={{ color: 'var(--text)' }}>What to do:</strong> {LANE_DO[l.id]}</p>
                 </div>
               ))}
             </div>
@@ -197,7 +197,7 @@ export default function SeoGuidePage() {
             <div className="grid gap-2.5 sm:grid-cols-2">
               <div className={box} style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
                 <p className="text-[14px] font-semibold mb-1" style={{ color: 'var(--text)' }}>MVP does</p>
-                <ul className="list-disc pl-4 text-[13.5px] leading-relaxed">
+                <ul className="list-disc pl-4 text-[13px] leading-relaxed">
                   <li>Reads Search Console every night</li>
                   <li>Sorts every post into its stage and writes its plan</li>
                   <li>Adds links between your posts</li>
@@ -209,7 +209,7 @@ export default function SeoGuidePage() {
               </div>
               <div className={box} style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
                 <p className="text-[14px] font-semibold mb-1" style={{ color: 'var(--text)' }}>Only you can</p>
-                <ul className="list-disc pl-4 text-[13.5px] leading-relaxed">
+                <ul className="list-disc pl-4 text-[13px] leading-relaxed">
                   <li>Press Request indexing in Search Console (Google allows no one else to)</li>
                   <li>Add your own photos, testing and verdict to a post</li>
                   <li>Share posts with your audience</li>
@@ -226,7 +226,7 @@ export default function SeoGuidePage() {
               {FAQ.map((f) => (
                 <details key={f.q} className={box} style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
                   <summary className="cursor-pointer text-[14px] font-semibold" style={{ color: 'var(--text)' }}>{f.q}</summary>
-                  <p className="text-[13.5px] leading-relaxed mt-2 max-w-[68ch]">{f.a}</p>
+                  <p className="text-[13px] leading-relaxed mt-2 max-w-[68ch]">{f.a}</p>
                 </details>
               ))}
             </div>
@@ -248,7 +248,7 @@ export default function SeoGuidePage() {
             <p className={p}>The tabs at the top of the SEO page lead to tools for one job each. Use them when the page or the board points you there.</p>
             <ul className="flex flex-col gap-2">
               {TOOLS.map((t) => (
-                <li key={t.href} className="text-[13.5px]">
+                <li key={t.href} className="text-[13px]">
                   <Link href={t.href} className="font-semibold hover:underline" style={{ color: PURPLE }}>{t.label}</Link>: {t.says}
                 </li>
               ))}
@@ -256,7 +256,7 @@ export default function SeoGuidePage() {
           </Section>
 
           <div className="mb-10">
-            <Link href="/seo" className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-[13.5px] font-semibold text-white" style={{ background: PURPLE }}>
+            <Link href="/seo" className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-[13px] font-semibold text-white" style={{ background: PURPLE }}>
               <BookOpen size={14} /> Back to SEO & Indexing
             </Link>
           </div>

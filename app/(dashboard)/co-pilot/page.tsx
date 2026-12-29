@@ -480,7 +480,7 @@ function ContentCalendar({ channelId, refreshNonce }: { channelId: string | null
           <div className="w-12 h-12 rounded-2xl bg-[#7C3AED]/10 flex items-center justify-center">
             <Calendar size={22} className="text-[#7C3AED]" />
           </div>
-          <h3 className="text-[15px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">Your YouTube publishing schedule</h3>
+          <h3 className="text-[15px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Your YouTube publishing schedule</h3>
           <p className="text-xs text-[#6e6e73] dark:text-[#8e8e93] max-w-xs leading-relaxed">
             See every scheduled and published video on a month calendar, pulled from YouTube. We only load it when you ask, so it never slows the page down.
           </p>
@@ -502,7 +502,7 @@ function ContentCalendar({ channelId, refreshNonce }: { channelId: string | null
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2 min-w-0">
           <Calendar size={15} className="text-[#7C3AED] flex-shrink-0" />
-          <span className="text-sm font-bold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">{MONTHS[viewM]} {viewY}</span>
+          <span className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">{MONTHS[viewM]} {viewY}</span>
         </div>
         <div className="flex items-center gap-1 flex-shrink-0">
           <button type="button" onClick={() => shiftMonth(-1)} aria-label="Previous month" className="w-7 h-7 inline-flex items-center justify-center rounded-lg text-[#86868b] hover:bg-gray-100 dark:hover:bg-white/10"><ChevronLeft size={15} /></button>
@@ -547,7 +547,7 @@ function ContentCalendar({ channelId, refreshNonce }: { channelId: string | null
                         : 'hover:bg-gray-100 dark:hover:bg-white/10'
                   }`}
                 >
-                  <span className={`text-[11px] leading-none text-[#1d1d1f] dark:text-[#f5f5f7] ${isToday || isSel ? 'font-bold' : ''}`}>{day}</span>
+                  <span className={`text-[11px] leading-none text-[#1d1d1f] dark:text-[#f5f5f7] ${isToday || isSel ? 'font-semibold' : ''}`}>{day}</span>
                   <div className="flex gap-0.5 mt-1 items-center min-h-[5px]">
                     {evs.slice(0, 3).map((ev, j) => (
                       <span key={j} className="w-[5px] h-[5px] rounded-full" style={{ background: ev.kind === 'scheduled' ? PURPLE : GREEN }} />
@@ -648,7 +648,7 @@ function FirstCommentsToPin() {
     void load()
   }
   return (
-    <div className="mb-4 rounded-xl border border-[#ff9500]/30 bg-[#ff9500]/5 px-4 py-3 text-[12.5px] text-[#1d1d1f] dark:text-[#f5f5f7]">
+    <div className="mb-4 rounded-xl border border-[#ff9500]/30 bg-[#ff9500]/5 px-4 py-3 text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7]">
       {toPin.length > 0 && (
         <div className="flex items-center gap-3 flex-wrap">
           <span><b>{toPin.length} first {toPin.length === 1 ? 'comment is' : 'comments are'} on your videos but not pinned yet.</b> SCOUT opens each video for a few seconds and pins it.</span>
@@ -659,7 +659,7 @@ function FirstCommentsToPin() {
         </div>
       )}
       {toPin.some((r) => done[r.id] || r.pinned === false) && (
-        <ul className="mt-2 flex flex-col gap-0.5 text-[11.5px]">
+        <ul className="mt-2 flex flex-col gap-0.5 text-[12px]">
           {toPin.map((r) => {
             const res = done[r.id]
             const err = res ? (res.pinned ? null : res.error) : r.pin_error
@@ -673,7 +673,7 @@ function FirstCommentsToPin() {
         </ul>
       )}
       {failed.length > 0 && (
-        <ul className="mt-2 flex flex-col gap-1 text-[11.5px] text-[#ff3b30]">
+        <ul className="mt-2 flex flex-col gap-1 text-[12px] text-[#ff3b30]">
           {failed.map((r) => (
             <li key={r.id} className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
               <span>First comment not posted on {r.video_title || r.youtube_video_id}: {retried[r.id] || r.last_error}</span>
@@ -2879,7 +2879,7 @@ function VideoStudioCardImpl({ video, userTier, playlists, playlistsNote = null,
                 onClick={() => generate()}
                 disabled={applying || finishRunning}
                 title={applying || finishRunning ? 'Wait for the push to YouTube to finish' : undefined}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50${teal ? ' rounded-full px-4 py-2 text-[13px] font-extrabold' : ''}`}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50${teal ? ' rounded-full px-4 py-2 text-[13px] font-semibold' : ''}`}
                 // An Amazon product found stays orange (it matches the ASIN tag);
                 // without one it is the brand colour.
                 style={{ background: cardAsin
@@ -2950,7 +2950,7 @@ function VideoStudioCardImpl({ video, userTier, playlists, playlistsNote = null,
                   {productDiscoverySource === 'search' && (
                     <span
                       title="No ASIN was in your YouTube title. We identified this product from your title text and found it on Amazon. Double-check it's the right match before publishing."
-                      className="flex-shrink-0 inline-flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-[#5856d6]/10 text-[#5856d6] border border-[#5856d6]/30"
+                      className="flex-shrink-0 inline-flex items-center gap-1 text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-[#5856d6]/10 text-[#5856d6] border border-[#5856d6]/30"
                     >
                       <Sparkles size={9} /> Auto-discovered
                     </span>
@@ -3027,9 +3027,9 @@ function VideoStudioCardImpl({ video, userTier, playlists, playlistsNote = null,
 
                   {/* Step 1 header */}
                   <div className="flex items-center gap-3 pb-1 border-b border-gray-100 dark:border-white/10">
-                    <span className="w-7 h-7 rounded-full bg-[#7C3AED] text-white text-sm font-bold flex items-center justify-center flex-shrink-0 shadow-sm">1</span>
+                    <span className="w-7 h-7 rounded-full bg-[#7C3AED] text-white text-sm font-semibold flex items-center justify-center flex-shrink-0 shadow-sm">1</span>
                     <div>
-                      <p className="text-sm font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">Review Metadata</p>
+                      <p className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Review Metadata</p>
                       <p className="text-[11px] text-[#86868b] dark:text-[#8e8e93]">Edit title, description & tags if needed</p>
                     </div>
                   </div>
@@ -3150,8 +3150,8 @@ function VideoStudioCardImpl({ video, userTier, playlists, playlistsNote = null,
                 </div>
                 {generated.tagsResearch && (
                   !generated.tagsResearch.searched
-                    ? <p className="mt-1.5 text-[10.5px] text-[#b25000]">YouTube&rsquo;s search box did not answer in time, so these are the writer&rsquo;s tags that are about this video and what the product is, not yet checked against real searches.</p>
-                    : <p className="mt-1.5 text-[10.5px] text-[#86868b]">
+                    ? <p className="mt-1.5 text-[11px] text-[#b25000]">YouTube&rsquo;s search box did not answer in time, so these are the writer&rsquo;s tags that are about this video and what the product is, not yet checked against real searches.</p>
+                    : <p className="mt-1.5 text-[11px] text-[#86868b]">
                         {generated.tagsResearch.fromSearches} from real YouTube searches (green){generated.tagsResearch.fromWriter ? `, ${generated.tagsResearch.fromWriter} written for this video` : ''}.
                         {generated.tagsResearch.notAbout.length ? ` Left out as not about this video: ${generated.tagsResearch.notAbout.slice(0, 4).join(', ')}${generated.tagsResearch.notAbout.length > 4 ? ` and ${generated.tagsResearch.notAbout.length - 4} more` : ''}.` : ''}
                       </p>
@@ -3165,10 +3165,10 @@ function VideoStudioCardImpl({ video, userTier, playlists, playlistsNote = null,
 
                   {/* Step 2 header */}
                   <div className="flex items-center gap-3 pb-1 border-b border-gray-100 dark:border-white/10">
-                    <span className="w-7 h-7 rounded-full bg-[#7C3AED] text-white text-sm font-bold flex items-center justify-center flex-shrink-0 shadow-sm">2</span>
+                    <span className="w-7 h-7 rounded-full bg-[#7C3AED] text-white text-sm font-semibold flex items-center justify-center flex-shrink-0 shadow-sm">2</span>
                     <div>
                       <div className="flex items-center gap-2">
-                        <p className="text-sm font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">MVP Art Director</p>
+                        <p className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">MVP Art Director</p>
                         <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-[#7C3AED]/10 text-[#7C3AED] font-medium">{shortMode ? '1080×1920' : '1280×720'}</span>
                       </div>
                       <p className="text-[11px] text-[#86868b] dark:text-[#8e8e93]">Designs a unique, viral thumbnail from your product & face</p>
@@ -3202,7 +3202,7 @@ function VideoStudioCardImpl({ video, userTier, playlists, playlistsNote = null,
                       from a PRIVATE video, not to use a saved face). With no trained
                       face, we explain where to add one instead of hiding the slot. */}
                   <div className="flex flex-col gap-2 px-1 pb-1">
-                    <p className="text-[11px] font-semibold text-[#86868b] dark:text-[#8e8e93] uppercase tracking-wide">Who&apos;s in this video?</p>
+                    <p className="text-[11px] font-semibold text-[#86868b] dark:text-[#8e8e93] ">Who&apos;s in this video?</p>
                     {faceModels.length > 0 ? (
                       <div className="flex flex-wrap gap-1.5">
                         {/* Auto-detect removed: vision-matching on a video frame
@@ -3253,7 +3253,7 @@ function VideoStudioCardImpl({ video, userTier, playlists, playlistsNote = null,
                   {/* Quick style — one-tap toggles, zero typing. The AI writes the
                       badge and picks the accent word; Fine-tune below overrides. */}
                   <div className="flex flex-col gap-1.5 px-1">
-                    <span className="text-[11px] font-semibold text-[#86868b] dark:text-[#8e8e93] uppercase tracking-wide">Quick style</span>
+                    <span className="text-[11px] font-semibold text-[#86868b] dark:text-[#8e8e93] ">Quick style</span>
                     <div className="flex flex-wrap gap-1.5">
                       {([
                         ['question', 'Question hook', thumbQuestionMode, () => toggleThumbQuestion(!thumbQuestionMode), 'Headline becomes a curiosity question, with a matching expression'],
@@ -3281,7 +3281,7 @@ function VideoStudioCardImpl({ video, userTier, playlists, playlistsNote = null,
                   {/* Match a look — compact: saved looks as chips + one upload chip.
                       Tap a look and MVP copies its palette, lighting and typography. */}
                   <div className="flex flex-col gap-1.5 px-1">
-                    <span className="text-[11px] font-semibold text-[#86868b] dark:text-[#8e8e93] uppercase tracking-wide">Match a look</span>
+                    <span className="text-[11px] font-semibold text-[#86868b] dark:text-[#8e8e93] ">Match a look</span>
                     <div className="flex items-center gap-1.5 flex-wrap">
                       {savedStyles.map(s => (
                         <span key={s.id} className="inline-flex items-center">
@@ -3323,7 +3323,7 @@ function VideoStudioCardImpl({ video, userTier, playlists, playlistsNote = null,
                   {/* Fine-tune — everything that needs typing lives here, collapsed
                       by default so the fast path above stays clean. */}
                   <details className="rounded-xl border border-gray-200 dark:border-white/10 px-3 py-2 mx-1 group">
-                    <summary className="flex items-center gap-1.5 cursor-pointer list-none text-[11px] font-semibold uppercase tracking-wide text-[#86868b] dark:text-[#8e8e93]">
+                    <summary className="flex items-center gap-1.5 cursor-pointer list-none text-[11px] font-semibold text-[#86868b] dark:text-[#8e8e93]">
                       Fine-tune <span className="normal-case font-normal tracking-normal text-[#a1a1a6]">(optional)</span>
                       <ChevronDown size={12} className="ml-auto text-[#86868b] transition-transform group-open:rotate-180" />
                     </summary>
@@ -3420,7 +3420,7 @@ function VideoStudioCardImpl({ video, userTier, playlists, playlistsNote = null,
                   <div className="flex flex-col gap-1.5 px-1">
                     {cardAsin && !overrideProduct ? (
                       <>
-                        <span className="text-[11px] font-semibold text-[#86868b] dark:text-[#8e8e93] uppercase tracking-wide">Product</span>
+                        <span className="text-[11px] font-semibold text-[#86868b] dark:text-[#8e8e93] ">Product</span>
                         <div className="flex items-center justify-between gap-2 text-xs px-3 py-2 rounded-lg border border-[#d2d2d7] dark:border-[#3a3a3c] bg-white dark:bg-[#1c1c1e]">
                           <span className="text-[#1d1d1f] dark:text-[#f5f5f7]">Using detected product <span className="font-mono">{cardAsin}</span></span>
                           <button type="button" disabled={generatingThumbnail}
@@ -3435,7 +3435,7 @@ function VideoStudioCardImpl({ video, userTier, playlists, playlistsNote = null,
                       </>
                     ) : (
                       <>
-                        <label htmlFor="product-url" className="text-[11px] font-semibold text-[#86868b] dark:text-[#8e8e93] uppercase tracking-wide">
+                        <label htmlFor="product-url" className="text-[11px] font-semibold text-[#86868b] dark:text-[#8e8e93] ">
                           Product link <span className="font-normal normal-case tracking-normal text-[#a1a1a6]">{cardAsin ? '(override)' : '(optional, recommended)'}</span>
                         </label>
                         <input
@@ -3494,8 +3494,8 @@ function VideoStudioCardImpl({ video, userTier, playlists, playlistsNote = null,
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 mb-0.5">
-                              <p className="text-sm font-bold text-[#FF9500]">Install the SCOUT Extension</p>
-                              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-[#FF9500] text-white uppercase tracking-wide flex-shrink-0">Recommended</span>
+                              <p className="text-sm font-semibold text-[#FF9500]">Install the SCOUT Extension</p>
+                              <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-[#FF9500] text-white flex-shrink-0">Recommended</span>
                             </div>
                             <p className="text-xs text-[#86868b] dark:text-[#8e8e93]">Captures real frames from your video automatically</p>
                           </div>
@@ -3541,14 +3541,14 @@ function VideoStudioCardImpl({ video, userTier, playlists, playlistsNote = null,
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 mb-0.5">
-                            <p className="text-base font-bold text-white">Create my MVP Thumbnail</p>
+                            <p className="text-base font-semibold text-white">Create my MVP Thumbnail</p>
                           </div>
                           <p className="text-xs text-white/75">
                             {generatingThumbnail ? (thumbnailStatus || 'Starting…') : extensionInstalled === null ? 'Checking for extension…' : 'Captures your video frames automatically'}
                           </p>
                         </div>
                         {extensionInstalled && !generatingThumbnail && (
-                          <span className="text-[10px] font-bold px-2 py-1 rounded-lg bg-white/20 text-white flex-shrink-0">SCOUT ✓</span>
+                          <span className="text-[10px] font-semibold px-2 py-1 rounded-lg bg-white/20 text-white flex-shrink-0">SCOUT ✓</span>
                         )}
                       </button>
                     )}
@@ -3656,7 +3656,7 @@ function VideoStudioCardImpl({ video, userTier, playlists, playlistsNote = null,
                           generateThumbnail({ textMode: 'graphic', noHuman: true })
                         }}
                         disabled={generatingThumbnail}
-                        className="flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold text-white disabled:opacity-50 transition-all hover:opacity-90"
+                        className="flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold text-white disabled:opacity-50 transition-all hover:opacity-90"
                         style={{ background: 'linear-gradient(135deg, #34c759 0%, #30d158 100%)' }}
                       >
                         {generatingThumbnail ? <><Loader2 size={13} className="animate-spin" /> Generating…</> : <><Sparkles size={13} /> Generate Product Thumbnail</>}
@@ -3800,9 +3800,9 @@ function VideoStudioCardImpl({ video, userTier, playlists, playlistsNote = null,
               {/* ── Step 3: Pinned Comment ── */}
               <div className="flex flex-col gap-3 pt-1">
                 <div className="flex items-center gap-3 pb-1 border-b border-gray-100 dark:border-white/10">
-                  <span className="w-7 h-7 rounded-full bg-[#ff9500]/15 border border-[#ff9500]/40 text-[#ff9500] text-sm font-bold flex items-center justify-center flex-shrink-0">3</span>
+                  <span className="w-7 h-7 rounded-full bg-[#ff9500]/15 border border-[#ff9500]/40 text-[#ff9500] text-sm font-semibold flex items-center justify-center flex-shrink-0">3</span>
                   <div>
-                    <p className="text-sm font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">Pinned Comment <span className="text-[11px] font-normal text-[#86868b]">: optional</span></p>
+                    <p className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Pinned Comment <span className="text-[11px] font-normal text-[#86868b]">: optional</span></p>
                     <p className="text-[11px] text-[#86868b] dark:text-[#8e8e93]">
                       {canFirstComment
                         ? 'MVP posts this as the first comment the moment the video is public, and SCOUT pins it for you.'
@@ -3866,11 +3866,11 @@ function VideoStudioCardImpl({ video, userTier, playlists, playlistsNote = null,
               {isPro && (
                 <div className="border border-[#7C3AED]/20 bg-[#7C3AED]/5 rounded-xl p-4 flex flex-col gap-3">
                   <div className="flex items-center gap-3 pb-1 border-b border-[#7C3AED]/10">
-                    <span className="w-7 h-7 rounded-full bg-[#7C3AED] text-white text-sm font-bold flex items-center justify-center flex-shrink-0 shadow-sm">4</span>
+                    <span className="w-7 h-7 rounded-full bg-[#7C3AED] text-white text-sm font-semibold flex items-center justify-center flex-shrink-0 shadow-sm">4</span>
                     <div>
                       <div className="flex items-center gap-2">
-                        <p className="text-sm font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">Studio Settings</p>
-                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#7C3AED] text-white font-semibold uppercase tracking-wide">Pro</span>
+                        <p className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Studio Settings</p>
+                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#7C3AED] text-white font-semibold ">Pro</span>
                       </div>
                       <p className="text-[11px] text-[#86868b] dark:text-[#8e8e93]">Playlist, visibility, schedule & notification</p>
                     </div>
@@ -3991,7 +3991,7 @@ function VideoStudioCardImpl({ video, userTier, playlists, playlistsNote = null,
                       by itself whenever it is installed. This only says what
                       will happen. */}
                   <div className="rounded-xl border border-[#7C3AED]/25 bg-[#7C3AED]/[0.04] px-3.5 py-3 flex flex-col gap-1.5">
-                    <span className="text-xs font-bold text-[#1d1d1f] dark:text-[#f5f5f7] flex items-center gap-1.5">
+                    <span className="text-xs font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] flex items-center gap-1.5">
                       <Sparkles size={12} className="text-[#7C3AED] flex-shrink-0" /> Every YouTube setting, done for you
                     </span>
                     <span className="text-[11px] text-[#6e6e73] dark:text-[#8e8e93] leading-relaxed">
@@ -4037,7 +4037,7 @@ function VideoStudioCardImpl({ video, userTier, playlists, playlistsNote = null,
                         onClick={applyToYouTube}
                         disabled={applying || applied || scheduleNeedsDate || finishRunning}
                         title={scheduleNeedsDate ? 'Pick a future date & time first' : undefined}
-                        className="flex items-center justify-center gap-2.5 flex-1 py-3.5 rounded-xl text-base font-bold text-white disabled:opacity-60 transition-all shadow-lg hover:opacity-90 active:scale-[0.98]"
+                        className="flex items-center justify-center gap-2.5 flex-1 py-3.5 rounded-xl text-base font-semibold text-white disabled:opacity-60 transition-all shadow-lg hover:opacity-90 active:scale-[0.98]"
                         style={{ background: applied ? (held && !draft && statusOutcome === 'held' ? '#d97706' : '#34c759') : 'linear-gradient(135deg, #ff0000 0%, #cc0000 100%)', boxShadow: applied ? undefined : '0 4px 14px rgba(255,0,0,0.35)' }}
                       >
                         {(applying || finishRunning) ? <Loader2 size={16} className="animate-spin" /> : applied ? <CheckCircle size={16} /> : <Youtube size={16} />}
@@ -4261,7 +4261,7 @@ function VideoStudioCardImpl({ video, userTier, playlists, playlistsNote = null,
                     onChange={() => setHeadlinePromptChoice(idx)}
                     className="mt-1"
                   />
-                  <p className="text-sm font-semibold uppercase tracking-wide text-[#1d1d1f] dark:text-[#f5f5f7]">
+                  <p className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
                     {title}
                   </p>
                 </label>
@@ -4300,7 +4300,7 @@ function VideoStudioCardImpl({ video, userTier, playlists, playlistsNote = null,
                       placeholder="e.g. WORTH IT?"
                       maxLength={40}
                       autoFocus
-                      className="w-full text-xs px-2.5 py-1.5 rounded-md bg-white dark:bg-[#0a0a0a] border border-gray-200 dark:border-white/10 text-[#1d1d1f] dark:text-[#f5f5f7] focus:border-[#7C3AED] focus:outline-none uppercase tracking-wide"
+                      className="w-full text-xs px-2.5 py-1.5 rounded-md bg-white dark:bg-[#0a0a0a] border border-gray-200 dark:border-white/10 text-[#1d1d1f] dark:text-[#f5f5f7] focus:border-[#7C3AED] focus:outline-none "
                     />
                   )}
                 </div>
@@ -4921,23 +4921,23 @@ export default function StudioPage() {
           <header className="relative rounded-[22px] border p-6 sm:p-8 mb-4 flex flex-wrap items-center gap-6" style={{ background: 'var(--surface)', borderColor: 'var(--border-2)' }}>
             <div className="absolute top-4 right-4 z-10"><CoPilotGuide /></div>
             <div className="flex-[1_1_380px] min-w-0 flex flex-col gap-3">
-              <p className="text-[12.5px] font-bold uppercase tracking-[0.08em]" style={{ color: section?.color ?? 'var(--text-3)' }}>Make videos</p>
-              <h1 className="text-[32px] sm:text-[42px] font-extrabold leading-[1.05]">YouTube Co-Pilot</h1>
+              <p className="text-[13px] font-semibold " style={{ color: section?.color ?? 'var(--text-3)' }}>Make videos</p>
+              <h1 className="text-[32px] sm:text-[42px] font-semibold leading-[1.05]">YouTube Co-Pilot</h1>
               <p className="text-[16px] leading-relaxed max-w-[560px]" style={{ color: 'var(--text-2)' }}>
                 Titles, descriptions, tags, hashtags and thumbnails for your YouTube videos, with your product link written in. Then one press puts it all back on YouTube.
               </p>
               <div className="mt-1 flex flex-wrap gap-2.5">
                 {needsAuth ? (
-                  <a href="/api/auth/youtube" className="inline-flex items-center gap-2 rounded-full px-5 py-3 text-[15px] font-extrabold text-white" style={{ background: '#ff0000' }}>
+                  <a href="/api/auth/youtube" className="inline-flex items-center gap-2 rounded-full px-5 py-3 text-[15px] font-semibold text-white" style={{ background: '#ff0000' }}>
                     <Youtube size={16} /> Connect YouTube
                   </a>
                 ) : (
                   <button type="button" data-tour="cp-refresh" onClick={refresh} disabled={loading} title="Pull your newest uploaded and drafted videos straight from YouTube"
-                    className="inline-flex items-center gap-2 rounded-full px-5 py-3 text-[15px] font-extrabold text-white transition-colors bg-[color:var(--accent)] hover:bg-[rgb(var(--brand-strong-rgb))] disabled:opacity-60">
+                    className="inline-flex items-center gap-2 rounded-full px-5 py-3 text-[15px] font-semibold text-white transition-colors bg-[color:var(--accent)] hover:bg-[rgb(var(--brand-strong-rgb))] disabled:opacity-60">
                     <RefreshCw size={16} className={loading ? 'animate-spin' : ''} /> {loading ? 'Refreshing…' : 'Refresh from YouTube'}
                   </button>
                 )}
-                <Link href="/connect-youtube" className="inline-flex items-center rounded-full border-[1.5px] px-5 py-3 text-[15px] font-bold transition-colors hover:border-[color:var(--accent)]" style={{ borderColor: 'var(--border-2)', color: 'var(--text)' }}>
+                <Link href="/connect-youtube" className="inline-flex items-center rounded-full border-[1.5px] px-5 py-3 text-[15px] font-semibold transition-colors hover:border-[color:var(--accent)]" style={{ borderColor: 'var(--border-2)', color: 'var(--text)' }}>
                   {channels.length > 1 ? 'Manage channels' : 'Your YouTube connection'}
                 </Link>
               </div>
@@ -4945,7 +4945,7 @@ export default function StudioPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   {/* Counts only once the list has loaded, never a guess. */}
                   {!loading && !error && drafts.length > 0 && (
-                    <span className="rounded-full px-3 py-1 text-[12.5px] font-bold" style={tabbed.todo.length ? { background: 'rgb(var(--brand-rgb) / 0.12)', color: 'var(--accent-text)' } : { background: 'var(--earn-bg)', color: 'var(--earn)' }}>
+                    <span className="rounded-full px-3 py-1 text-[13px] font-semibold" style={tabbed.todo.length ? { background: 'rgb(var(--brand-rgb) / 0.12)', color: 'var(--accent-text)' } : { background: 'var(--earn-bg)', color: 'var(--earn)' }}>
                       {tabbed.todo.length ? `${tabbed.todo.length} ${tabbed.todo.length === 1 ? 'video needs' : 'videos need'} metadata` : 'Every draft has its metadata'}
                     </span>
                   )}
@@ -4955,14 +4955,14 @@ export default function StudioPage() {
                     const activeId = selectedChannelId ?? (channels.find(c => c.isDefault)?.channelId ?? channels[0].channelId)
                     const active = channels.find(c => c.channelId === activeId) ?? channels[0]
                     return channels.length > 1 ? (
-                      <label className="inline-flex items-center gap-1.5 rounded-full pl-3 pr-1 py-0.5 text-[12.5px] font-bold" style={{ background: 'var(--surface-2)', color: 'var(--text-2)' }}>
+                      <label className="inline-flex items-center gap-1.5 rounded-full pl-3 pr-1 py-0.5 text-[13px] font-semibold" style={{ background: 'var(--surface-2)', color: 'var(--text-2)' }}>
                         Showing videos from
-                        <select value={activeId} onChange={(e) => switchChannel(e.target.value)} className="rounded-full border px-2 py-0.5 text-[12.5px] font-bold" style={{ borderColor: 'var(--border-2)', background: 'var(--surface)', color: 'var(--text)' }}>
+                        <select value={activeId} onChange={(e) => switchChannel(e.target.value)} className="rounded-full border px-2 py-0.5 text-[13px] font-semibold" style={{ borderColor: 'var(--border-2)', background: 'var(--surface)', color: 'var(--text)' }}>
                           {channels.map(c => <option key={c.channelId} value={c.channelId}>{c.channelTitle}{c.isDefault ? ' (default)' : ''}</option>)}
                         </select>
                       </label>
                     ) : (
-                      <span className="rounded-full px-3 py-1 text-[12.5px] font-bold truncate max-w-[22rem]" style={{ background: 'var(--surface-2)', color: 'var(--text-2)' }} title={active?.channelTitle || undefined}>
+                      <span className="rounded-full px-3 py-1 text-[13px] font-semibold truncate max-w-[22rem]" style={{ background: 'var(--surface-2)', color: 'var(--text-2)' }} title={active?.channelTitle || undefined}>
                         Showing videos from {active?.channelTitle || 'your connected channel'}
                       </span>
                     )
@@ -4980,8 +4980,8 @@ export default function StudioPage() {
               ['Push to YouTube', 'One press puts it all on the video. Change anything first if you like.'],
             ].map(([t, d], i) => (
               <div key={t} className="flex items-start gap-3 rounded-2xl border p-4" style={{ background: 'var(--surface)', borderColor: 'var(--border-2)' }}>
-                <span className="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-white font-extrabold" style={{ background: 'var(--accent)', fontFamily: 'var(--font-sora), sans-serif' }}>{i + 1}</span>
-                <span><span className="block font-extrabold">{t}</span><span className="block text-[13.5px]" style={{ color: 'var(--text-3)' }}>{d}</span></span>
+                <span className="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-white font-semibold" style={{ background: 'var(--accent)', fontFamily: 'var(--font-sora), sans-serif' }}>{i + 1}</span>
+                <span><span className="block font-semibold">{t}</span><span className="block text-[13px]" style={{ color: 'var(--text-3)' }}>{d}</span></span>
               </div>
             ))}
           </section>
@@ -5004,7 +5004,7 @@ export default function StudioPage() {
       {devMode && (
         <div className="mb-4 rounded-xl border border-dashed border-[#7C3AED]/30 bg-[#7C3AED]/5 px-4 py-3 flex flex-col gap-2">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-xs font-bold text-[#7C3AED]">Dev · Studio save capture</span>
+            <span className="text-xs font-semibold text-[#7C3AED]">Dev · Studio save capture</span>
             <button
               onClick={async () => { setYtRecipeLoading(true); try { setYtRecipes(await requestYtSaveRecipes()) } finally { setYtRecipeLoading(false) } }}
               disabled={ytRecipeLoading}
@@ -5220,7 +5220,7 @@ export default function StudioPage() {
                 return (
                   <button key={t.id} type="button" role="tab" aria-selected={on} title={t.sub}
                     onClick={() => { autoTabPicked.current = true; setActiveTab(t.id) }}
-                    className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] px-4 py-2 text-[14px] font-bold transition-colors hover:border-[color:var(--accent)]"
+                    className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] px-4 py-2 text-[14px] font-semibold transition-colors hover:border-[color:var(--accent)]"
                     style={on ? { background: 'var(--accent)', borderColor: 'var(--accent)', color: '#fff' } : { borderColor: 'var(--border-2)', background: 'var(--surface)', color: 'var(--text)' }}>
                     {t.icon} {t.label} <span className="tabular-nums" style={{ opacity: on ? 0.9 : 0.6 }}>{tabbed[t.id].length}</span>
                   </button>
@@ -5260,7 +5260,7 @@ export default function StudioPage() {
           )}
 
           {statusUnchecked && (
-            <p className="mb-3 rounded-lg px-3 py-2 text-[12.5px]" style={{ background: 'rgba(217,119,6,0.10)', color: '#b45309' }}>
+            <p className="mb-3 rounded-lg px-3 py-2 text-[13px]" style={{ background: 'rgba(217,119,6,0.10)', color: '#b45309' }}>
               YouTube&apos;s daily API allowance is used up, so MVP could not check these videos with YouTube. Their status and descriptions are MVP&apos;s saved copy and may be out of date: a video you finished or published since can still show here. MVP checks again after midnight Pacific.
             </p>
           )}
@@ -5371,7 +5371,7 @@ export default function StudioPage() {
                   <button
                     onClick={() => void loadAll()}
                     disabled={loadingMore}
-                    className={`flex items-center gap-1.5 px-5 py-2.5 text-sm font-semibold rounded-xl bg-[#7C3AED] text-white hover:bg-[#6D28D9] disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm${teal ? ' rounded-full font-extrabold' : ''}`}
+                    className={`flex items-center gap-1.5 px-5 py-2.5 text-sm font-semibold rounded-xl bg-[#7C3AED] text-white hover:bg-[#6D28D9] disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm${teal ? ' rounded-full font-semibold' : ''}`}
                   >
                     {loadingMore
                       ? <><Loader2 size={14} className="animate-spin" /> Loaded {drafts.length} so far: still scanning YouTube…</>

@@ -315,7 +315,7 @@ export default function AgencyPage() {
         classic={(
           <>
           <div>
-            <h1 className="text-2xl font-bold flex items-center gap-2">
+            <h1 className="text-2xl font-semibold flex items-center gap-2">
               <Users size={22} /> Team
               <VirtualAssistantsGuide />
             </h1>
@@ -357,7 +357,7 @@ export default function AgencyPage() {
 
       {/* Invite form */}
       <div data-tour="team-invite" className="border rounded-xl p-5 space-y-4">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+        <h2 className="text-sm font-semibold text-gray-500 dark:text-gray-400">
           Invite someone to your team
         </h2>
         <div className="space-y-3">
@@ -392,7 +392,7 @@ export default function AgencyPage() {
 
           {/* Permissions grid */}
           <div data-tour="team-perms" className="border border-gray-200 rounded-lg p-3 space-y-2">
-            <p className="text-xs font-semibold text-gray-700 uppercase tracking-wider dark:text-gray-300">
+            <p className="text-xs font-semibold text-gray-700 dark:text-gray-300">
               What this VA can do
             </p>
             <p className="text-[11px] text-gray-500 dark:text-gray-400">
@@ -468,7 +468,7 @@ export default function AgencyPage() {
 
       {/* Active VAs */}
       <div data-tour="team-active" className="border rounded-xl p-5">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-500 mb-3 dark:text-gray-400">
+        <h2 className="text-sm font-semibold text-gray-500 mb-3 dark:text-gray-400">
           Active VAs ({state.members.length})
         </h2>
         {state.members.length === 0 ? (
@@ -553,7 +553,7 @@ export default function AgencyPage() {
 
       {/* Pending invites */}
       <div data-tour="team-pending" className="border rounded-xl p-5">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-500 mb-3 dark:text-gray-400">
+        <h2 className="text-sm font-semibold text-gray-500 mb-3 dark:text-gray-400">
           Pending invites ({state.invites.length})
         </h2>
         {state.invites.length === 0 ? (

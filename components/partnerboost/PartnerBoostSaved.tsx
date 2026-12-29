@@ -105,7 +105,7 @@ export default function PartnerBoostSaved({ reloadKey }: { reloadKey: number }) 
                     {it.title || '(untitled)'}{it.brand ? <span className="font-normal" style={{ color: 'var(--text-faint)' }}> · {it.brand}</span> : null}
                   </p>
                   <p className="text-[11px] mt-1 flex flex-wrap gap-x-2 items-center" style={{ color: 'var(--text-soft)' }}>
-                    {it.marketplace && <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold" style={{ background: 'rgba(14,116,144,0.12)', color: CYAN }}>{it.marketplace}</span>}
+                    {it.marketplace && <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold" style={{ background: 'rgba(14,116,144,0.12)', color: CYAN }}>{it.marketplace}</span>}
                     {it.commission_pct != null && <span style={{ color: '#10B981', fontWeight: 600 }}>{it.commission_pct}% commission</span>}
                     {it.price != null && <span>${it.price}</span>}
                   </p>

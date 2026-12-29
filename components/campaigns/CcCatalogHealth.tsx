@@ -58,7 +58,7 @@ export default function CcCatalogHealth() {
   return (
     <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-sm" data-tour="cc-catalog-health">
       <div className="flex items-center justify-between gap-3 mb-2">
-        <p className="font-semibold flex items-center gap-2"><Database size={15} /> CC catalogue right now <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-3)]">Admin</span></p>
+        <p className="font-semibold flex items-center gap-2"><Database size={15} /> CC catalogue right now <span className="text-[10px] font-semibold text-[var(--text-3)]">Admin</span></p>
         <button type="button" onClick={() => void load()} disabled={loading} className="text-xs text-[var(--text-3)] inline-flex items-center gap-1 disabled:opacity-50">
           {loading ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />} Count again
         </button>
@@ -100,8 +100,8 @@ export default function CcCatalogHealth() {
 function Stat({ label, value, tone }: { label: string; value: string; tone?: 'ok' }) {
   return (
     <div className="rounded-xl bg-[var(--surface-2)] px-3 py-2">
-      <p className="text-[10px] uppercase tracking-wide text-[var(--text-3)]">{label}</p>
-      <p className="text-base font-bold" style={{ color: tone === 'ok' ? '#1c7a35' : 'var(--text-1)' }}>{value}</p>
+      <p className="text-[10px] text-[var(--text-3)]">{label}</p>
+      <p className="text-base font-semibold" style={{ color: tone === 'ok' ? '#1c7a35' : 'var(--text-1)' }}>{value}</p>
     </div>
   )
 }

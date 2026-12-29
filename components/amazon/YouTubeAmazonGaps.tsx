@@ -290,7 +290,7 @@ export default function YouTubeAmazonGaps() {
         ))}
       </div>
 
-      {loadErr && <p className="mb-4 rounded-xl border p-3 text-[13.5px] inline-flex items-start gap-1.5" style={{ borderColor: AMBER, color: AMBER }}><AlertTriangle size={14} className="mt-0.5 shrink-0" /> {loadErr}</p>}
+      {loadErr && <p className="mb-4 rounded-xl border p-3 text-[13px] inline-flex items-start gap-1.5" style={{ borderColor: AMBER, color: AMBER }}><AlertTriangle size={14} className="mt-0.5 shrink-0" /> {loadErr}</p>}
 
       {c && (
         <>
@@ -336,7 +336,7 @@ export default function YouTubeAmazonGaps() {
               </YtRow>
             ))}
             {tab === 'unknown' && rows.unknown.slice(0, 300).map((m) => (
-              <YtRow key={m.yt.id} v={m.yt}><p className="text-[12.5px]" style={soft}>{m.why}</p></YtRow>
+              <YtRow key={m.yt.id} v={m.yt}><p className="text-[13px]" style={soft}>{m.why}</p></YtRow>
             ))}
             {tab === 'amazonOnly' && rows.amazonOnly.slice(0, 300).map((m) => (
               <li key={m.amz.aci} className="rounded-xl border p-3 text-[13px]" style={{ borderColor: 'var(--border-2)', background: 'var(--surface)' }}>
@@ -352,8 +352,8 @@ export default function YouTubeAmazonGaps() {
               </li>
             ))}
           </ul>
-          {tab !== 'amazonOnly' && rows[tab].length > 300 && <p className="mt-2 text-[12.5px]" style={soft}>Showing the 300 with the most views of {rows[tab].length.toLocaleString()}. Search to find the rest; Copy this list copies them all.</p>}
-          {rows[tab].length === 0 && <p className="text-[13.5px] py-6 text-center" style={soft}>{needle ? 'Nothing in this list matches your search.' : EMPTY[tab]}</p>}
+          {tab !== 'amazonOnly' && rows[tab].length > 300 && <p className="mt-2 text-[13px]" style={soft}>Showing the 300 with the most views of {rows[tab].length.toLocaleString()}. Search to find the rest; Copy this list copies them all.</p>}
+          {rows[tab].length === 0 && <p className="text-[13px] py-6 text-center" style={soft}>{needle ? 'Nothing in this list matches your search.' : EMPTY[tab]}</p>}
         </>
       )}
     </div>
@@ -390,7 +390,7 @@ function TabNote({ tab, c }: { tab: Tab; c: Coverage }) {
   if ((tab === 'missing' || tab === 'both') && unreadYt > 0) parts.push(`${unreadYt.toLocaleString()} YouTube videos' links are not read yet.`)
   if (c.common.length && (tab === 'missing' || tab === 'unknown' || tab === 'both')) parts.push(`Left out of the matching: ${c.common.slice(0, 4).map((x) => `${x.asin} (in ${x.videos} descriptions)`).join(', ')}, links in most of your descriptions, likely your gear list.`)
   if (tab === 'amazonOnly' && c.counts.amazonNoProduct) parts.push(`${c.counts.amazonNoProduct.toLocaleString()} Amazon videos show no product at all and are not listed.`)
-  return <p className="mb-3 text-[12.5px] leading-relaxed" style={{ color: 'var(--text-2)' }}>{parts.join(' ')}</p>
+  return <p className="mb-3 text-[13px] leading-relaxed" style={{ color: 'var(--text-2)' }}>{parts.join(' ')}</p>
 }
 
 function amzName(a: AmzVideo): string {
@@ -418,7 +418,7 @@ function YtRow({ v, children }: { v: YtVideo; children?: React.ReactNode }) {
 
 function AsinLinks({ asins }: { asins: string[] }) {
   return (
-    <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-[12.5px]">
+    <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-[13px]">
       {asins.slice(0, 6).map((a) => (
         <a key={a} href={`https://www.amazon.com/dp/${a}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 font-semibold" style={{ color: 'var(--accent)' }}>
           {a}: see it on Amazon <ExternalLink size={10} />

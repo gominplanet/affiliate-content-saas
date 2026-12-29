@@ -354,7 +354,7 @@ export default function LinkInBioPage() {
             <div>
               <div className="flex items-center gap-2">
                 <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-violet-100 text-violet-600"><Link2 size={20} /></div>
-                <h1 className="text-2xl font-bold">Link in Bio</h1>
+                <h1 className="text-2xl font-semibold">Link in Bio</h1>
               </div>
               <p className="text-sm text-muted-foreground mt-1">A shoppable grid of your product picks: one link for your Instagram / TikTok bio.</p>
               <button onClick={() => setShowGuide(true)} className="mt-1.5 text-xs font-medium text-violet-600 dark:text-violet-400 underline inline-flex items-center gap-1">
@@ -385,7 +385,7 @@ export default function LinkInBioPage() {
               <div className="flex items-center gap-2.5">
                 <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-orange-100 text-orange-600"><Send size={18} /></div>
                 <div>
-                  <div className="text-base font-bold leading-tight">Post to IG Stories</div>
+                  <div className="text-base font-semibold leading-tight">Post to IG Stories</div>
                   <div className="text-xs text-muted-foreground">Pick which deals go out. Each posts as a Story with a “link in bio” CTA back to your page.</div>
                 </div>
               </div>
@@ -723,7 +723,7 @@ function ShopPageGuide({ onClose }: { onClose: () => void }) {
           <div className="flex items-center gap-2.5">
             <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-violet-100 text-violet-600"><ShoppingBag size={20} /></div>
             <div>
-              <div className="text-base font-bold leading-tight">Your shoppable Shop page</div>
+              <div className="text-base font-semibold leading-tight">Your shoppable Shop page</div>
               <div className="text-xs text-muted-foreground">One link for every bio: a storefront that turns followers into buyers.</div>
             </div>
           </div>

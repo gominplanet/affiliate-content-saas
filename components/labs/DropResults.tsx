@@ -46,11 +46,11 @@ function Line({ l, extra }: { l: PlaceLine; extra?: React.ReactNode }) {
       <div className="flex items-center gap-1.5 min-w-0">
         <span className="shrink-0" style={{ color: 'var(--text-2)' }}>{l.id === 'amazon' ? <ShoppingCart size={13} /> : <PlaceIcon place={l.id} size={13} />}</span>
         <span className="text-[12px] font-semibold truncate min-w-0 flex-1" style={{ color: 'var(--text)' }}>{l.place}</span>
-        <span className={`shrink-0 inline-flex items-center gap-1 rounded-md px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide ${TONE[l.tone].cls}`}>
+        <span className={`shrink-0 inline-flex items-center gap-1 rounded-md px-1.5 py-px text-[10px] font-semibold ${TONE[l.tone].cls}`}>
           {l.tone === 'busy' && <Loader2 size={9} className="animate-spin" />}{TONE[l.tone].label}
         </span>
       </div>
-      <p className="text-[11.5px] leading-snug break-words" style={{ color: 'var(--text-2)' }}>
+      <p className="text-[12px] leading-snug break-words" style={{ color: 'var(--text-2)' }}>
         {l.text}
         {l.url && /^https:\/\//.test(l.url) && <a href={l.url} target="_blank" rel="noreferrer" className="ml-1.5 underline text-cyan-700 dark:text-cyan-300">Open</a>}
       </p>
@@ -94,7 +94,7 @@ export default function DropResults({ drops, batches, sending, canSendTrybe, onB
             <header className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className="text-[14px] font-semibold" style={{ color: 'var(--text)' }}>{d.name}</p>
-                <p className="text-[11.5px] tabular-nums" style={{ color: 'var(--text-2)' }}>{ago(d.created_at)} · {d.items.length} video{d.items.length === 1 ? '' : 's'} · {done} of {all.length} places done</p>
+                <p className="text-[12px] tabular-nums" style={{ color: 'var(--text-2)' }}>{ago(d.created_at)} · {d.items.length} video{d.items.length === 1 ? '' : 's'} · {done} of {all.length} places done</p>
               </div>
               <div className="flex items-center gap-2">
                 {d.batch_id && (
@@ -114,14 +114,14 @@ export default function DropResults({ drops, batches, sending, canSendTrybe, onB
                 <div className="h-full rounded-full" style={{ width: `${Math.round((done / all.length) * 100)}%`, background: TEAL }} />
               </div>
             )}
-            <p className={`rounded-lg px-3 py-2 text-[12.5px] font-medium ${TONE[head.tone].cls}`}>
+            <p className={`rounded-lg px-3 py-2 text-[13px] font-medium ${TONE[head.tone].cls}`}>
               {head.tone === 'busy' && <Loader2 size={12} className="inline animate-spin mr-1.5 -mt-0.5" />}{head.text}
             </p>
             {b === 'missing' && <p className="text-[12px] text-amber-700 dark:text-amber-300">Liftoff could not be read for this drop just now. It is read again in a moment.</p>}
             <ul className="flex flex-col gap-3">
               {rows.map(({ it, lines }) => (
                 <li key={it.id} className="flex flex-col gap-2">
-                  <p className="flex items-center gap-2 text-[12.5px] font-semibold min-w-0" style={{ color: 'var(--text)' }} title={it.file_name || ''}>
+                  <p className="flex items-center gap-2 text-[13px] font-semibold min-w-0" style={{ color: 'var(--text)' }} title={it.file_name || ''}>
                     <span className="shrink-0 rounded-md p-1" style={{ background: 'var(--surface-2)', color: 'var(--text-2)' }}>{it.kind === 'vertical' ? <Smartphone size={12} /> : <Film size={12} />}</span>
                     <span className="truncate">{it.title || it.file_name || 'Video'}</span>
                     <span className="shrink-0 text-[11px] font-normal" style={{ color: 'var(--text-2)' }}>{it.asin || ''}</span>

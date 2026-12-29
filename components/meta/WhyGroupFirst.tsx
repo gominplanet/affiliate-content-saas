@@ -15,7 +15,7 @@ import { ChevronDown, ChevronUp } from 'lucide-react'
 
 export default function WhyGroupFirst({ defaultOpen = false }: { defaultOpen?: boolean }) {
   const [open, setOpen] = useState(defaultOpen)
-  const h = 'text-[12.5px] font-semibold'
+  const h = 'text-[13px] font-semibold'
   return (
     <div className="rounded-2xl border p-4 flex flex-col gap-2" style={{ borderColor: 'rgba(24,119,242,0.35)', background: 'rgba(24,119,242,0.06)' }}>
       <button onClick={() => setOpen(!open)} className="flex items-center gap-2 text-left">
@@ -46,7 +46,7 @@ export default function WhyGroupFirst({ defaultOpen = false }: { defaultOpen?: b
               <li>Add your Page and your Group to your website list in Amazon Associates Central.</li>
             </ul>
           </div>
-          <p className="text-[11.5px]" style={{ color: 'var(--text-faint)' }}>From Meta&apos;s own help page on link limits. Meta may change it or apply it differently to some Pages.</p>
+          <p className="text-[12px]" style={{ color: 'var(--text-faint)' }}>From Meta&apos;s own help page on link limits. Meta may change it or apply it differently to some Pages.</p>
         </div>
       )}
     </div>

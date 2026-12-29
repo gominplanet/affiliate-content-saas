@@ -150,7 +150,7 @@ export default function FacebookDmStatus() {
 
           {/* Recent sends */}
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wider mb-1.5" style={{ color: 'var(--text-faint)' }}>Recent attempts</p>
+            <p className="text-[11px] font-semibold mb-1.5" style={{ color: 'var(--text-faint)' }}>Recent attempts</p>
             {data.recentSends.length === 0 ? (
               <p className="text-[12px]" style={{ color: 'var(--text-faint)' }}>
                 No rows yet, meaning no webhook has fired. Comment your keyword on a Page post, then Re-run. If it stays empty, Meta isn’t delivering the event (an app/Page feed-subscription issue above).

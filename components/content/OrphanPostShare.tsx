@@ -185,7 +185,7 @@ export function OrphanPostShare(props: {
 
   return (
     <div className="flex items-center gap-1.5 flex-wrap pt-2 mt-2 border-t border-[#e5e5ea] dark:border-white/10">
-      <span className="text-[10px] font-semibold uppercase tracking-wider text-[#86868b] dark:text-[#8e8e93] mr-1">Publish to</span>
+      <span className="text-[10px] font-semibold text-[#86868b] dark:text-[#8e8e93] mr-1">Publish to</span>
       {visible.map(p => (
         <SocialPill
           key={p.key}

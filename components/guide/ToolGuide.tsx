@@ -78,7 +78,7 @@ export default function ToolGuide({
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl shrink-0" style={{ background: `${accent}1f`, color: accent }}>{icon}</div>
                 <div className="min-w-0">
-                  <div className="text-base font-bold leading-tight truncate">{title}</div>
+                  <div className="text-base font-semibold leading-tight truncate">{title}</div>
                   <div className="text-xs text-muted-foreground">{subtitle}</div>
                 </div>
               </div>

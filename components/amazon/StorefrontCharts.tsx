@@ -57,8 +57,8 @@ function ChartCard({ title, hint, children, wide }: { title: string; hint?: stri
   return (
     <div className={`rounded-2xl border p-4 sm:p-5 ${wide ? 'lg:col-span-2' : ''}`} style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
       <div className="mb-3">
-        <p className="font-bold text-[13.5px]" style={{ color: 'var(--text)' }}>{title}</p>
-        {hint && <p className="text-[11.5px] mt-0.5" style={{ color: 'var(--text-soft)' }}>{hint}</p>}
+        <p className="font-semibold text-[13px]" style={{ color: 'var(--text)' }}>{title}</p>
+        {hint && <p className="text-[12px] mt-0.5" style={{ color: 'var(--text-soft)' }}>{hint}</p>}
       </div>
       {children}
     </div>
@@ -244,7 +244,7 @@ function ShareBar({ segs, otherLabel = 'Other', emptyMsg }: { segs: { label: str
       </div>
       <ul className="grid grid-cols-2 gap-x-4 gap-y-1 mt-1">
         {segs.map((s, i) => (
-          <li key={i} className="flex items-center gap-1.5 text-[11.5px] min-w-0" style={{ color: 'var(--text-soft)' }}>
+          <li key={i} className="flex items-center gap-1.5 text-[12px] min-w-0" style={{ color: 'var(--text-soft)' }}>
             <span className="w-2.5 h-2.5 rounded-sm flex-shrink-0" style={{ background: isNeutral(s.label) ? 'var(--text-soft)' : ACCENT, opacity: isNeutral(s.label) ? 0.25 : 1 - (i * 0.12) }} />
             <span className="truncate" style={{ color: 'var(--text)' }}>{short(s.label, 24)}</span>
             <span className="ml-auto flex-shrink-0">{((s.val / total) * 100).toFixed(0)}%</span>
@@ -300,7 +300,7 @@ export default function StorefrontCharts({ period, series: seriesIn, products: p
         className="w-full flex items-center justify-between px-4 py-3 rounded-xl border mb-3 transition-colors"
         style={{ borderColor: 'var(--border)', background: 'var(--surface)', color: 'var(--text)' }}
       >
-        <span className="font-bold text-[14px]">Charts &amp; visuals</span>
+        <span className="font-semibold text-[14px]">Charts &amp; visuals</span>
         <span className="text-[12px]" style={{ color: ACCENT }}>{open ? 'Hide' : 'Show'}</span>
       </button>
       {open && (
@@ -308,8 +308,8 @@ export default function StorefrontCharts({ period, series: seriesIn, products: p
         {/* How to read these — plain-English guide so the charts are useful, not
             decorative. */}
         <div className="rounded-2xl border p-4 sm:p-5 mb-3" style={{ borderColor: 'rgba(234,88,12,0.25)', background: 'linear-gradient(180deg, rgba(234,88,12,0.05), transparent)' }}>
-          <p className="font-bold text-[13.5px] mb-2" style={{ color: 'var(--text)' }}>How to read these</p>
-          <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5 text-[12.5px]" style={{ color: 'var(--text-soft)' }}>
+          <p className="font-semibold text-[13px] mb-2" style={{ color: 'var(--text)' }}>How to read these</p>
+          <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5 text-[13px]" style={{ color: 'var(--text-soft)' }}>
             <li><b style={{ color: 'var(--text)' }}>Earnings trend</b>: your earnings per period over time. Line going up = you're growing. The single "am I winning?" chart.</li>
             <li><b style={{ color: 'var(--text)' }}>Top earners</b>: the products that actually pay you, biggest first. Post more of what's at the top.</li>
             <li><b style={{ color: 'var(--text)' }}>Conversion vs clicks</b>: each bubble is a product (size = earnings). Far right + low = lots of clicks but few buy → change the angle or creative. High up = converts well; if it's also small, push more traffic to it.</li>

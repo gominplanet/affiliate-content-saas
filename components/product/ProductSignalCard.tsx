@@ -85,7 +85,7 @@ export default function ProductSignalCard({
         ? <img loading="lazy" decoding="async" src={m.imageUrl} alt="" className="absolute inset-0 w-full h-full object-contain p-3" />
         : <div className="absolute inset-0 grid place-items-center text-violet-300 dark:text-violet-500/40"><BarChart3 size={26} /></div>}
       {m.discountPct != null && m.discountPct > 0 && (
-        <span className="absolute top-2 left-2 z-10 text-[11px] font-bold bg-red-600 text-white rounded-full px-2 py-0.5">-{m.discountPct}%</span>
+        <span className="absolute top-2 left-2 z-10 text-[11px] font-semibold bg-red-600 text-white rounded-full px-2 py-0.5">-{m.discountPct}%</span>
       )}
       {overlays}
     </>
@@ -98,14 +98,14 @@ export default function ProductSignalCard({
         : <div className="relative bg-white" style={{ aspectRatio: aspect }}>{ImageInner}</div>}
 
       <div className="p-3 flex flex-col gap-1.5 flex-1">
-        {m.brand && <div className="text-[11px] font-semibold uppercase tracking-wide text-violet-600 dark:text-violet-400">{m.brand}</div>}
+        {m.brand && <div className="text-[11px] font-semibold text-violet-600 dark:text-violet-400">{m.brand}</div>}
         <div className="text-sm font-medium line-clamp-2 leading-snug min-h-[2.5rem]">
           {m.title || <span className="font-mono text-[11px] text-muted-foreground">{m.asin}</span>}
         </div>
 
         {(money(m.priceNow) || money(m.priceWas)) && (
           <div className="flex items-center gap-2">
-            {money(m.priceNow) && <span className="text-base font-bold tabular-nums">{money(m.priceNow)}</span>}
+            {money(m.priceNow) && <span className="text-base font-semibold tabular-nums">{money(m.priceNow)}</span>}
             {money(m.priceWas) && m.priceWas! > (m.priceNow ?? 0) && (
               <span className="text-xs text-muted-foreground line-through tabular-nums">{money(m.priceWas)}</span>
             )}

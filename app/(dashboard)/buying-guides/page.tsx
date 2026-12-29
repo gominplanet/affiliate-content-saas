@@ -443,7 +443,7 @@ export default function BuyingGuidesPage() {
               <Lock className="w-6 h-6" style={{ color: 'var(--accent)' }} />
             </div>
             <div className="flex-1">
-              <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--text)' }}>Auto-curate is locked</h1>
+              <h1 className="text-2xl font-semibold tracking-tight" style={{ color: 'var(--text)' }}>Auto-curate is locked</h1>
               <p className="text-sm mt-2" style={{ color: 'var(--text-2)' }}>
                 The catalogue round-up format needs a wide library to produce diverse picks. Unlocks automatically
                 once your live blog has <strong>{locked.threshold} published posts</strong>. Or skip the wait
@@ -451,7 +451,7 @@ export default function BuyingGuidesPage() {
               </p>
               <div className="mt-4 rounded-lg border p-4" style={{ background: 'var(--bg)', borderColor: 'var(--border)' }}>
                 <div className="flex items-baseline gap-2">
-                  <div className="text-3xl font-bold" style={{ color: 'var(--text)' }}>{locked.current}</div>
+                  <div className="text-3xl font-semibold" style={{ color: 'var(--text)' }}>{locked.current}</div>
                   <div className="text-sm" style={{ color: 'var(--text-2)' }}>/ {locked.threshold} posts</div>
                 </div>
                 <div className="mt-2 h-2 rounded-full overflow-hidden" style={{ background: 'var(--border)' }}>
@@ -529,7 +529,7 @@ export default function BuyingGuidesPage() {
             <div className="flex items-start justify-between gap-3 flex-wrap">
               <div>
                 <div className="flex items-center gap-2.5 flex-wrap">
-                  <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--text)' }}>Buying Guides</h1>
+                  <h1 className="text-2xl font-semibold tracking-tight" style={{ color: 'var(--text)' }}>Buying Guides</h1>
                   <BuyingGuidesGuide />
                 </div>
                 <p className="text-sm mt-1.5" style={{ color: 'var(--text-2)' }}>
@@ -718,7 +718,7 @@ export default function BuyingGuidesPage() {
         <div className="rounded-xl border p-6" style={{ background: 'var(--panel)', borderColor: 'var(--border)' }}>
           <div className="flex items-start justify-between gap-3 mb-4 flex-wrap">
             <div>
-              <h2 className="text-lg font-bold" style={{ color: 'var(--text)' }}>
+              <h2 className="text-lg font-semibold" style={{ color: 'var(--text)' }}>
                 Review the AI&rsquo;s picks
               </h2>
               <p className="text-sm mt-1" style={{ color: 'var(--text-2)' }}>
@@ -767,7 +767,7 @@ export default function BuyingGuidesPage() {
                 }} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 mb-1">
-                    <span className="inline-flex items-center justify-center w-5 h-5 rounded-full text-xs font-bold" style={{ background: 'rgb(var(--brand-rgb) / .12)', color: 'var(--accent)' }}>
+                    <span className="inline-flex items-center justify-center w-5 h-5 rounded-full text-xs font-semibold" style={{ background: 'rgb(var(--brand-rgb) / .12)', color: 'var(--accent)' }}>
                       {i + 1}
                     </span>
                     <input
@@ -775,7 +775,7 @@ export default function BuyingGuidesPage() {
                       value={p.label}
                       onChange={e => updatePickLabel(p.wordpress_url, e.target.value.slice(0, 60))}
                       disabled={generating}
-                      className="flex-1 text-xs font-bold uppercase tracking-wider px-2 py-1 rounded outline-none border"
+                      className="flex-1 text-xs font-semibold px-2 py-1 rounded outline-none border"
                       style={{ background: 'var(--panel)', color: 'var(--accent)', borderColor: 'var(--border)' }}
                     />
                   </div>
@@ -802,7 +802,7 @@ export default function BuyingGuidesPage() {
 
       {/* ── Suggested topics (from clustering) ─────────────────────── */}
       <div data-tour="bg-suggest">
-        <h2 className="text-xs font-semibold uppercase tracking-wider mb-3" style={{ color: 'var(--text-2)' }}>
+        <h2 className="text-xs font-semibold mb-3" style={{ color: 'var(--text-2)' }}>
           Suggested topics from your library
         </h2>
         {loading ? (
@@ -837,7 +837,7 @@ export default function BuyingGuidesPage() {
 
       {/* ── Recent guides ──────────────────────────────────────────── */}
       <div data-tour="bg-recent">
-        <h2 className="text-xs font-semibold uppercase tracking-wider mb-3" style={{ color: 'var(--text-2)' }}>
+        <h2 className="text-xs font-semibold mb-3" style={{ color: 'var(--text-2)' }}>
           Recent guides
         </h2>
         {guides.length === 0 ? (

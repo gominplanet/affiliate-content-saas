@@ -222,7 +222,7 @@ export default function PostComposer({ network, presetProduct }: { network: Netw
           <Send size={16} style={{ color: cfg.accent }} />
         </span>
         <div>
-          <h2 className="text-base font-bold" style={{ color: 'var(--text)' }}>Create a {cfg.label} post</h2>
+          <h2 className="text-base font-semibold" style={{ color: 'var(--text)' }}>Create a {cfg.label} post</h2>
           <p className="text-[11px]" style={{ color: 'var(--text-soft)' }}>Design → AI caption → affiliate link → publish or schedule</p>
         </div>
       </div>
@@ -241,8 +241,8 @@ export default function PostComposer({ network, presetProduct }: { network: Netw
         <label className="flex flex-col gap-1.5">
           <span className="text-xs font-semibold" style={{ color: 'var(--text)' }}>Amazon product link or ASIN</span>
           <input value={product} onChange={e => setProduct(e.target.value)} placeholder="https://www.amazon.com/dp/B0…  or  B0D5H9M72G" className={inputCls} />
-          <span className="text-[11.5px]" style={{ color: 'var(--text-2)' }}>{productBoxHint(product, true)}</span>
-          {cmpNote && <span className="text-[11.5px] text-[color:var(--hub)]">{cmpNote}</span>}
+          <span className="text-[12px]" style={{ color: 'var(--text-2)' }}>{productBoxHint(product, true)}</span>
+          {cmpNote && <span className="text-[12px] text-[color:var(--hub)]">{cmpNote}</span>}
         </label>
         <div className="grid grid-cols-2 gap-2">
           <button onClick={() => setMode('face')} disabled={faces.length === 0} className={selCls(mode === 'face')} style={mode === 'face' ? { borderColor: cfg.accent, color: cfg.accent } : undefined}>
@@ -371,8 +371,8 @@ export default function PostComposer({ network, presetProduct }: { network: Netw
             {result?.queued && (
               <div className="flex flex-col gap-1.5 rounded-lg border p-3 border-[#1877F2]/40 bg-[#1877F2]/5">
                 <span className="flex items-center gap-2 text-sm font-semibold" style={{ color: '#1877F2' }}><CalendarClock size={15} /> In your Facebook queue, not posted yet</span>
-                <p className="text-[12.5px] leading-relaxed" style={{ color: 'var(--text)' }}>{result.queued} <a href="/meta" className="font-semibold underline" style={{ color: '#1877F2' }}>Open Meta Hub</a></p>
-                {result.note && <p className="text-[12.5px] leading-relaxed" style={{ color: 'var(--text)' }}>{result.note}</p>}
+                <p className="text-[13px] leading-relaxed" style={{ color: 'var(--text)' }}>{result.queued} <a href="/meta" className="font-semibold underline" style={{ color: '#1877F2' }}>Open Meta Hub</a></p>
+                {result.note && <p className="text-[13px] leading-relaxed" style={{ color: 'var(--text)' }}>{result.note}</p>}
               </div>
             )}
             {result && !result.queued && (
@@ -390,8 +390,8 @@ export default function PostComposer({ network, presetProduct }: { network: Netw
                     {result.note ? <AlertCircle size={15} /> : <Check size={15} />} Posted
                   </span>
                 )}
-                {result.note && <p className="text-[12.5px] leading-relaxed" style={{ color: 'var(--text)' }}>{result.note}</p>}
-                {result.autoDm && <p className="text-[12.5px] leading-relaxed text-[#16a34a]">{result.autoDm}</p>}
+                {result.note && <p className="text-[13px] leading-relaxed" style={{ color: 'var(--text)' }}>{result.note}</p>}
+                {result.autoDm && <p className="text-[13px] leading-relaxed text-[#16a34a]">{result.autoDm}</p>}
               </div>
             )}
           </div>

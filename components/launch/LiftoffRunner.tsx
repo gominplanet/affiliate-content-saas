@@ -176,7 +176,7 @@ export default function LiftoffRunner() {
   return (
     <div className="max-w-xl p-6">
       <h1 className="text-[15px] font-semibold" style={{ color: 'var(--text)' }}>Bulk Amazon upload is finishing your batches</h1>
-      <p className="text-[12.5px] mt-1" style={{ color: 'var(--text-2)' }}>
+      <p className="text-[13px] mt-1" style={{ color: 'var(--text-2)' }}>
         SCOUT opened this tab to finish the Studio steps and the Amazon uploads while the Bulk Amazon upload page is closed.
         It closes itself when it is done. You can keep using Chrome.
       </p>

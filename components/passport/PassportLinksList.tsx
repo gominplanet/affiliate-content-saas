@@ -91,7 +91,7 @@ export default function PassportLinksList({ onChanged }: { onChanged?: () => voi
               {links.map((l) => (
                 <div key={l.code} className="flex items-center gap-2 py-1.5 border-b last:border-0" style={{ borderColor: 'var(--border)' }}>
                   <div className="flex-1 min-w-0">
-                    <p className="text-[12.5px] font-medium truncate" style={{ color: 'var(--text)' }}>{targetLabel(l)}</p>
+                    <p className="text-[13px] font-medium truncate" style={{ color: 'var(--text)' }}>{targetLabel(l)}</p>
                     <div className="flex items-center gap-2 mt-0.5">
                       <a href={l.url} target="_blank" rel="noopener noreferrer" className="text-[11px] font-mono truncate max-w-[200px] inline-flex items-center gap-1" style={{ color: 'var(--text-faint)' }}>
                         {l.url.replace(/^https?:\/\//, '')} <ExternalLink size={9} />

@@ -39,7 +39,7 @@ export default function StartHere({ canDrop, videoTools, deals, encore }: StartH
 
   return (
     <div className="mt-8">
-      <p className="text-[11px] uppercase tracking-[0.14em] font-semibold mb-3" style={{ color: 'var(--text-subtle)' }}>What do you want to do?</p>
+      <p className="text-[11px] font-semibold mb-3" style={{ color: 'var(--text-subtle)' }}>What do you want to do?</p>
       <div className="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr_1fr] gap-3">
         {/* Upload leads: Drop starts everything after the video is made. */}
         <Link href={upload.href}
@@ -73,7 +73,7 @@ function Choice({ icon, accent, title, desc, tools }: { icon: React.ReactNode; a
         <span className="grid place-items-center w-10 h-10 rounded-xl" style={{ background: `${accent}1f`, color: accent }}>{icon}</span>
         <span className="text-[16px] font-semibold leading-tight group-hover:underline" style={{ color: 'var(--text)' }}>{title}</span>
       </Link>
-      <span className="text-[12.5px] leading-relaxed" style={{ color: 'var(--text-soft)' }}>{desc}</span>
+      <span className="text-[13px] leading-relaxed" style={{ color: 'var(--text-soft)' }}>{desc}</span>
       <span className="mt-auto flex flex-wrap gap-1.5">
         {tools.map((t) => (
           <Link key={t.href} href={t.href} className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[12px] font-semibold hover:underline"

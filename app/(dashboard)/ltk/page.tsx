@@ -130,7 +130,7 @@ export default function LtkPage() {
       {/* At-a-glance: what it does vs. what it doesn't — so users are clear. */}
       <div data-tour="ltk-scope" className="grid sm:grid-cols-2 gap-3 mt-5 mb-4">
         <div className="rounded-xl border p-4" style={{ background: 'var(--surface)', borderColor: 'rgba(52,199,89,0.30)' }}>
-          <p className="text-[12px] font-bold uppercase tracking-wider mb-2.5 flex items-center gap-1.5" style={{ color: '#34c759' }}>
+          <p className="text-[12px] font-semibold mb-2.5 flex items-center gap-1.5" style={{ color: '#34c759' }}>
             <CheckCircle2 size={13} /> What it does
           </p>
           <ul className="text-[13px] leading-relaxed space-y-1.5" style={{ color: 'var(--text-soft)' }}>
@@ -143,7 +143,7 @@ export default function LtkPage() {
           </ul>
         </div>
         <div className="rounded-xl border p-4" style={{ background: 'var(--surface)', borderColor: 'rgba(255,107,107,0.30)' }}>
-          <p className="text-[12px] font-bold uppercase tracking-wider mb-2.5 flex items-center gap-1.5" style={{ color: '#ff6b6b' }}>
+          <p className="text-[12px] font-semibold mb-2.5 flex items-center gap-1.5" style={{ color: '#ff6b6b' }}>
             <XCircle size={13} /> What it doesn&apos;t do
           </p>
           <ul className="text-[13px] leading-relaxed space-y-1.5" style={{ color: 'var(--text-soft)' }}>
@@ -161,7 +161,7 @@ export default function LtkPage() {
         <summary className="cursor-pointer select-none px-5 py-4 text-[14px] font-semibold flex items-center gap-2" style={{ color: 'var(--text)' }}>
           <Sparkles size={15} className="text-[#EC4899]" /> How this works (and why it&apos;s LTK-safe)
         </summary>
-        <div className="px-5 pb-5 text-[13.5px] leading-relaxed space-y-3" style={{ color: 'var(--text-soft)' }}>
+        <div className="px-5 pb-5 text-[13px] leading-relaxed space-y-3" style={{ color: 'var(--text-soft)' }}>
           <p><strong style={{ color: 'var(--text)' }}>LTK has no public API</strong> and its terms don&apos;t allow outside tools to read your shop or post for you, so MVP never touches LTK. Instead, <strong style={{ color: 'var(--text)' }}>you bring the link</strong>: copy your own commissionable LTK URL for a product (your <code className="px-1 rounded" style={{ background: 'var(--surface-bright)' }}>liketk.it</code> / <code className="px-1 rounded" style={{ background: 'var(--surface-bright)' }}>shopltk.com</code> link) and MVP builds the content around it.</p>
           <ol className="list-decimal pl-5 space-y-1.5">
             <li><strong style={{ color: 'var(--text)' }}>Paste your LTK link</strong> for the product (in your LTK app, tap Copy link). Your link carries your commission + your audience&apos;s discount; MVP uses it exactly as-is.</li>
@@ -202,7 +202,7 @@ export default function LtkPage() {
             <button type="button" onClick={() => setShowWidgetHelp(v => !v)} className="underline" style={{ color: '#EC4899' }}>{showWidgetHelp ? 'Hide steps' : 'How do I get this code?'}</button>
           </p>
           {showWidgetHelp && (
-            <div className="mt-2 rounded-lg border p-3 text-[12.5px] leading-relaxed" style={{ background: 'var(--surface-bright)', borderColor: 'var(--border)', color: 'var(--text-soft)' }}>
+            <div className="mt-2 rounded-lg border p-3 text-[13px] leading-relaxed" style={{ background: 'var(--surface-bright)', borderColor: 'var(--border)', color: 'var(--text-soft)' }}>
               <p className="mb-1.5"><strong style={{ color: 'var(--text)' }}>In your LTK Creator dashboard:</strong></p>
               <ol className="list-decimal pl-5 space-y-1">
                 <li>Open your <strong style={{ color: 'var(--text)' }}>LTK Creator Desktop Dashboard</strong>.</li>

@@ -297,7 +297,7 @@ export default function MessageBrandModal({ campaign, onClose, onSent, onFindCam
       <div className="w-full max-w-lg rounded-2xl overflow-hidden flex flex-col max-h-[92vh] bg-white dark:bg-[#111113]" style={{ border: '1px solid var(--border)' }} onClick={e => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3 p-5 pb-3">
           <div className="min-w-0">
-            <h2 className="text-[17px] font-bold flex items-center gap-2" style={{ color: 'var(--text)' }}>
+            <h2 className="text-[17px] font-semibold flex items-center gap-2" style={{ color: 'var(--text)' }}>
               <MessageSquare size={17} className="text-[#7C3AED]" /> Message the brand
             </h2>
             <p className="text-[13px] mt-0.5 truncate" style={{ color: 'var(--text-soft)' }}>{campaign.product || campaign.asin}</p>
@@ -306,13 +306,13 @@ export default function MessageBrandModal({ campaign, onClose, onSent, onFindCam
         </div>
 
         <div className="px-5 overflow-y-auto">
-          <p className="text-[11px] font-semibold uppercase tracking-wide mb-2" style={{ color: 'var(--text-faint)' }}>Add to the message</p>
+          <p className="text-[11px] font-semibold mb-2" style={{ color: 'var(--text-faint)' }}>Add to the message</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5">
             {CHECKS.map(c => (
               <label key={c.key} className="flex items-center gap-2 text-[13px] cursor-pointer" style={{ color: 'var(--text)' }}>
                 <input type="checkbox" checked={opts[c.key]} onChange={() => toggle(c.key)} className="accent-[#7C3AED] w-4 h-4 flex-shrink-0" />
                 <span className="min-w-0">{c.label}</span>
-                <span className="ml-auto text-[9px] font-bold uppercase tracking-wide px-1 py-[1px] rounded flex-shrink-0" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: '#9D6BFF' }}>{c.msg}</span>
+                <span className="ml-auto text-[9px] font-semibold px-1 py-[1px] rounded flex-shrink-0" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: '#9D6BFF' }}>{c.msg}</span>
               </label>
             ))}
           </div>
@@ -354,7 +354,7 @@ export default function MessageBrandModal({ campaign, onClose, onSent, onFindCam
           />
 
           <div className="flex items-center justify-between mt-4 mb-1.5">
-            <p className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: 'var(--text-faint)' }}>
+            <p className="text-[11px] font-semibold " style={{ color: 'var(--text-faint)' }}>
               Messages {cleanSegments.length > 0 && <span style={{ color: 'var(--text-faint)' }}>· sent one after another</span>}
             </p>
             <button onClick={draft} disabled={drafting}
@@ -374,7 +374,7 @@ export default function MessageBrandModal({ campaign, onClose, onSent, onFindCam
                 return (
                   <div key={i} className="rounded-lg border" style={{ borderColor: over ? '#ff3b30' : 'var(--border)' }}>
                     <div className="flex items-center justify-between px-2.5 pt-1.5">
-                      <span className="text-[10px] font-bold uppercase tracking-wide px-1.5 py-[1px] rounded" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: 'var(--accent)' }}>
+                      <span className="text-[10px] font-semibold px-1.5 py-[1px] rounded" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: 'var(--accent)' }}>
                         Message {i + 1}
                       </span>
                       <div className="flex items-center gap-2">

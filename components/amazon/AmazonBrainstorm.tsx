@@ -128,7 +128,7 @@ type SortKey = 'earnings' | 'revenue' | 'units' | 'clicks' | 'conversion' | 'epc
 function StatChip({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-lg border px-2.5 py-1.5" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
-      <p className="text-[10px] uppercase tracking-wide" style={{ color: 'var(--text-soft)' }}>{label}</p>
+      <p className="text-[10px] " style={{ color: 'var(--text-soft)' }}>{label}</p>
       <p className="text-[13px] font-semibold" style={{ color: 'var(--text)' }}>{value}</p>
     </div>
   )
@@ -195,7 +195,7 @@ function ProductDrawer({ p, hasBlog }: { p: Product; hasBlog: boolean }) {
             <p className="text-[12px]" style={{ color: 'var(--text-soft)' }}>{camp.name || 'Creator Connections campaign for this product'}</p>
           </div>
           {accepted ? (
-            <span className="inline-flex items-center gap-1 text-[12.5px] font-semibold px-3 py-1.5 rounded-lg" style={{ background: 'rgba(52,199,89,0.14)', color: GREEN }}>
+            <span className="inline-flex items-center gap-1 text-[13px] font-semibold px-3 py-1.5 rounded-lg" style={{ background: 'rgba(52,199,89,0.14)', color: GREEN }}>
               <CheckCircle2 size={14} /> Accepted
             </span>
           ) : (
@@ -266,7 +266,7 @@ function StorefrontHealth({ products }: { products: Product[] }) {
   return (
     <div className="rounded-2xl border overflow-hidden mb-6" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
       <button onClick={() => setOpen(o => !o)} className="w-full px-4 py-3 border-b flex items-center justify-between gap-2" style={{ borderColor: 'var(--border)' }}>
-        <span className="inline-flex items-center gap-2 font-bold text-[14px]" style={{ color: 'var(--text)' }}>
+        <span className="inline-flex items-center gap-2 font-semibold text-[14px]" style={{ color: 'var(--text)' }}>
           <HeartPulse size={16} style={{ color: ACCENT }} /> Storefront health
           <span className="text-[11px] font-semibold rounded-full px-2 py-0.5" style={{ background: 'rgba(234,88,12,0.12)', color: ACCENT }}>{flagged.length} to review</span>
         </span>
@@ -280,9 +280,9 @@ function StorefrontHealth({ products }: { products: Product[] }) {
                 ? <img src={p.image} alt="" className="w-10 h-10 rounded object-contain bg-white flex-shrink-0" />
                 : <div className="w-10 h-10 rounded flex-shrink-0" style={{ background: 'var(--surface-2)' }} />}
               <div className="min-w-0 flex-1">
-                <div className="text-[12.5px] font-medium truncate" style={{ color: 'var(--text)' }}>{p.title}</div>
+                <div className="text-[13px] font-medium truncate" style={{ color: 'var(--text)' }}>{p.title}</div>
                 <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                  <span className="text-[10.5px] font-semibold rounded px-1.5 py-0.5" style={{ background: `${f.tone}1a`, color: f.tone }}>{f.label}</span>
+                  <span className="text-[11px] font-semibold rounded px-1.5 py-0.5" style={{ background: `${f.tone}1a`, color: f.tone }}>{f.label}</span>
                   <span className="text-[11px]" style={{ color: 'var(--text-faint)' }}>
                     {int(p.clicks)} clicks · {usd(p.earnings)}{p.earningsPrev != null ? ` (was ${usd(p.earningsPrev)})` : ''}
                   </span>
@@ -522,7 +522,7 @@ export default function AmazonBrainstorm() {
           })}
         </div>
         {periodLabel && (
-          <span className="text-[12.5px]" style={{ color: 'var(--text-soft)' }}>
+          <span className="text-[13px]" style={{ color: 'var(--text-soft)' }}>
             Showing <span className="font-semibold" style={{ color: 'var(--text)' }}>{periodLabel}</span>
             {data?.trendBasis === 'period'
               ? ' vs the period before'
@@ -541,7 +541,7 @@ export default function AmazonBrainstorm() {
       {!loading && !error && data?.hasData && data.coverage && period !== 'ytd' && (
         <div className="mb-4 rounded-xl border px-4 py-3" style={{ borderColor: 'var(--border)' }}>
           <div className="flex items-center justify-between gap-3 flex-wrap">
-            <span className="text-[12.5px]" style={{ color: 'var(--text-soft)' }}>
+            <span className="text-[13px]" style={{ color: 'var(--text-soft)' }}>
               <span className="font-semibold" style={{ color: 'var(--text)' }}>
                 {data.coverage.periods} {period === 'weekly' ? 'week' : 'month'}{data.coverage.periods !== 1 ? 's' : ''} of history
               </span>
@@ -550,7 +550,7 @@ export default function AmazonBrainstorm() {
             <button
               onClick={() => void syncFromAmazon()}
               disabled={syncing}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12.5px] font-semibold text-white disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-semibold text-white disabled:opacity-60"
               style={{ backgroundColor: ACCENT }}
             >
               {syncing ? <><Loader2 size={13} className="animate-spin" /> Syncing from Amazon…</> : 'Load more history'}
@@ -573,10 +573,10 @@ export default function AmazonBrainstorm() {
       {!loading && !error && (
         <div className="mb-4">
           {syncMsg && (
-            <p className="text-[12.5px] mb-2 px-1" style={{ color: syncMsg.ok ? '#16a34a' : '#c0392b' }}>{syncMsg.text}</p>
+            <p className="text-[13px] mb-2 px-1" style={{ color: syncMsg.ok ? '#16a34a' : '#c0392b' }}>{syncMsg.text}</p>
           )}
           <details className="group rounded-xl border px-4 py-2.5" style={{ borderColor: 'var(--border)' }}>
-            <summary className="flex items-center gap-2 cursor-pointer list-none text-[12.5px] font-medium select-none" style={{ color: 'var(--text-soft)' }}>
+            <summary className="flex items-center gap-2 cursor-pointer list-none text-[13px] font-medium select-none" style={{ color: 'var(--text-soft)' }}>
               <RefreshCw size={13} style={{ color: ACCENT }} />
               How to sync your full year
               <ChevronDown size={14} className="ml-auto transition-transform group-open:rotate-180" style={{ color: 'var(--text-faint)' }} />
@@ -614,7 +614,7 @@ export default function AmazonBrainstorm() {
         return (
           <div className="rounded-2xl border p-8 text-center" style={{ borderColor: 'rgba(234,88,12,0.3)', background: 'linear-gradient(180deg, rgba(234,88,12,0.05), transparent)' }}>
             <span className="w-11 h-11 rounded-2xl grid place-items-center text-white mx-auto mb-3" style={{ backgroundColor: ACCENT }}><PackageSearch size={20} /></span>
-            <p className="font-bold text-[16px] mb-1" style={{ color: 'var(--text)' }}>Nothing synced for {label(period)} yet</p>
+            <p className="font-semibold text-[16px] mb-1" style={{ color: 'var(--text)' }}>Nothing synced for {label(period)} yet</p>
             <p className="text-[13px] max-w-md mx-auto mb-4" style={{ color: 'var(--text-soft)' }}>
               You&rsquo;ve got {withData.map(label).join(' and ')} data. To fill in {label(period)}, open your Amazon report with the range set to <span className="font-semibold" style={{ color: 'var(--text)' }}>{rangeHint}</span>, leave the tab open, then Sync.
             </p>
@@ -639,7 +639,7 @@ export default function AmazonBrainstorm() {
       {!loading && !error && data && !data.hasData && !(['ytd', 'monthly', 'weekly'] as Period[]).some(pp => (data.available?.[pp] ?? 0) > 0) && (
         <div className="rounded-2xl border p-8 text-center" style={{ borderColor: 'rgba(234,88,12,0.3)', background: 'linear-gradient(180deg, rgba(234,88,12,0.05), transparent)' }}>
           <span className="w-11 h-11 rounded-2xl grid place-items-center text-white mx-auto mb-3" style={{ backgroundColor: ACCENT }}><PackageSearch size={20} /></span>
-          <p className="font-bold text-[16px] mb-1" style={{ color: 'var(--text)' }}>No storefront earnings synced yet</p>
+          <p className="font-semibold text-[16px] mb-1" style={{ color: 'var(--text)' }}>No storefront earnings synced yet</p>
           <p className="text-[13px] max-w-md mx-auto mb-4" style={{ color: 'var(--text-soft)' }}>
             Install SCOUT and open your Amazon earnings report once. It reads your own report in your browser and syncs your per-product sales here. Amazon only reports products with a few shipments, so everything that lands is a proven seller.
           </p>
@@ -666,7 +666,7 @@ export default function AmazonBrainstorm() {
                   >
                     {label}
                     {badge != null && badge > 0 && (
-                      <span className="text-[10px] font-bold rounded-full px-1.5 py-0.5 leading-none" style={{ background: tab === k ? ACCENT : 'rgba(234,88,12,0.14)', color: tab === k ? '#fff' : ACCENT }}>{badge}</span>
+                      <span className="text-[10px] font-semibold rounded-full px-1.5 py-0.5 leading-none" style={{ background: tab === k ? ACCENT : 'rgba(234,88,12,0.14)', color: tab === k ? '#fff' : ACCENT }}>{badge}</span>
                     )}
                   </button>
                 )
@@ -708,18 +708,18 @@ export default function AmazonBrainstorm() {
                 >
                   <div className="flex items-center gap-1.5 mb-1.5" style={{ color: ACCENT }}>
                     <span className="w-6 h-6 rounded-lg grid place-items-center flex-shrink-0" style={{ background: 'rgba(234,88,12,0.12)' }}>{k.icon}</span>
-                    <span className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: 'var(--text-soft)' }}>{k.label}</span>
+                    <span className="text-[11px] font-semibold " style={{ color: 'var(--text-soft)' }}>{k.label}</span>
                   </div>
-                  <p className="font-bold leading-none mb-1.5" style={{ color: 'var(--text)', fontSize: primary ? '24px' : '20px' }}>{k.value}</p>
+                  <p className="font-semibold leading-none mb-1.5" style={{ color: 'var(--text)', fontSize: primary ? '24px' : '20px' }}>{k.value}</p>
                   <Delta pct={k.pct} />
-                  {k.sub && <p className="text-[10.5px] mt-1" style={{ color: 'var(--text-faint)' }}>{k.sub}</p>}
+                  {k.sub && <p className="text-[11px] mt-1" style={{ color: 'var(--text-faint)' }}>{k.sub}</p>}
                 </div>
               )
             })}
           </div>
 
           {data?.totalsSource === 'summary' && (
-            <p className="text-[11.5px] -mt-4 mb-6 px-1" style={{ color: 'var(--text-faint)' }}>
+            <p className="text-[12px] -mt-4 mb-6 px-1" style={{ color: 'var(--text-faint)' }}>
               Headline totals are your full Amazon report (all products). The cards below are your top {data.productCount ?? products.length} earners: the ones worth posting more of.
             </p>
           )}
@@ -742,7 +742,7 @@ export default function AmazonBrainstorm() {
                 <div key={g.title} className="rounded-2xl border p-4" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
                   <div className="flex items-center gap-1.5 mb-3">
                     {g.title === 'Rising' ? <ArrowUpRight size={15} style={{ color: g.color }} /> : <ArrowDownRight size={15} style={{ color: g.color }} />}
-                    <p className="font-bold text-[13px]" style={{ color: 'var(--text)' }}>{g.title} this period</p>
+                    <p className="font-semibold text-[13px]" style={{ color: 'var(--text)' }}>{g.title} this period</p>
                   </div>
                   <div className="flex flex-col gap-2">
                     {g.rows.map((p) => {
@@ -754,7 +754,7 @@ export default function AmazonBrainstorm() {
                             : <div className="w-8 h-8 rounded flex-shrink-0" style={{ background: 'var(--border)' }} />}
                           <div className="flex-1 min-w-0">
                             <p className="text-[12px] truncate" style={{ color: 'var(--text)' }}>{p.title}</p>
-                            <p className="text-[10.5px]" style={{ color: 'var(--text-faint)' }}>{usd(p.earnings)} now{p.earningsPrev != null ? ` · was ${usd(p.earningsPrev)}` : ''}</p>
+                            <p className="text-[11px]" style={{ color: 'var(--text-faint)' }}>{usd(p.earnings)} now{p.earningsPrev != null ? ` · was ${usd(p.earningsPrev)}` : ''}</p>
                           </div>
                           <span className="text-[12px] font-semibold flex-shrink-0" style={{ color: g.color }}>
                             {d > 0 ? '+' : '−'}{usd(Math.abs(d))}
@@ -796,7 +796,7 @@ export default function AmazonBrainstorm() {
           {tab === 'performance' && (
           <div data-tour="sf-products" className="rounded-2xl border overflow-hidden mb-8" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
             <div className="px-4 py-3 border-b flex items-center justify-between gap-2 flex-wrap" style={{ borderColor: 'var(--border)' }}>
-              <p className="font-bold text-[14px]" style={{ color: 'var(--text)' }}>Your products this period <span className="font-normal" style={{ color: 'var(--text-soft)' }}>({products.length}) · tap a row for stats &amp; actions</span></p>
+              <p className="font-semibold text-[14px]" style={{ color: 'var(--text)' }}>Your products this period <span className="font-normal" style={{ color: 'var(--text-soft)' }}>({products.length}) · tap a row for stats &amp; actions</span></p>
               <div className="flex items-center gap-1.5 text-[11px]" style={{ color: 'var(--text-soft)' }}>
                 Sort by:
                 {(['earnings', 'revenue', 'units', 'clicks', 'conversion', 'epc'] as SortKey[]).map((k) => (
@@ -849,7 +849,7 @@ export default function AmazonBrainstorm() {
                               {sel && <Check size={11} className="text-white" />}
                             </button>
                           )}
-                          <span className="text-[11px] font-bold w-4 flex-shrink-0 text-center" style={{ color: 'var(--text-soft)' }}>{i + 1}</span>
+                          <span className="text-[11px] font-semibold w-4 flex-shrink-0 text-center" style={{ color: 'var(--text-soft)' }}>{i + 1}</span>
                           <span className="w-9 h-9 rounded-lg border flex-shrink-0 grid place-items-center overflow-hidden" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
                             {p.image
                               // eslint-disable-next-line @next/next/no-img-element
@@ -923,7 +923,7 @@ export default function AmazonBrainstorm() {
           <div className="flex items-start gap-3 mb-4">
             <span className="w-9 h-9 rounded-xl grid place-items-center text-white flex-shrink-0" style={{ backgroundColor: ACCENT }}><Sparkles size={16} /></span>
             <div>
-              <p className="font-bold text-[15px]" style={{ color: 'var(--text)' }}>Turn the numbers into your next posts</p>
+              <p className="font-semibold text-[15px]" style={{ color: 'var(--text)' }}>Turn the numbers into your next posts</p>
               <p className="text-[13px] leading-relaxed mt-0.5" style={{ color: 'var(--text-soft)' }}>
                 MVP reads the table above plus your open brand campaigns and niche, then hands you specific next moves: amplify your best earners, re-angle high-click products that under-convert, chase your strongest campaigns. Each is one click from being made.
               </p>
@@ -947,7 +947,7 @@ export default function AmazonBrainstorm() {
           {suggestions && suggestions.length > 0 && (
             <>
               {!grounded && (
-                <p className="text-[12.5px] mt-4 mb-1" style={{ color: 'var(--text-soft)' }}>
+                <p className="text-[13px] mt-4 mb-1" style={{ color: 'var(--text-soft)' }}>
                   No storefront earnings yet, so these are research-first starters. Once SCOUT syncs your sales, these build on your proven winners.
                 </p>
               )}
@@ -958,7 +958,7 @@ export default function AmazonBrainstorm() {
                     <li key={i} className="rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center gap-4" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 mb-1">
-                          <span className="w-6 h-6 rounded-full grid place-items-center text-[12px] font-bold text-white flex-shrink-0" style={{ backgroundColor: ACCENT }}>{i + 1}</span>
+                          <span className="w-6 h-6 rounded-full grid place-items-center text-[12px] font-semibold text-white flex-shrink-0" style={{ backgroundColor: ACCENT }}>{i + 1}</span>
                           <p className="font-semibold text-[14px] leading-snug" style={{ color: 'var(--text)' }}>{s.title}</p>
                         </div>
                         <p className="text-[13px] leading-relaxed" style={{ color: 'var(--text-soft)' }}>{s.why}</p>

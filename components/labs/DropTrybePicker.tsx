@@ -39,7 +39,7 @@ export function choiceBlocker(c: TrybeChoice | null): string | null {
   return null
 }
 
-const field = 'w-full rounded-lg border px-2.5 py-1.5 text-[12.5px] bg-transparent'
+const field = 'w-full rounded-lg border px-2.5 py-1.5 text-[13px] bg-transparent'
 const fieldStyle = { borderColor: 'var(--border)', color: 'var(--text)' }
 
 export default function DropTrybePicker({ brands, brandsError, value, onChange, plural = false, preferProduct }: {
@@ -94,7 +94,7 @@ export default function DropTrybePicker({ brands, brandsError, value, onChange, 
 
   return (
     <div className="flex flex-col gap-2 rounded-xl border p-3" style={{ borderColor: 'var(--border)', background: 'var(--surface-2)' }}>
-      <label className="flex flex-col gap-1 text-[11.5px] font-semibold" style={{ color: 'var(--text-2)' }}>
+      <label className="flex flex-col gap-1 text-[12px] font-semibold" style={{ color: 'var(--text-2)' }}>
         TRYBE brand
         {brandsError ? <span className="font-normal text-[12px] text-amber-700 dark:text-amber-300">{brandsError}</span>
           : !brands ? <span className="inline-flex items-center gap-1.5 font-normal"><Loader2 size={12} className="animate-spin" /> Reading your TRYBE brands through SCOUT</span>
@@ -114,7 +114,7 @@ export default function DropTrybePicker({ brands, brandsError, value, onChange, 
       {opts && !loading && (
         <>
           {opts.programs.length > 1 && (
-            <label className="flex flex-col gap-1 text-[11.5px] font-semibold" style={{ color: 'var(--text-2)' }}>
+            <label className="flex flex-col gap-1 text-[12px] font-semibold" style={{ color: 'var(--text-2)' }}>
               Program
               <select className={field} style={fieldStyle} value={value.programId ?? ''} onChange={(e) => onChange({ ...value, programId: e.target.value || null, angleId: null })}>
                 {opts.programs.map((p) => <option key={p.id} value={p.id}>{p.name}{p.subtitle ? `: ${p.subtitle}` : ''}</option>)}
@@ -122,7 +122,7 @@ export default function DropTrybePicker({ brands, brandsError, value, onChange, 
             </label>
           )}
           {angles.length > 0 && (
-            <label className="flex flex-col gap-1 text-[11.5px] font-semibold" style={{ color: 'var(--text-2)' }}>
+            <label className="flex flex-col gap-1 text-[12px] font-semibold" style={{ color: 'var(--text-2)' }}>
               Brief angle (optional)
               <select className={field} style={fieldStyle} value={value.angleId ?? ''} onChange={(e) => onChange({ ...value, angleId: e.target.value || null })}>
                 <option value="">No angle</option>
@@ -155,7 +155,7 @@ export default function DropTrybePicker({ brands, brandsError, value, onChange, 
             const picked = opts.products.filter((p) => value.productIds.includes(p.id))
             return (
               <fieldset className="flex flex-col gap-1">
-                <legend className="text-[11.5px] font-semibold" style={{ color: 'var(--text-2)' }}>
+                <legend className="text-[12px] font-semibold" style={{ color: 'var(--text-2)' }}>
                   Product{opts.needsProduct ? ' (the brand asks for one)' : ' (optional)'}
                 </legend>
                 {!grouped ? (
@@ -165,7 +165,7 @@ export default function DropTrybePicker({ brands, brandsError, value, onChange, 
                     <div className="flex flex-wrap items-center gap-1.5">
                       <input className={`${field} max-w-[260px]`} style={fieldStyle} placeholder={`Search ${opts.products.length} products`} value={search} onChange={(e) => setSearch(e.target.value)} />
                       {audiences.length > 1 && ([null, ...audiences.filter((a) => a !== 'Unisex')] as (Audience | null)[]).map((a) => (
-                        <button key={a ?? 'all'} type="button" onClick={() => setAudience(a)} className="rounded-full border px-2.5 py-1 text-[11.5px]"
+                        <button key={a ?? 'all'} type="button" onClick={() => setAudience(a)} className="rounded-full border px-2.5 py-1 text-[12px]"
                           style={{ borderColor: audience === a ? '#0EA5A4' : 'var(--border)', background: audience === a ? 'rgba(14,165,164,0.10)' : 'transparent', color: 'var(--text)' }}>
                           {a ?? 'All'}
                         </button>
@@ -173,7 +173,7 @@ export default function DropTrybePicker({ brands, brandsError, value, onChange, 
                     </div>
                     {picked.length > 0 && (
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-[11.5px] font-semibold" style={{ color: 'var(--text-2)' }}>Picked:</span>
+                        <span className="text-[12px] font-semibold" style={{ color: 'var(--text-2)' }}>Picked:</span>
                         {picked.map(chip)}
                       </div>
                     )}
@@ -195,7 +195,7 @@ export default function DropTrybePicker({ brands, brandsError, value, onChange, 
             <input type="checkbox" className="mt-0.5" checked={value.exclusive} onChange={(e) => onChange({ ...value, exclusive: e.target.checked })} />
             <span>Only on TRYBE. Tick this only if you will not post {plural ? 'these videos' : 'this video'} anywhere else: TRYBE tells the brand {plural ? 'they are' : 'it is'} theirs alone.</span>
           </label>
-          <label className="flex flex-col gap-1 text-[11.5px] font-semibold" style={{ color: 'var(--text-2)' }}>
+          <label className="flex flex-col gap-1 text-[12px] font-semibold" style={{ color: 'var(--text-2)' }}>
             Note to the brand (optional)
             <textarea className={field} style={fieldStyle} rows={2} maxLength={2000} value={value.notes} onChange={(e) => onChange({ ...value, notes: e.target.value })} />
           </label>

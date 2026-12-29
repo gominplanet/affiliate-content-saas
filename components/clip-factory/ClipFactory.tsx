@@ -1283,7 +1283,7 @@ export default function ClipFactory({ facebookOnly = false }: { facebookOnly?: b
           <div className="flex flex-col gap-5">
             {/* Overlay type */}
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-[#3a3a3c] dark:text-[#d2d2d7] mb-2">Call-to-action overlay</p>
+              <p className="text-[11px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7] mb-2">Call-to-action overlay</p>
               <div className="flex gap-2 mb-3">
                 <button onClick={() => setOverlayType('sticker')} className={`rounded-lg border px-3 py-1.5 text-[12px] font-semibold transition-colors ${overlayType === 'sticker' ? PILL_SEL : PILL_IDLE}`}>CTA box</button>
                 <button onClick={() => setOverlayType('text')} className={`rounded-lg border px-3 py-1.5 text-[12px] font-semibold transition-colors ${overlayType === 'text' ? PILL_SEL : PILL_IDLE}`}>Caption text</button>
@@ -1294,7 +1294,7 @@ export default function ClipFactory({ facebookOnly = false }: { facebookOnly?: b
                       recommended badges and the "make your own" style. */}
                   <div className="rounded-xl border border-black/5 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.03] p-2.5 mb-3 flex flex-col gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-semibold uppercase tracking-wide text-[#86868b] w-[52px] shrink-0">Post to</span>
+                      <span className="text-[10px] font-semibold text-[#86868b] w-[52px] shrink-0">Post to</span>
                       <div className="flex gap-1.5">
                         {tiktokOk && <button onClick={() => applyDestMode('tiktok', mode)} className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors ${destination === 'tiktok' ? PILL_SEL : PILL_IDLE}`}><Music2 size={12} /> TikTok</button>}
                         <button onClick={() => applyDestMode('instagram', mode)} className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors ${destination === 'instagram' ? PILL_SEL : PILL_IDLE}`}><Instagram size={12} /> Instagram</button>
@@ -1307,7 +1307,7 @@ export default function ClipFactory({ facebookOnly = false }: { facebookOnly?: b
                       <p className="text-[11px] text-[#86868b] leading-snug">Facebook Reels have no in-app shop, so the badge points viewers to the link in your description.</p>
                     ) : (
                     <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-semibold uppercase tracking-wide text-[#86868b] w-[52px] shrink-0">Buy via</span>
+                      <span className="text-[10px] font-semibold text-[#86868b] w-[52px] shrink-0">Buy via</span>
                       <div className="flex gap-1.5">
                         <button onClick={() => applyDestMode(destination, 'shop')} className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors ${mode === 'shop' ? PILL_SEL : PILL_IDLE}`} title="In-app shop badge: points a downward arrow at the shop button"><ArrowDown size={12} /> In-app shop</button>
                         <button onClick={() => applyDestMode(destination, 'bio')} className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors ${mode === 'bio' ? PILL_SEL : PILL_IDLE}`} title="No in-app shop badge: says Link in bio"><Link2 size={12} /> Link in bio</button>
@@ -1400,7 +1400,7 @@ export default function ClipFactory({ facebookOnly = false }: { facebookOnly?: b
                       before burning (thumbnails are small on purpose). */}
                   {selectedBox && (
                     <div className="mt-3">
-                      <p className="text-[10px] font-semibold uppercase tracking-wide text-[#86868b] mb-1.5">Selected box</p>
+                      <p className="text-[10px] font-semibold text-[#86868b] mb-1.5">Selected box</p>
                       <div className="rounded-xl border border-black/5 dark:border-white/10 bg-[#f2f2f7] dark:bg-[#161617] p-4 flex items-center justify-center">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={selectedBox.url} alt={selectedBox.label} className="max-h-40 w-auto max-w-full object-contain" />
@@ -1425,7 +1425,7 @@ export default function ClipFactory({ facebookOnly = false }: { facebookOnly?: b
             <div className="flex flex-wrap gap-4">
               {overlayType === 'sticker' ? (
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-[#3a3a3c] dark:text-[#d2d2d7] mb-2">Position</p>
+                  <p className="text-[11px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7] mb-2">Position</p>
                   <div className="inline-flex items-start gap-2 rounded-lg border border-[#7C3AED]/25 bg-[#7C3AED]/5 px-3 py-2 text-[11px] text-[#4b4b4f] dark:text-[#d2d2d7] max-w-[240px]">
                     <Wand2 size={13} className="mt-0.5 shrink-0 text-[#7C3AED]" />
                     <span><span className="font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Drag the badge</span> on the preview to place it anywhere, and use the <span className="font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Size</span> slider to resize. It burns exactly where you leave it.</span>
@@ -1433,12 +1433,12 @@ export default function ClipFactory({ facebookOnly = false }: { facebookOnly?: b
                 </div>
               ) : (
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-[#3a3a3c] dark:text-[#d2d2d7] mb-2">Position</p>
+                  <p className="text-[11px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7] mb-2">Position</p>
                   <div className="flex gap-2">{POSITIONS.map(p => <button key={p.key} onClick={() => setPosition(p.key)} className={`rounded-lg border px-3 py-1.5 text-[12px] font-semibold transition-colors ${position === p.key ? PILL_SEL : PILL_IDLE}`} title={p.desc}>{p.label}</button>)}</div>
                 </div>
               )}
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-[#3a3a3c] dark:text-[#d2d2d7] mb-2">How long it shows</p>
+                <p className="text-[11px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7] mb-2">How long it shows</p>
                 <div className="flex gap-2">{DURATIONS.map(d => <button key={d.key} onClick={() => setBurnDuration(d.key)} className={`rounded-lg border px-3 py-1.5 text-[12px] font-semibold transition-colors ${burnDuration === d.key ? PILL_SEL : PILL_IDLE}`}>{d.label}</button>)}</div>
               </div>
             </div>
@@ -1476,7 +1476,7 @@ export default function ClipFactory({ facebookOnly = false }: { facebookOnly?: b
               </div>
             ) : (
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-[#3a3a3c] dark:text-[#d2d2d7] mb-2">Product link (optional)</p>
+                <p className="text-[11px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7] mb-2">Product link (optional)</p>
                 <input value={product} onChange={e => setProduct(e.target.value)} placeholder="Amazon ASIN, store URL, or TikTok Shop link" className="w-full rounded-lg border border-black/10 dark:border-white/15 bg-transparent px-3 py-2 text-sm text-[#1d1d1f] dark:text-[#f5f5f7] mb-2" />
                 <input value={productName} onChange={e => setProductName(e.target.value)} placeholder="Product name (helps the AI caption)" className="w-full rounded-lg border border-black/10 dark:border-white/15 bg-transparent px-3 py-2 text-sm text-[#1d1d1f] dark:text-[#f5f5f7]" />
               </div>
@@ -1509,7 +1509,7 @@ export default function ClipFactory({ facebookOnly = false }: { facebookOnly?: b
             {overlayType === 'sticker' && selectedBox && (
               <div className="w-full max-w-[260px]">
                 <div className="flex items-center gap-2 mt-1">
-                  <span className="text-[10px] font-semibold uppercase tracking-wide text-[#86868b]">Size</span>
+                  <span className="text-[10px] font-semibold text-[#86868b]">Size</span>
                   <input type="range" min={0.25} max={0.9} step={0.01} value={badgeWidthPct} onChange={e => setBadgeWidthPct(Number(e.target.value))} className="flex-1 accent-[#7C3AED]" />
                 </div>
                 <p className="text-[11px] text-[#86868b] text-center mt-0.5">Drag the badge to move it.</p>
@@ -1537,7 +1537,7 @@ export default function ClipFactory({ facebookOnly = false }: { facebookOnly?: b
               >
                 <ImageIcon size={13} /> {coverOffsetMs != null ? `Reel cover · ${(coverOffsetMs / 1000).toFixed(1)}s` : 'Choose Reel cover'}
               </button>
-              <p className="text-[11.5px] text-[#86868b]">{coverOffsetMs != null ? 'Instagram uses this frame as the cover.' : 'Pick it before posting to Instagram, or Instagram uses the first frame.'}</p>
+              <p className="text-[12px] text-[#86868b]">{coverOffsetMs != null ? 'Instagram uses this frame as the cover.' : 'Pick it before posting to Instagram, or Instagram uses the first frame.'}</p>
             </div>}
             <div className="flex flex-wrap items-center gap-2">
               {!facebookOnly && <PostPill label="TikTok" color="#FE2C55" icon={<Music2 size={13} />} posted={!!posted.tiktok} onClick={() => void openPanel('tiktok')} />}

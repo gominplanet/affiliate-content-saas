@@ -67,21 +67,21 @@ export default function StudioFromWriter<P extends { scripts: ModularScripts | n
     } catch (e) { setErr(e instanceof Error ? e.message : 'Not taken in. Try again.') } finally { setBusy(false) }
   }
 
-  const t = big ? { head: 'text-[16px]', body: 'text-[14px]', small: 'text-[13px]', btn: 'min-h-[48px] text-[15px] px-4' } : { head: 'text-[14px]', body: 'text-[12.5px]', small: 'text-[12px]', btn: 'min-h-[36px] text-[13px] px-3' }
+  const t = big ? { head: 'text-[16px]', body: 'text-[14px]', small: 'text-[13px]', btn: 'min-h-[48px] text-[15px] px-4' } : { head: 'text-[14px]', body: 'text-[13px]', small: 'text-[12px]', btn: 'min-h-[36px] text-[13px] px-3' }
   if (!sets && !err) return big || hideEmpty ? null : <p className={`${t.body} inline-flex items-center gap-1.5`} style={{ color: 'var(--text-soft)' }}><Loader2 size={13} className="animate-spin" /> Looking for scripts you wrote in Script writer...</p>
   if (err && !sets) return <p className={`${t.body} inline-flex items-start gap-1.5`} style={{ color: AMBER }}><AlertTriangle size={13} className="mt-0.5 shrink-0" /> MVP could not read your Script writer scripts: {err}</p>
   if (!sets?.length) return hideEmpty ? null : <p className={t.body} style={{ color: 'var(--text-soft)' }}>No scripts from Script writer for {brandName} yet. Scripts you write there show here, ready to take in.</p>
 
   return (
     <div className="rounded-xl p-3 grid gap-2.5" style={{ background: 'rgb(var(--brand-rgb) / 0.05)', border: '1px solid rgb(var(--brand-rgb) / 0.2)' }} aria-label="From Script writer">
-      <p className={`${t.head} font-bold inline-flex items-center gap-1.5`}><ScrollText size={big ? 17 : 15} style={{ color: ACCENT }} /> From Script writer</p>
+      <p className={`${t.head} font-semibold inline-flex items-center gap-1.5`}><ScrollText size={big ? 17 : 15} style={{ color: ACCENT }} /> From Script writer</p>
       <p className={t.small} style={{ color: 'var(--text-soft)' }}>Scripts you wrote for {brandName}. Tick up to {MAX} videos: each one&rsquo;s hook, body and CTA become this set&rsquo;s, with its B-roll, checked against the brand&rsquo;s rules. It replaces the set&rsquo;s script.</p>
       {sets.slice(0, 6).map((s) => {
         const on = open === s.id
         return (
           <div key={s.id} className="rounded-xl border" style={{ borderColor: on ? ACCENT : 'var(--border)', background: 'var(--surface)' }}>
             <button onClick={() => { setOpen(on ? null : s.id); if (!on) setPicks(s.videos.slice(0, MAX).map((v) => v.i)) }} className={`w-full text-left px-3 py-2.5 ${t.body}`} aria-expanded={on}>
-              <b>{s.product || product}</b>{s.same ? <span className="ml-1.5 rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: ACCENT }}>this product</span> : null}
+              <b>{s.product || product}</b>{s.same ? <span className="ml-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: ACCENT }}>this product</span> : null}
               <span className="block" style={{ color: 'var(--text-soft)' }}>{s.videos.length} video{s.videos.length === 1 ? '' : 's'} · written {new Date(s.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
             </button>
             {on && (
@@ -95,7 +95,7 @@ export default function StudioFromWriter<P extends { scripts: ModularScripts | n
                     </label>
                   )
                 })}
-                <button onClick={() => void take(s)} disabled={busy || !picks.length} className={`mt-1 rounded-xl font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 ${t.btn}`} style={{ background: ACCENT, color: '#fff' }}>
+                <button onClick={() => void take(s)} disabled={busy || !picks.length} className={`mt-1 rounded-xl font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 ${t.btn}`} style={{ background: ACCENT, color: '#fff' }}>
                   {busy ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />} Use these {picks.length} in this set
                 </button>
               </div>

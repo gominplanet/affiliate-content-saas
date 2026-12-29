@@ -235,7 +235,7 @@ export default function PinterestComposer({ presetProduct }: { presetProduct?: {
           <Send size={16} style={{ color: PIN_RED }} />
         </span>
         <div>
-          <h2 className="text-base font-bold" style={{ color: 'var(--text)' }}>Create a Pin</h2>
+          <h2 className="text-base font-semibold" style={{ color: 'var(--text)' }}>Create a Pin</h2>
           <p className="text-[11px]" style={{ color: 'var(--text-soft)' }}>Thumbnail → AI copy → affiliate link → your Pinterest board</p>
         </div>
       </div>
@@ -254,8 +254,8 @@ export default function PinterestComposer({ presetProduct }: { presetProduct?: {
         <label className="flex flex-col gap-1.5">
           <span className="text-xs font-semibold" style={{ color: 'var(--text)' }}>Amazon product link or ASIN</span>
           <input value={product} onChange={e => setProduct(e.target.value)} placeholder="https://www.amazon.com/dp/B0…  or  B0D5H9M72G" className={inputCls} />
-          <span className="text-[11.5px]" style={{ color: 'var(--text-2)' }}>{productBoxHint(product, true)}</span>
-          {cmpNote && <span className="text-[11.5px] text-[color:var(--hub)]">{cmpNote}</span>}
+          <span className="text-[12px]" style={{ color: 'var(--text-2)' }}>{productBoxHint(product, true)}</span>
+          {cmpNote && <span className="text-[12px] text-[color:var(--hub)]">{cmpNote}</span>}
         </label>
         <div className="grid grid-cols-2 gap-2">
           <button onClick={() => setMode('face')} disabled={faces.length === 0}
@@ -391,7 +391,7 @@ export default function PinterestComposer({ presetProduct }: { presetProduct?: {
                     {result.note ? <AlertCircle size={15} /> : <Check size={15} />} Pin published <ExternalLink size={13} />
                   </a>
                 )}
-                {result.note && <p className="text-[12.5px] leading-relaxed" style={{ color: 'var(--text)' }}>{result.note}</p>}
+                {result.note && <p className="text-[13px] leading-relaxed" style={{ color: 'var(--text)' }}>{result.note}</p>}
               </div>
             )}
           </div>

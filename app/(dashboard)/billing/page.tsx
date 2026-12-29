@@ -416,14 +416,14 @@ export default function BillingPage() {
               manage it, and that Pro replaces it with the difference charged. */}
           {trybePlan && (
             <div data-tour="bill-trybe" className="rounded-2xl p-5 border" style={{ borderColor: 'rgb(var(--brand-rgb) / .30)', background: 'rgb(var(--brand-rgb) / .05)' }}>
-              <p className="text-xs font-semibold uppercase tracking-wide text-[#7C3AED] mb-1">Your plan</p>
+              <p className="text-xs font-semibold text-[#7C3AED] mb-1">Your plan</p>
               <p className="text-[15px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">{trybePlanLine(trybePlan)}</p>
               <ul className="mt-2 text-[13px] text-[#3a3a3c] dark:text-[#ebebf0] list-disc pl-5 space-y-0.5">
                 {TRYBE_PLAN_INCLUDES_NOW.map((x) => <li key={x}>{x}</li>)}
               </ul>
               {/* Said, not hidden: the plan's main part is off (lib/video-editing). */}
-              {VIDEO_EDITING_OFF && <p className="mt-2 text-[12.5px] text-[#6e6e73] dark:text-[#ebebf0]">{VIDEO_EDITING_OFF_WORDS} Videos the Video Builder already made are still in TRYBE, under Edited videos.</p>}
-              <p className="mt-2 text-[12.5px] text-[#6e6e73] dark:text-[#ebebf0]">Everything outside TRYBE stays on Pro. {PLUS_TO_PRO_WORDS}</p>
+              {VIDEO_EDITING_OFF && <p className="mt-2 text-[13px] text-[#6e6e73] dark:text-[#ebebf0]">{VIDEO_EDITING_OFF_WORDS} Videos the Video Builder already made are still in TRYBE, under Edited videos.</p>}
+              <p className="mt-2 text-[13px] text-[#6e6e73] dark:text-[#ebebf0]">Everything outside TRYBE stays on Pro. {PLUS_TO_PRO_WORDS}</p>
               <div className="flex flex-wrap gap-2 mt-3">
                 {!flowHasPlan && <button type="button" onClick={openPortal} className="rounded-lg px-4 py-2 text-[13px] font-semibold border border-[#d2d2d7] dark:border-[#3a3a3c]">Manage or cancel {TRYBE_PLAN_NAME}</button>}
                 <a href="/trybe" className="rounded-lg px-4 py-2 text-[13px] font-semibold text-white" style={{ background: '#7C3AED' }}>Open TRYBE</a>
@@ -447,7 +447,7 @@ export default function BillingPage() {
             >
               <div className="flex items-center justify-between gap-4">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-[#7C3AED] mb-1">Admin preview</p>
+                  <p className="text-xs font-semibold text-[#7C3AED] mb-1">Admin preview</p>
                   <p className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
                     View this app as another plan
                   </p>

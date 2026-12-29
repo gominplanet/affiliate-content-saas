@@ -122,9 +122,9 @@ export default function BrandRadar() {
       <section data-tour="br-brands" className="rounded-2xl border p-5 mb-4" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
         <div className="flex items-center gap-2 mb-1">
           <Tag size={16} style={{ color: ACCENT }} />
-          <h2 className="text-[15px] font-bold" style={{ color: 'var(--text)' }}>Brands you’ve worked with</h2>
+          <h2 className="text-[15px] font-semibold" style={{ color: 'var(--text)' }}>Brands you’ve worked with</h2>
         </div>
-        <p className="text-[12.5px] mb-3" style={{ color: 'var(--text-soft)' }}>
+        <p className="text-[13px] mb-3" style={{ color: 'var(--text-soft)' }}>
           {stats ? <><b>{stats.total}</b> brands · {stats.amazonBrands} from Amazon · {stats.tiktokBrands} from TikTok</> : 'Merged from your Amazon storefront and TikTok.'}
         </p>
         <div className="relative mb-3">
@@ -136,7 +136,7 @@ export default function BrandRadar() {
           />
         </div>
         {brands.length === 0 ? (
-          <p className="text-[12.5px] py-4 text-center" style={{ color: 'var(--text-faint)' }}>
+          <p className="text-[13px] py-4 text-center" style={{ color: 'var(--text-faint)' }}>
             {q ? 'No brands match that search.' : 'No brands yet. Sync your storefront or TikTok below.'}
           </p>
         ) : (
@@ -146,7 +146,7 @@ export default function BrandRadar() {
                 {b.image
                   // eslint-disable-next-line @next/next/no-img-element
                   ? <img src={b.image} alt="" className="w-8 h-8 rounded-lg object-cover flex-shrink-0" />
-                  : <div className="w-8 h-8 rounded-lg grid place-items-center flex-shrink-0 text-[12px] font-bold" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: ACCENT }}>{b.brand.slice(0, 1).toUpperCase()}</div>}
+                  : <div className="w-8 h-8 rounded-lg grid place-items-center flex-shrink-0 text-[12px] font-semibold" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: ACCENT }}>{b.brand.slice(0, 1).toUpperCase()}</div>}
                 <div className="flex-1 min-w-0">
                   <p className="text-[13px] font-medium truncate" style={{ color: 'var(--text)' }}>{b.brand}</p>
                   <div className="flex items-center gap-1.5 mt-0.5">
@@ -169,9 +169,9 @@ export default function BrandRadar() {
       <section data-tour="br-check" className="rounded-2xl border p-5 mb-4" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
         <div className="flex items-center gap-2 mb-1">
           <Search size={16} style={{ color: ACCENT }} />
-          <h2 className="text-[15px] font-bold" style={{ color: 'var(--text)' }}>Check brands against your history</h2>
+          <h2 className="text-[15px] font-semibold" style={{ color: 'var(--text)' }}>Check brands against your history</h2>
         </div>
-        <p className="text-[12.5px] mb-3" style={{ color: 'var(--text-soft)' }}>
+        <p className="text-[13px] mb-3" style={{ color: 'var(--text-soft)' }}>
           Paste brand names from TRYBE (or any marketplace), one per line, to see which you’ve <b>already worked with</b>: the ones you’re promoting for free and could pitch.
         </p>
         <textarea
@@ -214,14 +214,14 @@ export default function BrandRadar() {
 
       {/* ── Sync controls ─────────────────────────────────────────────────── */}
       <section data-tour="br-sync" className="rounded-2xl border p-5 mb-4" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
-        <h2 className="text-[15px] font-bold mb-3" style={{ color: 'var(--text)' }}>Sync your sources</h2>
+        <h2 className="text-[15px] font-semibold mb-3" style={{ color: 'var(--text)' }}>Sync your sources</h2>
 
         {/* Amazon */}
         <div className="mb-4">
           <div className="flex items-center gap-2 mb-2">
             <Store size={14} style={{ color: '#C2410C' }} />
             <span className="text-[13px] font-semibold" style={{ color: 'var(--text)' }}>Amazon storefront</span>
-            <span className="text-[10.5px] px-2 py-0.5 rounded-full" style={{ background: providers?.apify ? 'rgba(52,199,89,0.14)' : 'var(--surface-2,#f2f2f4)', color: providers?.apify ? '#1f7a4d' : 'var(--text-faint)' }}>
+            <span className="text-[11px] px-2 py-0.5 rounded-full" style={{ background: providers?.apify ? 'rgba(52,199,89,0.14)' : 'var(--surface-2,#f2f2f4)', color: providers?.apify ? '#1f7a4d' : 'var(--text-faint)' }}>
               {providers?.apify ? 'Apify connected' : 'Apify not connected'}
             </span>
           </div>
@@ -252,7 +252,7 @@ export default function BrandRadar() {
           <div className="flex items-center gap-2 mb-2">
             <Music2 size={14} style={{ color: ACCENT }} />
             <span className="text-[13px] font-semibold" style={{ color: 'var(--text)' }}>TikTok</span>
-            <span className="text-[10.5px] px-2 py-0.5 rounded-full" style={{ background: providers?.socialcrawl ? 'rgba(52,199,89,0.14)' : 'var(--surface-2,#f2f2f4)', color: providers?.socialcrawl ? '#1f7a4d' : 'var(--text-faint)' }}>
+            <span className="text-[11px] px-2 py-0.5 rounded-full" style={{ background: providers?.socialcrawl ? 'rgba(52,199,89,0.14)' : 'var(--surface-2,#f2f2f4)', color: providers?.socialcrawl ? '#1f7a4d' : 'var(--text-faint)' }}>
               {providers?.socialcrawl ? 'SocialCrawl connected' : 'SocialCrawl not connected'}
             </span>
           </div>
@@ -267,7 +267,7 @@ export default function BrandRadar() {
         </div>
       </section>
 
-      {msg && <p className="text-[12.5px] mb-4 px-1" style={{ color: msg.ok ? '#16a34a' : '#c0392b' }}>{msg.text}</p>}
+      {msg && <p className="text-[13px] mb-4 px-1" style={{ color: msg.ok ? '#16a34a' : '#c0392b' }}>{msg.text}</p>}
     </div>
   )
 }

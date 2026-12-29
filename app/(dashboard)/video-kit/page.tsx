@@ -44,17 +44,17 @@ export default function VideoKitPage() {
         <>
           <VideoKitBanner kit={HORIZONTAL_KIT} />
           <section aria-labelledby="horizontal-does" className="rounded-2xl border p-5 sm:p-6" style={{ borderColor: 'var(--border)', background: 'var(--surface)', color: 'var(--text)' }}>
-            <h2 id="horizontal-does" className="text-[17px] font-extrabold">What the Horizontal Video Kit does</h2>
+            <h2 id="horizontal-does" className="text-[17px] font-semibold">What the Horizontal Video Kit does</h2>
             <ul className="mt-3 grid gap-2.5 sm:grid-cols-2">
               {HORIZONTAL_KIT_DOES.map((d) => (
                 <li key={d.title} className="rounded-xl px-3 py-2.5" style={{ border: '1px solid var(--border)' }}>
-                  <span className="block text-[13.5px] font-bold">{d.title}</span>
-                  <span className="block text-[12.5px] leading-snug mt-0.5" style={soft}>{d.line}</span>
+                  <span className="block text-[13px] font-semibold">{d.title}</span>
+                  <span className="block text-[13px] leading-snug mt-0.5" style={soft}>{d.line}</span>
                 </li>
               ))}
             </ul>
             <p className="mt-3 text-[13px]" style={soft}>{HORIZONTAL_KIT_NOT_YET}</p>
-            <h3 className="mt-5 text-[14px] font-bold">The commands you type in Claude Code</h3>
+            <h3 className="mt-5 text-[14px] font-semibold">The commands you type in Claude Code</h3>
             <ul className="mt-2 grid gap-1.5">
               {COMMANDS.map(([cmd, what]) => (
                 <li key={cmd} className="text-[13px] flex flex-wrap gap-x-2"><code className="font-mono font-semibold">{cmd}</code><span style={soft}>{what}</span></li>

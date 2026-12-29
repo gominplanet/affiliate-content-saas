@@ -64,35 +64,35 @@ export default function StudioPlan({ project, onProject }: { project: BuilderPro
     <div className="rounded-2xl border p-4 space-y-3" style={{ borderColor: 'var(--border)' }} aria-label="The videos to make">
       <div className="flex flex-wrap items-start gap-3">
         <div className="flex-1 min-w-[16rem]">
-          <p className="text-[14px] font-bold inline-flex items-center gap-1.5"><ListChecks size={15} style={{ color: ACCENT }} /> The videos to make</p>
-          <p className="text-[12.5px]" style={soft}>Before anything is made, MVP reads every hook followed by every body as one script, the way a viewer hears it. A hook that promises information has to be answered in words right after it, and a pair that never pays it off is not made.</p>
+          <p className="text-[14px] font-semibold inline-flex items-center gap-1.5"><ListChecks size={15} style={{ color: ACCENT }} /> The videos to make</p>
+          <p className="text-[13px]" style={soft}>Before anything is made, MVP reads every hook followed by every body as one script, the way a viewer hears it. A hook that promises information has to be answered in words right after it, and a pair that never pays it off is not made.</p>
         </div>
         {!check
           ? <button onClick={() => void run({})} disabled={busy} className={btn} style={{ background: ACCENT, color: '#fff' }}>{busy ? <Loader2 size={14} className="animate-spin" /> : <ListChecks size={14} />} Check the hooks and plan the videos</button>
           : <button onClick={() => void run({ again: true, count: count || undefined })} disabled={busy} className={btn} style={{ border: '1px solid var(--border)', color: 'var(--text)' }}>{busy ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />} Check again</button>}
       </div>
-      {busy && <p className="text-[12.5px]" style={soft}>Reading every hook and body pair. Usually under a minute.</p>}
-      {err && <p className="text-[12.5px] inline-flex items-start gap-1.5" style={{ color: RED }}><AlertTriangle size={13} className="mt-0.5 shrink-0" /> {err}</p>}
+      {busy && <p className="text-[13px]" style={soft}>Reading every hook and body pair. Usually under a minute.</p>}
+      {err && <p className="text-[13px] inline-flex items-start gap-1.5" style={{ color: RED }}><AlertTriangle size={13} className="mt-0.5 shrink-0" /> {err}</p>}
 
       {check && plan && (
         <>
           <div className="grid sm:grid-cols-2 gap-2">
             {check.hooks.map((h) => (
               <div key={h.id} className="rounded-xl border p-2.5" style={{ borderColor: 'var(--border)' }}>
-                <p className="text-[12px] font-bold"><span style={{ color: ACCENT }}>{h.id}</span> <span className="rounded-full px-2 py-0.5 text-[11px]" style={{ background: h.kind === 'promises' ? 'rgba(180,83,9,0.12)' : 'rgb(var(--brand-rgb) / 0.10)', color: h.kind === 'promises' ? AMBER : ACCENT }}>{KIND[h.kind].label}</span></p>
-                <p className="text-[12.5px] mt-0.5">&ldquo;{say(h.id)}&rdquo;</p>
-                <p className="text-[11.5px] mt-0.5" style={soft}>{h.why || KIND[h.kind].says}</p>
+                <p className="text-[12px] font-semibold"><span style={{ color: ACCENT }}>{h.id}</span> <span className="rounded-full px-2 py-0.5 text-[11px]" style={{ background: h.kind === 'promises' ? 'rgba(180,83,9,0.12)' : 'rgb(var(--brand-rgb) / 0.10)', color: h.kind === 'promises' ? AMBER : ACCENT }}>{KIND[h.kind].label}</span></p>
+                <p className="text-[13px] mt-0.5">&ldquo;{say(h.id)}&rdquo;</p>
+                <p className="text-[12px] mt-0.5" style={soft}>{h.why || KIND[h.kind].says}</p>
               </div>
             ))}
           </div>
 
           <div className="overflow-x-auto">
-            <table className="text-[12.5px] border-collapse">
-              <thead><tr><th className="p-1.5" />{s.bodies.map((b) => <th key={b.id} className="p-1.5 text-left font-bold" style={{ color: ACCENT }}>{b.id}</th>)}</tr></thead>
+            <table className="text-[13px] border-collapse">
+              <thead><tr><th className="p-1.5" />{s.bodies.map((b) => <th key={b.id} className="p-1.5 text-left font-semibold" style={{ color: ACCENT }}>{b.id}</th>)}</tr></thead>
               <tbody>
                 {s.hooks.map((h) => (
                   <tr key={h.id}>
-                    <th className="p-1.5 text-left font-bold" style={{ color: ACCENT }}>{h.id}</th>
+                    <th className="p-1.5 text-left font-semibold" style={{ color: ACCENT }}>{h.id}</th>
                     {s.bodies.map((b) => {
                       const p = check.pairs.find((x) => x.hook === h.id && x.body === b.id)
                       return (
@@ -110,7 +110,7 @@ export default function StudioPlan({ project, onProject }: { project: BuilderPro
           {plan.rejected.length > 0 && (
             <ul className="space-y-1.5">
               {plan.rejected.map((p) => (
-                <li key={`${p.hook}+${p.body}`} className="rounded-xl p-2.5 text-[12.5px]" style={{ background: 'rgba(220,38,38,0.06)' }}>
+                <li key={`${p.hook}+${p.body}`} className="rounded-xl p-2.5 text-[13px]" style={{ background: 'rgba(220,38,38,0.06)' }}>
                   <p><b>{p.hook} with {p.body} is not made.</b> {p.why}</p>
                   {p.bridge && <p className="mt-0.5" style={soft}>A bridge line that would answer {p.hook}: <span style={{ color: 'var(--text)' }}>&ldquo;{p.bridge}&rdquo;</span> Until it is recorded and added, this pair is left out.</p>}
                 </li>
@@ -124,11 +124,11 @@ export default function StudioPlan({ project, onProject }: { project: BuilderPro
                 {Array.from({ length: Math.max(1, plan.most) }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
               </select>
             </label>
-            <span className="text-[12.5px]" style={soft}>{planWords(plan, check)}</span>
+            <span className="text-[13px]" style={soft}>{planWords(plan, check)}</span>
           </div>
           <ol className="space-y-1">
             {plan.mixes.map((m) => (
-              <li key={m.id} className="text-[12.5px]"><b>{m.id}</b>: {m.hook} &rarr; {m.body}{m.cta ? ` → ${m.cta}` : ''} <span style={soft}>&ldquo;{say(m.hook)}&rdquo; then &ldquo;{say(m.body).slice(0, 70)}{say(m.body).length > 70 ? '...' : ''}&rdquo;</span></li>
+              <li key={m.id} className="text-[13px]"><b>{m.id}</b>: {m.hook} &rarr; {m.body}{m.cta ? ` → ${m.cta}` : ''} <span style={soft}>&ldquo;{say(m.hook)}&rdquo; then &ldquo;{say(m.body).slice(0, 70)}{say(m.body).length > 70 ? '...' : ''}&rdquo;</span></li>
             ))}
           </ol>
           <p className="text-[12px]" style={soft}>The Make step makes these videos, once each line is recorded.</p>

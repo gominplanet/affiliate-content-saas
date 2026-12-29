@@ -147,7 +147,7 @@ export default function StorefrontCatalog() {
       <div className="px-4 sm:px-5 py-4 border-b" style={{ borderColor: 'var(--border)' }}>
         <div className="flex items-center gap-2 mb-1">
           <Store size={16} style={{ color: ACCENT }} />
-          <p className="font-bold text-[14px]" style={{ color: 'var(--text)' }}>Your full storefront</p>
+          <p className="font-semibold text-[14px]" style={{ color: 'var(--text)' }}>Your full storefront</p>
           {data?.hasData && (
             <span className="text-[12px]" style={{ color: 'var(--text-soft)' }}>
               {int(data.total ?? 0)} products{typeof data.withEarnings === 'number' ? `, ${int(data.withEarnings)} earning` : ''}{typeof data.withVideo === 'number' ? `, ${int(data.withVideo)} with video` : ''}
@@ -200,7 +200,7 @@ export default function StorefrontCatalog() {
             <div className="relative">
               <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2" style={{ color: 'var(--text-faint)' }} />
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter products…"
-                className="rounded-lg border pl-8 pr-3 py-1.5 text-[12.5px] bg-transparent" style={{ borderColor: 'var(--border)', color: 'var(--text)' }} />
+                className="rounded-lg border pl-8 pr-3 py-1.5 text-[13px] bg-transparent" style={{ borderColor: 'var(--border)', color: 'var(--text)' }} />
             </div>
             <div className="flex items-center gap-1.5 text-[11px] flex-wrap" style={{ color: 'var(--text-soft)' }}>
               <label className="inline-flex items-center gap-1 mr-2 cursor-pointer">
@@ -223,20 +223,20 @@ export default function StorefrontCatalog() {
                   ? <img src={p.image} alt="" className="w-10 h-10 rounded-md object-cover flex-shrink-0" style={{ background: 'var(--surface-2, transparent)' }} />
                   : <div className="w-10 h-10 rounded-md flex-shrink-0" style={{ background: 'var(--border)' }} />}
                 <div className="flex-1 min-w-0">
-                  <p className="text-[12.5px] truncate flex items-center gap-1.5" style={{ color: 'var(--text)' }}>
+                  <p className="text-[13px] truncate flex items-center gap-1.5" style={{ color: 'var(--text)' }}>
                     {p.hasVideo && <Video size={12} className="flex-shrink-0" style={{ color: ACCENT }} aria-label="Has video" />}
                     <span className="truncate">{p.title}</span>
                   </p>
                   <p className="text-[11px] truncate" style={{ color: 'var(--text-faint)' }}>{p.listTitle || p.asin}</p>
                 </div>
                 {p.hasEarnings ? (
-                  <div className="hidden sm:flex items-center gap-4 text-[11.5px] flex-shrink-0" style={{ color: 'var(--text-soft)' }}>
+                  <div className="hidden sm:flex items-center gap-4 text-[12px] flex-shrink-0" style={{ color: 'var(--text-soft)' }}>
                     <span title="Clicks">{int(p.clicks)} clk</span>
                     <span title="Conversion">{p.conversion == null ? 'not reported' : `${p.conversion}%`}</span>
                     <span className="font-semibold" style={{ color: 'var(--text)' }} title="Earnings">{usd(p.earnings)}</span>
                   </div>
                 ) : (
-                  <span className="text-[10.5px] font-semibold rounded-full px-2 py-0.5 flex-shrink-0" style={{ background: 'rgba(107,114,128,0.15)', color: 'var(--text-soft)' }}>not in top 100</span>
+                  <span className="text-[11px] font-semibold rounded-full px-2 py-0.5 flex-shrink-0" style={{ background: 'rgba(107,114,128,0.15)', color: 'var(--text-soft)' }}>not in top 100</span>
                 )}
                 <a href={p.amazonUrl} target="_blank" rel="noopener noreferrer" className="flex-shrink-0" style={{ color: 'var(--text-faint)' }} title="View on Amazon"><ExternalLink size={13} /></a>
               </div>

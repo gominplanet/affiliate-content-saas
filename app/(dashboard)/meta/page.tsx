@@ -70,19 +70,19 @@ const WARN = '#d97706'
 
 function PlaceChip({ p }: { p: Place }) {
   if (p.status === 'both') return (
-    <span className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold flex-wrap" style={{ color: OK }}>
+    <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold flex-wrap" style={{ color: OK }}>
       <Check size={12} /> In your Group and on your Page
       {p.groupPostUrl && <a href={p.groupPostUrl} target="_blank" rel="noopener noreferrer" className="underline font-normal">Group post</a>}
       {p.pagePostUrl && <a href={p.pagePostUrl} target="_blank" rel="noopener noreferrer" className="underline font-normal">Page</a>}
     </span>
   )
   if (p.status === 'group') return (
-    <span className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold flex-wrap" style={{ color: WARN }}>
+    <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold flex-wrap" style={{ color: WARN }}>
       In your Group, not on your Page yet
       {p.groupPostUrl && <a href={p.groupPostUrl} target="_blank" rel="noopener noreferrer" className="underline font-normal">Group post</a>}
     </span>
   )
-  return <span className="text-[11.5px]" style={{ color: 'var(--text-faint)' }}>Not on Facebook yet</span>
+  return <span className="text-[12px]" style={{ color: 'var(--text-faint)' }}>Not on Facebook yet</span>
 }
 
 /** One numbered step: ticks when done, opens and closes on a tap. */
@@ -92,13 +92,13 @@ function Step({ n, title, done, summary, open, onToggle, children }: {
   return (
     <section data-tour={`mh-step-${n}`} className="card rounded-2xl border" style={{ borderColor: done ? 'rgba(16,185,129,0.45)' : 'var(--border)' }}>
       <button type="button" onClick={onToggle} aria-expanded={open} className="w-full flex items-center gap-3 p-4 text-left">
-        <span className="inline-flex items-center justify-center w-7 h-7 rounded-full text-[13px] font-bold flex-shrink-0"
+        <span className="inline-flex items-center justify-center w-7 h-7 rounded-full text-[13px] font-semibold flex-shrink-0"
           style={done ? { background: OK, color: '#fff' } : { background: 'var(--surface-2, rgba(0,0,0,0.06))', color: 'var(--text)' }}>
           {done ? <Check size={15} /> : n}
         </span>
         <span className="flex-1 min-w-0 flex flex-col">
           <span className="text-[15px] font-semibold" style={{ color: 'var(--text)' }}>{title}</span>
-          {summary && !open && <span className="text-[12.5px] truncate" style={{ color: 'var(--text-soft)' }}>{summary}</span>}
+          {summary && !open && <span className="text-[13px] truncate" style={{ color: 'var(--text-soft)' }}>{summary}</span>}
         </span>
         <ChevronDown size={16} className={`flex-shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} style={{ color: 'var(--text-faint)' }} />
       </button>
@@ -282,7 +282,7 @@ function MetaHub() {
           <div className="flex flex-col gap-1">
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-lg font-semibold" style={{ color: 'var(--text)' }}>Meta Hub</h1>
-              <span className="ml-auto text-[12.5px] font-semibold" style={{ color: doneCount === 5 ? OK : 'var(--text-soft)' }}>{doneCount} of 5 done</span>
+              <span className="ml-auto text-[13px] font-semibold" style={{ color: doneCount === 5 ? OK : 'var(--text-soft)' }}>{doneCount} of 5 done</span>
             </div>
             <p className="text-[13px]" style={{ color: 'var(--text-soft)' }}>Your Facebook Page and niche Groups, set up and posting from one place.</p>
           </div>
@@ -321,7 +321,7 @@ function MetaHub() {
             </div>
             {makePage && (
               <div className="flex flex-col gap-2">
-                <p className="text-[12.5px]" style={{ color: 'var(--text-soft)' }}>MVP writes your Page&apos;s name, bio, category, first post, cover and profile picture. Create the Page on Facebook with them, then press Connect your Page above.</p>
+                <p className="text-[13px]" style={{ color: 'var(--text-soft)' }}>MVP writes your Page&apos;s name, bio, category, first post, cover and profile picture. Create the Page on Facebook with them, then press Connect your Page above.</p>
                 <LaunchKit only={['facebook']} embedded />
               </div>
             )}
@@ -354,7 +354,7 @@ function MetaHub() {
                 <div className="flex items-center gap-2 text-[13px]">
                   <Check size={14} className="flex-shrink-0" style={{ color: OK }} />
                   {g.niche
-                    ? <span className="text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded" style={{ background: 'rgba(24,119,242,0.12)', color: FB }}>{g.niche}</span>
+                    ? <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded" style={{ background: 'rgba(24,119,242,0.12)', color: FB }}>{g.niche}</span>
                     : <span className="text-[11px] font-semibold" style={{ color: WARN }}>No niche yet</span>}
                   <span className="font-semibold truncate" style={{ color: 'var(--text)' }}>{g.name || 'Group'}</span>
                   <a href={g.url} target="_blank" rel="noopener noreferrer" className="text-[12px] underline" style={{ color: 'var(--text-faint)' }}>open</a>
@@ -379,7 +379,7 @@ function MetaHub() {
         </div>
         {makeGroup && (
           <div className="flex flex-col gap-2">
-            <p className="text-[12.5px]" style={{ color: 'var(--text-soft)' }}>
+            <p className="text-[13px]" style={{ color: 'var(--text-soft)' }}>
               Pick the niche. MVP writes the Group&apos;s name, web address, rules, welcome post and cover. Create it on Facebook from your Page, set it to Public, then paste its link at the bottom of the kit and it lands in your list above.
             </p>
             <LaunchKit only={['facebook_group']} embedded onGroupSaved={() => { void load() }} />
@@ -407,11 +407,11 @@ function MetaHub() {
             Save Group
           </button>
         </form>
-        <button type="button" onClick={() => setHowTo((v) => !v)} className="self-start text-[12.5px] font-semibold underline" style={{ color: FB }}>
+        <button type="button" onClick={() => setHowTo((v) => !v)} className="self-start text-[13px] font-semibold underline" style={{ color: FB }}>
           {howTo ? 'Hide' : 'No Group yet? How to make a niche Group'}
         </button>
         {howTo && (
-          <ol className="text-[12.5px] leading-relaxed list-decimal pl-5 flex flex-col gap-1" style={{ color: 'var(--text-soft)' }}>
+          <ol className="text-[13px] leading-relaxed list-decimal pl-5 flex flex-col gap-1" style={{ color: 'var(--text-soft)' }}>
             <li>Open your Page on Facebook, go to <strong>Groups</strong> and press <strong>Create group</strong>, so the Group belongs to your Page.</li>
             <li>Name it after the niche, like &quot;Kitchen Deals and Finds&quot;. Or press <button type="button" onClick={() => setMakeGroup(true)} className="underline font-semibold">Make a new niche Group</button> and MVP writes the name, rules, welcome post and cover for you.</li>
             <li>Set privacy to <strong>Public</strong>. Amazon has to be able to see where your links are.</li>
@@ -453,20 +453,20 @@ function MetaHub() {
       {/* STEP 4: MAKE REELS, with Clip Factory right here. */}
       <Step n={4} title="Make Reels" done={reelsDone} open={isOpen('reels')} onToggle={() => toggle('reels')}
         summary={!hub ? 'Clip Factory, right here' : reelsDone ? `${hub.clips.length - clipsWaiting.length} posted · ${clipsWaiting.length} clips waiting` : 'Ticks once your first Reel is in a Group and on your Page'}>
-        {!groupDone && <p className="text-[12.5px]" style={{ color: WARN }}>Save a Group in step 2 first: the clip and its link go there, and the Reel points to it.</p>}
+        {!groupDone && <p className="text-[13px]" style={{ color: WARN }}>Save a Group in step 2 first: the clip and its link go there, and the Reel points to it.</p>}
         {!hub && <p className="text-[13px] flex items-center gap-2" style={{ color: 'var(--text-faint)' }}><Loader2 size={14} className="animate-spin" /> Gathering your clips…</p>}
         {hub && clipsWaiting.length > 0 && (
           <div className="flex flex-col gap-1.5">
-            <p className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-faint)' }}>Clips not on Facebook yet</p>
+            <p className="text-[11px] font-semibold " style={{ color: 'var(--text-faint)' }}>Clips not on Facebook yet</p>
             <ul className="flex flex-col divide-y" style={{ borderColor: 'var(--border)' }}>
               {clipsWaiting.slice(0, 8).map((c) => (
                 <li key={c.id} className="py-2 flex items-start gap-3 flex-wrap">
                   <div className="flex-1 min-w-[200px] flex flex-col gap-0.5">
                     <span className="text-[13px] font-semibold" style={{ color: 'var(--text)' }}>{c.title}</span>
-                    <span className="text-[11.5px]" style={{ color: 'var(--text-faint)' }}>{c.seconds}s clip{c.videoTitle ? ` from "${c.videoTitle}"` : ''}</span>
+                    <span className="text-[12px]" style={{ color: 'var(--text-faint)' }}>{c.seconds}s clip{c.videoTitle ? ` from "${c.videoTitle}"` : ''}</span>
                     <PlaceChip p={c} />
                   </div>
-                  <button onClick={() => makeReels(c.videoId)} className="px-3 py-1.5 rounded-lg text-[12.5px] font-semibold text-white whitespace-nowrap" style={{ background: FB }}>
+                  <button onClick={() => makeReels(c.videoId)} className="px-3 py-1.5 rounded-lg text-[13px] font-semibold text-white whitespace-nowrap" style={{ background: FB }}>
                     {c.status === 'group' ? 'Finish on my Page' : 'Post this Reel'}
                   </button>
                 </li>
@@ -476,7 +476,7 @@ function MetaHub() {
         )}
         {hub && hub.videos.length > 0 && (
           <div className="flex flex-col gap-1.5">
-            <p className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-faint)' }}>Videos with no clips yet</p>
+            <p className="text-[11px] font-semibold " style={{ color: 'var(--text-faint)' }}>Videos with no clips yet</p>
             <ul className="flex gap-2.5 overflow-x-auto pb-1">
               {hub.videos.map((v) => (
                 <li key={v.id} className="w-[170px] flex-shrink-0">
@@ -516,7 +516,7 @@ function MetaHub() {
                   <PlaceChip p={r} />
                 </div>
                 <button onClick={() => setSharing(r)} disabled={!groupDone}
-                  className="px-3 py-1.5 rounded-lg text-[12.5px] font-semibold text-white whitespace-nowrap disabled:opacity-50" style={{ background: FB }}>
+                  className="px-3 py-1.5 rounded-lg text-[13px] font-semibold text-white whitespace-nowrap disabled:opacity-50" style={{ background: FB }}>
                   {r.status === 'none' ? 'Post to Group + Page' : 'Post again'}
                 </button>
               </li>
@@ -541,7 +541,7 @@ function MetaHub() {
           <h2 className="text-[15px] font-semibold" style={{ color: 'var(--text)' }}>Posted to Facebook</h2>
           <ul className="flex flex-col gap-1.5">
             {hub.history.map((h, i) => (
-              <li key={i} className="text-[12.5px] flex items-center gap-2 flex-wrap" style={{ color: 'var(--text-soft)' }}>
+              <li key={i} className="text-[13px] flex items-center gap-2 flex-wrap" style={{ color: 'var(--text-soft)' }}>
                 <span className="font-semibold" style={{ color: 'var(--text)' }}>{h.kind === 'clip' ? 'Reel' : 'Review'}</span>
                 <span className="truncate max-w-[280px]">{h.title || ''}</span>
                 {h.groupPostUrl && <a href={h.groupPostUrl} target="_blank" rel="noopener noreferrer" className="underline">Group post</a>}
@@ -571,15 +571,15 @@ function MetaHub() {
           },
         ]).map((w) => (
           <div key={w.title} className="rounded-xl border p-3 flex flex-col gap-2" style={{ borderColor: 'var(--border)' }}>
-            <p className="text-[13.5px] font-semibold" style={{ color: 'var(--text)' }}>{w.title} <span className="font-normal text-[12.5px]" style={{ color: 'var(--text-faint)' }}>{w.where}</span></p>
+            <p className="text-[13px] font-semibold" style={{ color: 'var(--text)' }}>{w.title} <span className="font-normal text-[13px]" style={{ color: 'var(--text-faint)' }}>{w.where}</span></p>
             <div className="grid gap-2 sm:grid-cols-2">
               <div className="flex flex-col gap-1">
-                <p className="text-[11px] font-bold uppercase tracking-wider" style={{ color: FB }}>You do</p>
-                <ol className="text-[12.5px] leading-snug list-decimal pl-4 flex flex-col gap-0.5" style={{ color: 'var(--text-soft)' }}>{w.you.map((t) => <li key={t}>{t}</li>)}</ol>
+                <p className="text-[11px] font-semibold " style={{ color: FB }}>You do</p>
+                <ol className="text-[13px] leading-snug list-decimal pl-4 flex flex-col gap-0.5" style={{ color: 'var(--text-soft)' }}>{w.you.map((t) => <li key={t}>{t}</li>)}</ol>
               </div>
               <div className="flex flex-col gap-1">
-                <p className="text-[11px] font-bold uppercase tracking-wider" style={{ color: OK }}>MVP does</p>
-                <ol className="text-[12.5px] leading-snug list-decimal pl-4 flex flex-col gap-0.5" style={{ color: 'var(--text-soft)' }}>{w.mvp.map((t) => <li key={t}>{t}</li>)}</ol>
+                <p className="text-[11px] font-semibold " style={{ color: OK }}>MVP does</p>
+                <ol className="text-[13px] leading-snug list-decimal pl-4 flex flex-col gap-0.5" style={{ color: 'var(--text-soft)' }}>{w.mvp.map((t) => <li key={t}>{t}</li>)}</ol>
               </div>
             </div>
           </div>

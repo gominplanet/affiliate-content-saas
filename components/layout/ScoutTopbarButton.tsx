@@ -95,8 +95,8 @@ export default function ScoutTopbarButton() {
               <p className="flex-1 text-[13px] font-semibold" style={{ color: toneColor }}>{said.title}</p>
               <button type="button" onClick={() => setSaid(null)} aria-label="Close" className="shrink-0 opacity-60 hover:opacity-100"><X size={14} /></button>
             </div>
-            <p className="text-[12.5px] mt-1 leading-relaxed" style={{ color: 'var(--text-2)' }}>{said.text}</p>
-            {said.tone === 'bad' && <a href={SCOUT_STORE_LISTING_URL} target="_blank" rel="noopener noreferrer" className="inline-block mt-2 text-[12.5px] font-semibold underline">Get SCOUT on the Chrome Web Store</a>}
+            <p className="text-[13px] mt-1 leading-relaxed" style={{ color: 'var(--text-2)' }}>{said.text}</p>
+            {said.tone === 'bad' && <a href={SCOUT_STORE_LISTING_URL} target="_blank" rel="noopener noreferrer" className="inline-block mt-2 text-[13px] font-semibold underline">Get SCOUT on the Chrome Web Store</a>}
           </div>
         )}
       </div>

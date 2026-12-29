@@ -413,7 +413,7 @@ function PlatformCard({
               <ol className="flex flex-col gap-2.5">
                 {spec.steps.map((s, i) => (
                   <li key={i} className="flex gap-2.5">
-                    <span className="grid place-items-center w-5 h-5 rounded-full text-[11px] font-bold flex-shrink-0 text-white" style={{ background: 'var(--accent)' }}>{i + 1}</span>
+                    <span className="grid place-items-center w-5 h-5 rounded-full text-[11px] font-semibold flex-shrink-0 text-white" style={{ background: 'var(--accent)' }}>{i + 1}</span>
                     <div className="min-w-0">
                       <p className="text-[12px] font-semibold" style={{ color: 'var(--text)' }}>{s.title}</p>
                       <p className="text-[11px] leading-relaxed mt-0.5" style={{ color: 'var(--text-soft)' }}>{s.detail}</p>
@@ -453,14 +453,14 @@ function GroupNicheBar({ niche, onNiche, kits, usage }: { niche: string; onNiche
   )
   return (
     <div className="px-4 py-3 flex flex-col gap-2" style={{ borderBottom: '1px solid var(--border)', background: 'rgb(var(--brand-rgb) / 0.04)' }}>
-      <p className="text-[12.5px] font-semibold" style={{ color: 'var(--text)' }}>Which niche is this Group for?</p>
-      <p className="text-[11.5px] leading-relaxed" style={{ color: 'var(--text-soft)' }}>
+      <p className="text-[13px] font-semibold" style={{ color: 'var(--text)' }}>Which niche is this Group for?</p>
+      <p className="text-[12px] leading-relaxed" style={{ color: 'var(--text-soft)' }}>
         One Page, one Group per niche. Pick the niche and MVP writes the name, web address, rules, welcome post and cover for that Group. Come back for each new niche.
       </p>
       {/* The month's allowance, said before the button rather than after a
           refusal (lib/niche-kit-limit). Admin gets null and sees nothing. */}
       {usage && (
-        <p className="text-[11.5px] font-semibold" style={{ color: usage.left > 0 ? 'var(--text-soft)' : '#b45309' }}>
+        <p className="text-[12px] font-semibold" style={{ color: usage.left > 0 ? 'var(--text-soft)' : '#b45309' }}>
           {usage.left > 0
             ? `${usage.used} of ${usage.limit} new niche Group kits made this month. ${usage.left} left.`
             : `All ${usage.limit} new niche Group kits for this month are made. Your kits stay here, you can set up more Groups by hand, and new kits open on the 1st.`}
@@ -472,7 +472,7 @@ function GroupNicheBar({ niche, onNiche, kits, usage }: { niche: string; onNiche
         {NICHE_PRESETS.map(([k]) => chip(k, k, current === nicheSlug(k), made.some((m) => nicheSlug(m) === nicheSlug(k))))}
       </div>
       <input value={niche} onChange={(e) => onNiche(e.target.value.slice(0, 40))} placeholder="Or type your own niche, like Coffee or Camping"
-        className="rounded-lg border px-3 py-1.5 text-[12.5px] bg-transparent max-w-sm" style={{ borderColor: 'var(--border)', color: 'var(--text)' }} />
+        className="rounded-lg border px-3 py-1.5 text-[13px] bg-transparent max-w-sm" style={{ borderColor: 'var(--border)', color: 'var(--text)' }} />
     </div>
   )
 }
@@ -499,19 +499,19 @@ function SaveGroupToMetaHub({ niche, kit, embedded, onSaved }: { niche: string; 
   }
   return (
     <div className="rounded-xl p-3 flex flex-col gap-2" style={{ border: '1px solid rgba(24,119,242,0.35)', background: 'rgba(24,119,242,0.05)' }}>
-      <p className="text-[12.5px] font-semibold" style={{ color: 'var(--text)' }}>Made the Group? Add it to Meta Hub</p>
+      <p className="text-[13px] font-semibold" style={{ color: 'var(--text)' }}>Made the Group? Add it to Meta Hub</p>
       {state === 'saved' ? (
         <p className="text-[12px] flex items-center gap-1.5" style={{ color: '#10B981' }}>
           <Check size={13} /> Saved as your {niche} Group.{!embedded && <> <a href="/meta" className="underline font-semibold">Open Meta Hub</a></>}
         </p>
       ) : (<>
-        <p className="text-[11.5px]" style={{ color: 'var(--text-soft)' }}>Paste its link and MVP saves it with the {niche} niche, so {niche.toLowerCase()} clips and reviews go to it.</p>
+        <p className="text-[12px]" style={{ color: 'var(--text-soft)' }}>Paste its link and MVP saves it with the {niche} niche, so {niche.toLowerCase()} clips and reviews go to it.</p>
         <div className="flex gap-2 flex-wrap">
           <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="facebook.com/groups/your-group"
-            className="flex-1 min-w-[200px] rounded-lg border px-3 py-1.5 text-[12.5px] bg-transparent" style={{ borderColor: 'var(--border)', color: 'var(--text)' }} />
+            className="flex-1 min-w-[200px] rounded-lg border px-3 py-1.5 text-[13px] bg-transparent" style={{ borderColor: 'var(--border)', color: 'var(--text)' }} />
           <Button size="sm" loading={state === 'saving'} disabled={!url.trim()} onClick={save}>Save to Meta Hub</Button>
         </div>
-        {error && <p className="text-[11.5px]" style={{ color: '#DC2626' }}>{error}</p>}
+        {error && <p className="text-[12px]" style={{ color: '#DC2626' }}>{error}</p>}
       </>)}
     </div>
   )
@@ -522,7 +522,7 @@ function Field({ label, action, children }: { label: string; action?: ReactNode;
   return (
     <div>
       <div className="flex items-center justify-between mb-1.5">
-        <p className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: 'var(--text-faint)' }}>{label}</p>
+        <p className="text-[11px] font-semibold " style={{ color: 'var(--text-faint)' }}>{label}</p>
         {action}
       </div>
       {children}

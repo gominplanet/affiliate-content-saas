@@ -44,7 +44,7 @@ export default function PassportQuickLink({ onCreated }: { onCreated?: () => voi
         <Link2 size={15} style={{ color: 'var(--accent)' }} />
         <h2 className="text-[15px] font-semibold" style={{ color: 'var(--text)' }}>Create a Passport Link</h2>
       </div>
-      <p className="text-[12.5px] mb-3" style={{ color: 'var(--text-3)' }}>
+      <p className="text-[13px] mb-3" style={{ color: 'var(--text-3)' }}>
         Paste any link and get a Passport Link back. Amazon products are geo-routed to each visitor&apos;s own country store with your tag there; any other link becomes a clean branded short link with click tracking.
       </p>
 

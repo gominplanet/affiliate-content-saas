@@ -263,7 +263,7 @@ export default async function DashboardPage() {
           {/* Left column: date, greeting, meta, status pills. */}
           <div className="min-w-0">
           <p
-            className="text-[11px] uppercase tracking-[0.18em] font-semibold mb-3"
+            className="text-[11px] font-semibold mb-3"
             style={{ color: 'var(--text-subtle)' }}
           >
             {todayLabel}
@@ -353,7 +353,7 @@ export default async function DashboardPage() {
             Sit just under the hero so the page is "action-first". */}
         <section className="rounded-2xl p-5 sm:p-6" style={{ background: 'rgba(59, 130, 246, 0.08)', border: '1px solid rgba(59, 130, 246, 0.18)' }}>
           {/* The question itself is asked at the top now (StartHere); these are the rest. */}
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] mb-3" style={{ color: 'var(--text-faint)' }}>More ways to start</p>
+          <p className="text-[11px] font-semibold mb-3" style={{ color: 'var(--text-faint)' }}>More ways to start</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             {/* Community first — most valuable "next thing to do" for a creator:
                 support, what's-working tips, and member-only offers. Opens the
@@ -494,7 +494,7 @@ function StatTile({ icon, label, value, sublabel }: { icon: React.ReactNode; lab
     >
       <div className="flex items-center gap-2 mb-3" style={{ color: 'var(--text-soft)' }}>
         {icon}
-        <span className="text-[11px] font-semibold uppercase tracking-[0.12em]">{label}</span>
+        <span className="text-[11px] font-semibold ">{label}</span>
       </div>
       <p
         className="text-[32px] font-semibold tracking-tight tabular-nums leading-none"

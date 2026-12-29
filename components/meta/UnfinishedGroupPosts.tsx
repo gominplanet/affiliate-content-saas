@@ -121,7 +121,7 @@ export default function UnfinishedGroupPosts({ items, groups, pageName, onDone }
     <section className="card rounded-2xl border p-4 flex flex-col gap-3" style={{ borderColor: items.length ? 'rgba(217,119,6,0.45)' : 'var(--border)' }}>
       <div className="flex flex-col gap-0.5">
         <h2 className="text-[15px] font-semibold" style={{ color: 'var(--text)' }}>In your Group, not on your Page yet</h2>
-        <p className="text-[12.5px]" style={{ color: 'var(--text-soft)' }}>
+        <p className="text-[13px]" style={{ color: 'var(--text-soft)' }}>
           Group posts whose Page post never went out. One press each: a review gets its Page post with the thumbnail, a clip gets its Page Reel, both linking to that exact Group post.
         </p>
       </div>
@@ -138,7 +138,7 @@ export default function UnfinishedGroupPosts({ items, groups, pageName, onDone }
                   <span className="text-[13px] font-semibold" style={{ color: 'var(--text)' }}>
                     {it.kind === 'clip' ? 'Reel' : 'Review'} · {it.title || 'Group post'}
                   </span>
-                  <span className="text-[11.5px] flex gap-2 flex-wrap" style={{ color: 'var(--text-faint)' }}>
+                  <span className="text-[12px] flex gap-2 flex-wrap" style={{ color: 'var(--text-faint)' }}>
                     <a href={it.groupPostUrl} target="_blank" rel="noopener noreferrer" className="underline">Group post</a>
                     {new Date(it.at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
                   </span>
@@ -146,7 +146,7 @@ export default function UnfinishedGroupPosts({ items, groups, pageName, onDone }
                 </div>
                 {!done && (
                   <button onClick={() => void finish(it)} disabled={r?.phase === 'busy' || (it.kind === 'clip' && !it.clipUrl)}
-                    className="px-3 py-1.5 rounded-lg text-[12.5px] font-semibold text-white whitespace-nowrap disabled:opacity-50" style={{ background: FB }}>
+                    className="px-3 py-1.5 rounded-lg text-[13px] font-semibold text-white whitespace-nowrap disabled:opacity-50" style={{ background: FB }}>
                     {it.kind === 'clip' ? 'Post the Reel on my Page' : 'Share on my Page'}
                   </button>
                 )}
@@ -163,7 +163,7 @@ export default function UnfinishedGroupPosts({ items, groups, pageName, onDone }
           className="rounded-lg border px-3 py-2 text-[13px] bg-transparent" style={{ borderColor: 'var(--border)', color: 'var(--text)' }} />
         <div className="flex items-center gap-3 flex-wrap">
           <button onClick={() => void sharePasted()} disabled={!pasteLink.trim() || paste?.phase === 'busy'}
-            className="self-start px-3 py-1.5 rounded-lg text-[12.5px] font-semibold text-white disabled:opacity-50" style={{ background: FB }}>
+            className="self-start px-3 py-1.5 rounded-lg text-[13px] font-semibold text-white disabled:opacity-50" style={{ background: FB }}>
             Share on my Page
           </button>
           {status(paste)}

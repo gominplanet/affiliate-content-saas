@@ -137,7 +137,7 @@ export default function IndexingHelp({ property, posts, blogUrl }: { property: s
             <button onClick={() => setOpenReason(openReason === guide.label ? null : guide.label)} className="w-full flex items-center gap-2 px-3 py-2 text-left">
               <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: TONE[guide.severity].dot }} />
               <span className="text-[13px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] flex-1">{guide.label}</span>
-              <span className="text-[10px] font-semibold uppercase tracking-wide" style={{ color: TONE[guide.severity].dot }}>{TONE[guide.severity].word}</span>
+              <span className="text-[10px] font-semibold " style={{ color: TONE[guide.severity].dot }}>{TONE[guide.severity].word}</span>
               <span className="text-[13px] font-semibold tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] w-8 text-right">{ps.length}</span>
               <ChevronDown size={14} className={`text-[#86868b] transition-transform ${openReason === guide.label ? 'rotate-180' : ''}`} />
             </button>

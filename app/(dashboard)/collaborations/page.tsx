@@ -394,7 +394,7 @@ export default function CollaborationsPage() {
             being able to ping a creator on WhatsApp / WeChat / Lark
             instead of waiting for an email reply — especially overseas
             brands, which is most of Amazon's seller pool. All optional. */}
-        <p className="mt-5 mb-2 text-[11px] font-semibold uppercase tracking-wider text-[#86868b] dark:text-[#8e8e93]">Other ways brands can reach you <span className="font-normal text-[10px] normal-case tracking-normal">(optional, saved to your profile)</span></p>
+        <p className="mt-5 mb-2 text-[11px] font-semibold text-[#86868b] dark:text-[#8e8e93]">Other ways brands can reach you <span className="font-normal text-[10px] normal-case tracking-normal">(optional, saved to your profile)</span></p>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label className={lbl}>WhatsApp</label>
@@ -564,7 +564,7 @@ export default function CollaborationsPage() {
       {(subject || emailBody) && (
         <div data-tour="co-email" className="card p-5 mb-6 max-w-3xl">
           <div className="flex items-center justify-between mb-2">
-            <p className="text-[10px] font-semibold text-[#86868b] dark:text-[#8e8e93] uppercase tracking-wide">Subject</p>
+            <p className="text-[10px] font-semibold text-[#86868b] dark:text-[#8e8e93] ">Subject</p>
             <button
               onClick={() => copyText(subject, 'subject')}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-[#1c1c1e] border border-gray-200 dark:border-white/10 text-[#1d1d1f] dark:text-[#f5f5f7] hover:border-gray-300 transition-colors"
@@ -578,7 +578,7 @@ export default function CollaborationsPage() {
             className="w-full text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] border border-gray-200 dark:border-white/10 rounded-lg px-3 py-2 mb-4 focus:outline-none focus:border-[#7C3AED]/50"
           />
           <div className="flex items-center justify-between mb-2">
-            <p className="text-[10px] font-semibold text-[#86868b] dark:text-[#8e8e93] uppercase tracking-wide">Body</p>
+            <p className="text-[10px] font-semibold text-[#86868b] dark:text-[#8e8e93] ">Body</p>
             <button
               onClick={() => copyText(emailBody, 'body')}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-[#1c1c1e] border border-gray-200 dark:border-white/10 text-[#1d1d1f] dark:text-[#f5f5f7] hover:border-gray-300 transition-colors"
@@ -599,7 +599,7 @@ export default function CollaborationsPage() {
       {history.length > 0 && (
         <div data-tour="co-history" className="max-w-3xl">
           <div className="flex items-center justify-between gap-3 mb-2">
-            <p className="text-xs font-semibold text-[#86868b] dark:text-[#8e8e93] uppercase tracking-wide">Past pitches</p>
+            <p className="text-xs font-semibold text-[#86868b] dark:text-[#8e8e93] ">Past pitches</p>
             <div className="flex items-center gap-3">
               <button
                 onClick={toggleSelectAll}

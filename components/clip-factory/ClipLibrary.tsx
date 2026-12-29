@@ -120,7 +120,7 @@ export default function ClipLibrary({ onUse, onClose }: {
                 <video src={c.renderedUrl || undefined} poster={c.videoThumbnail || undefined} preload="metadata" muted playsInline controls
                   className="w-full bg-black object-contain" style={{ aspectRatio: '9 / 16' }} />
                 <div className="p-2.5 flex flex-col gap-1.5 flex-1">
-                  <p className="text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] line-clamp-2">{c.hook || c.videoTitle || 'Clip'}</p>
+                  <p className="text-[13px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] line-clamp-2">{c.hook || c.videoTitle || 'Clip'}</p>
                   {c.videoTitle && c.hook && <p className="text-[11px] text-[#86868b] line-clamp-1" title={c.videoTitle}>From: {c.videoTitle}</p>}
                   <p className="text-[11px] text-[#86868b] tabular-nums">{len(c)} · made {when(c.renderedAt)}</p>
                   <p className="text-[11px]">
@@ -133,7 +133,7 @@ export default function ClipLibrary({ onUse, onClose }: {
                     <button onClick={() => onUse(c)} className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[12px] font-semibold text-white" style={{ backgroundColor: PURPLE }}>
                       Use this clip
                     </button>
-                    {c.renderedUrl && <a href={c.renderedUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#86868b] hover:text-[#7C3AED]" title="Open the file to watch or save it"><ExternalLink size={11} /> File</a>}
+                    {c.renderedUrl && <a href={c.renderedUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#86868b] hover:text-[#7C3AED]" title="Open the file to watch or save it"><ExternalLink size={11} /> File</a>}
                     <button onClick={() => void remove(c)} disabled={removing === c.id} className="ml-auto text-[#86868b] hover:text-[#ff3b30] disabled:opacity-50" title="Remove from your clips. A posted clip stays posted.">
                       {removing === c.id ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
                     </button>
@@ -150,7 +150,7 @@ export default function ClipLibrary({ onUse, onClose }: {
             <button onClick={() => void (async () => { for (const c of gone) await remove(c, true); toast.success('Cleared from the list.') })()} className="font-semibold underline" style={{ color: PURPLE }}>Clear {gone.length === 1 ? 'it' : 'them'} from the list</button>
           </div>
         )}
-        {capped && <p className="mt-3 text-[11.5px] text-[#86868b]">Showing your newest 200 clips.</p>}
+        {capped && <p className="mt-3 text-[12px] text-[#86868b]">Showing your newest 200 clips.</p>}
       </>)}
     </div>
   )

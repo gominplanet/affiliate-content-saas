@@ -183,7 +183,7 @@ export default function OutreachProfileCard({ defaultOpen = false }: { defaultOp
               </div>
 
               <div className="pt-1">
-                <p className="text-[11px] font-semibold uppercase tracking-wide mb-2" style={{ color: 'var(--text-faint)' }}>Sample shipping (sent as its own message when you request a sample)</p>
+                <p className="text-[11px] font-semibold mb-2" style={{ color: 'var(--text-faint)' }}>Sample shipping (sent as its own message when you request a sample)</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div><label className={label} style={labelStyle}>Ship-to NAME (exact)</label><input value={p.shipName} onChange={e => set('shipName', e.target.value)} placeholder="FULL NAME - STM" className={inputCls} style={inputStyle} /></div>
                   <div><label className={label} style={labelStyle}>Phone</label><input value={p.phone} onChange={e => set('phone', e.target.value)} placeholder="(305) …" className={inputCls} style={inputStyle} /></div>

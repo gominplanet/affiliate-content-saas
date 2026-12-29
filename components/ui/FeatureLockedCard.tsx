@@ -105,13 +105,13 @@ export default function FeatureLockedCard({
               {feature}
             </h2>
             <span
-              className="text-[10px] font-bold uppercase tracking-[0.1em] px-2 py-0.5 rounded-full"
+              className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
               style={{ backgroundColor: `${tierAccent}26`, color: tierAccent }}
             >
               {tierLabel} feature
             </span>
           </div>
-          <p className="text-[13.5px] leading-relaxed" style={{ color: 'var(--text-soft)' }}>
+          <p className="text-[13px] leading-relaxed" style={{ color: 'var(--text-soft)' }}>
             {description}
           </p>
         </div>
@@ -136,7 +136,7 @@ export default function FeatureLockedCard({
 
       {/* Footer: CTA + currently-on hint */}
       <div className="mt-6 pt-5 border-t flex items-center justify-between gap-4 flex-wrap" style={{ borderColor: 'var(--border)' }}>
-        <p className="text-[11.5px]" style={{ color: 'var(--text-faint)' }}>
+        <p className="text-[12px]" style={{ color: 'var(--text-faint)' }}>
           You're on the <span className="font-semibold" style={{ color: 'var(--text-soft)' }}>{currentTierLabel}</span>{currentTier === 'trial' ? '' : ' plan'}.
         </p>
         <Link

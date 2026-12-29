@@ -175,7 +175,7 @@ function ScheduleDayCalendar({ selectedYmd, onPickDay }: { selectedYmd: string; 
     <div className="rounded-lg border p-2.5 mb-2" style={{ borderColor: 'var(--border-bright, rgba(255,255,255,0.14))' }}>
       <div className="flex items-center justify-between mb-1.5 px-1">
         <button type="button" onClick={() => shift(-1)} className="w-6 h-6 grid place-items-center rounded hover:bg-white/10" style={{ color: 'var(--text, #F5F5F7)' }}><ChevronLeft size={15} /></button>
-        <span className="text-[12.5px] font-semibold" style={{ color: 'var(--text, #F5F5F7)' }}>{monthLabel}</span>
+        <span className="text-[13px] font-semibold" style={{ color: 'var(--text, #F5F5F7)' }}>{monthLabel}</span>
         <button type="button" onClick={() => shift(1)} className="w-6 h-6 grid place-items-center rounded hover:bg-white/10" style={{ color: 'var(--text, #F5F5F7)' }}><ChevronRight size={15} /></button>
       </div>
       <div className="grid grid-cols-7 gap-0.5 text-center">
@@ -211,7 +211,7 @@ function ScheduleDayCalendar({ selectedYmd, onPickDay }: { selectedYmd: string; 
           )
         })}
       </div>
-      <p className="text-[10.5px] mt-1.5 px-1 flex items-center gap-1.5" style={{ color: 'var(--text-faint, rgba(255,255,255,0.5))' }}>
+      <p className="text-[11px] mt-1.5 px-1 flex items-center gap-1.5" style={{ color: 'var(--text-faint, rgba(255,255,255,0.5))' }}>
         <span className="w-1.5 h-1.5 rounded-full inline-block" style={{ background: '#eab308' }} /> days with a post already scheduled
       </p>
     </div>
@@ -506,7 +506,7 @@ export default function ScheduleModal({
         <div className="p-5 space-y-5 flex-1 overflow-y-auto min-h-0">
           {/* Video title — context */}
           <div>
-            <p className="text-[11px] uppercase tracking-wider mb-1" style={{ color: 'var(--text-faint, rgba(255,255,255,0.5))' }}>
+            <p className="text-[11px] mb-1" style={{ color: 'var(--text-faint, rgba(255,255,255,0.5))' }}>
               Source video
             </p>
             <p className="text-sm font-medium truncate">{videoTitle}</p>
@@ -519,7 +519,7 @@ export default function ScheduleModal({
               Skipped in cascade-only mode (the post already exists). */}
           {!cascadeOnly && (onIncludeImagesChange || optionsSlot) && (
             <div className="rounded-lg border p-3 space-y-2.5" style={{ borderColor: 'var(--border, rgba(255,255,255,0.08))', backgroundColor: 'var(--surface, rgba(255,255,255,0.03))' }}>
-              <p className="text-[11px] uppercase tracking-wider" style={{ color: 'var(--text-faint, rgba(255,255,255,0.5))' }}>Post options</p>
+              <p className="text-[11px] " style={{ color: 'var(--text-faint, rgba(255,255,255,0.5))' }}>Post options</p>
               {onIncludeImagesChange && (
                 <label className="flex items-center gap-2 cursor-pointer select-none">
                   <input

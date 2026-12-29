@@ -16,7 +16,7 @@ export default function OutreachProfileModal({ onClose }: { onClose: () => void 
     <div className="fixed inset-0 z-[10000] flex items-start justify-center p-4 overflow-y-auto" style={{ background: 'rgba(0,0,0,0.55)' }} onClick={onClose}>
       <div className="w-full max-w-lg my-8" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-2">
-          <h2 className="text-[15px] font-bold text-white drop-shadow">Edit your brand message</h2>
+          <h2 className="text-[15px] font-semibold text-white drop-shadow">Edit your brand message</h2>
           <button onClick={onClose} aria-label="Close" className="p-1.5 rounded-md bg-white/10 hover:bg-white/20 text-white"><X size={18} /></button>
         </div>
         <p className="text-[12px] text-white/80 mb-3 max-w-prose">

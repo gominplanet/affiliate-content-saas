@@ -1349,7 +1349,7 @@ const VideoCard = memo(function VideoCardImpl({
               accept + message the brand. */}
           {hasCampaign && (
             <span
-              className="inline-flex items-center gap-1 text-[10px] font-bold rounded-full px-2 py-0.5"
+              className="inline-flex items-center gap-1 text-[10px] font-semibold rounded-full px-2 py-0.5"
               style={{ background: 'rgba(52,199,89,0.15)', color: '#1f8a3a', border: '1px solid rgba(52,199,89,0.4)' }}
               title="This product has a live Amazon Creator Connections campaign. Open Share with brand to accept it and message the brand."
             >
@@ -1383,7 +1383,7 @@ const VideoCard = memo(function VideoCardImpl({
             if (!chans.length) return null
             return (
               <span
-                className="inline-flex items-center gap-1 text-[10px] font-bold rounded-full px-2 py-0.5"
+                className="inline-flex items-center gap-1 text-[10px] font-semibold rounded-full px-2 py-0.5"
                 style={{ background: 'rgba(10,132,255,0.14)', color: '#0a6fd6', border: '1px solid rgba(10,132,255,0.35)' }}
                 title={`This post is live on ${chans.join(', ')}.`}
               >
@@ -1490,7 +1490,7 @@ const VideoCard = memo(function VideoCardImpl({
                 >
                   <Sparkles size={12} />
                   {post ? 'Publish to all' : 'Generate + publish all'}
-                  <span className="ml-1 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-yellow-300 text-[#1d1d1f]">Pro</span>
+                  <span className="ml-1 px-1.5 py-0.5 rounded text-[9px] font-semibold bg-yellow-300 text-[#1d1d1f]">Pro</span>
                 </Link>
               ))}
               {/* Schedule — opens the ScheduleModal in one of two modes:
@@ -1556,7 +1556,7 @@ const VideoCard = memo(function VideoCardImpl({
                  brand-new row isn't buried under every setting at once. */}
           {video.is_vertical !== true && (post || isScheduledPending || genPanelOpen) && (
           <div className="pt-3 mt-1 border-t border-black/[0.06] dark:border-white/[0.07]">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-[#86868b] dark:text-[#8e8e93] mb-2">{(!post && genPanelOpen) ? 'Set up your post' : 'Post settings & tools'}</p>
+          <p className="text-[10px] font-semibold text-[#86868b] dark:text-[#8e8e93] mb-2">{(!post && genPanelOpen) ? 'Set up your post' : 'Post settings & tools'}</p>
           {(!post && genPanelOpen) && (
             <p className="text-[11px] text-[#86868b] dark:text-[#8e8e93] -mt-1 mb-2.5">
               Everything below <span className="font-semibold text-[#7C3AED]">Generate post</span> is optional. Hit Generate post and we handle the rest.
@@ -1661,7 +1661,7 @@ const VideoCard = memo(function VideoCardImpl({
               const burnerLocked = userTier !== 'pro' && userTier !== 'admin'
               return (
                 <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-[#86868b] dark:text-[#8e8e93] mr-1">Post Short to</span>
+                  <span className="text-[10px] font-semibold text-[#86868b] dark:text-[#8e8e93] mr-1">Post Short to</span>
                   {tiktokConnected && (
                     <SocialPill
                       brand="#000000"
@@ -1699,7 +1699,7 @@ const VideoCard = memo(function VideoCardImpl({
               AND a post exists AND at least one social is connected. */}
           {video.is_vertical !== true && post && (fbConnected || pinterestConnected || threadsConnected || linkedInConnected || twitterConnected || blueskyConnected || telegramConnected) && (
             <div className="flex items-center gap-1.5 flex-wrap pt-3 mt-1 border-t border-black/[0.06] dark:border-white/[0.07]">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-[#86868b] dark:text-[#8e8e93] mr-1 w-full">Publish to</span>
+              <span className="text-[10px] font-semibold text-[#86868b] dark:text-[#8e8e93] mr-1 w-full">Publish to</span>
               {fbConnected && (
                 <SocialPill
                   brand="#1877F2"
@@ -2105,7 +2105,7 @@ const VideoCard = memo(function VideoCardImpl({
             <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#1c1c1e] p-5 shadow-xl border border-gray-200 dark:border-white/10" onClick={e => e.stopPropagation()}>
               <h3 className="text-base font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">{post ? 'Publish to all' : 'Generate & publish to all'}</h3>
               <p className="text-[12px] text-[#86868b] dark:text-[#8e8e93] mt-0.5 mb-3">{post ? 'Choose where this post goes and any per-platform options.' : 'We’ll generate the blog post, then publish it everywhere you pick below.'}</p>
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-[#86868b] mb-1.5">Platforms</p>
+              <p className="text-[11px] font-semibold text-[#86868b] mb-1.5">Platforms</p>
               <div className="space-y-1.5 mb-3">
                 {platforms.map(p => (
                   <label key={p.key} className="flex items-center gap-2.5 p-2 rounded-lg border border-gray-200 dark:border-white/10 cursor-pointer">
@@ -2343,7 +2343,7 @@ function ScheduledList({
             title={indent ? 'Child of the parent above. Fires after the parent publishes' : undefined}
           >
             <div
-              className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 text-white text-xs font-bold"
+              className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 text-white text-xs font-semibold"
               style={{ background: meta.color }}
             >
               {meta.label.charAt(0)}
@@ -2353,7 +2353,7 @@ function ScheduledList({
                 <span className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
                   {item.kind === 'blog_publish' ? 'Publish to WordPress' : meta.label}
                 </span>
-                <span className={`text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full ${pill.bg} ${pill.fg}`}>
+                <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${pill.bg} ${pill.fg}`}>
                   {pill.label}
                 </span>
                 <span className="text-[11px] text-[#86868b] dark:text-[#8e8e93]" title={item.status === 'pending' && item.platform === 'instagram' ? IG_SPREAD_WORDS : undefined}>
@@ -4526,8 +4526,8 @@ export default function ContentPage() {
           <header className="relative rounded-[22px] border p-6 sm:p-8 mb-4 flex flex-wrap items-center gap-6" style={{ background: 'var(--surface)', borderColor: 'var(--border-2)' }}>
             <div className="absolute top-4 right-4 z-10"><ContentGuide /></div>
             <div className="flex-[1_1_380px] min-w-0 flex flex-col gap-3">
-              <p className="text-[12.5px] font-bold uppercase tracking-[0.08em]" style={{ color: headSection?.color ?? 'var(--text-3)' }}>{isSocialTab ? 'Share' : 'Blog'}</p>
-              <h1 className="text-[32px] sm:text-[42px] font-extrabold leading-[1.05]">{isSocialTab ? 'Social Push' : 'Blog posts'}</h1>
+              <p className="text-[13px] font-semibold " style={{ color: headSection?.color ?? 'var(--text-3)' }}>{isSocialTab ? 'Share' : 'Blog'}</p>
+              <h1 className="text-[32px] sm:text-[42px] font-semibold leading-[1.05]">{isSocialTab ? 'Social Push' : 'Blog posts'}</h1>
               <p className="text-[16px] leading-relaxed max-w-[580px]" style={{ color: 'var(--text-2)' }}>
                 {isSocialTab
                   ? 'Every post on your blog, ready to send to your social accounts: Facebook, Instagram, Pinterest, X, LinkedIn, Threads, Bluesky and Telegram. Now or on a schedule.'
@@ -4536,17 +4536,17 @@ export default function ContentPage() {
               <div className="mt-1 flex flex-wrap gap-2.5">
                 {isSocialTab ? (
                   <button type="button" onClick={() => refreshActiveTabRef.current()} disabled={anyLoading || syncing}
-                    className="inline-flex items-center gap-2 rounded-full px-5 py-3 text-[15px] font-extrabold text-white transition-colors bg-[color:var(--accent)] hover:bg-[rgb(var(--brand-strong-rgb))] disabled:opacity-60">
+                    className="inline-flex items-center gap-2 rounded-full px-5 py-3 text-[15px] font-semibold text-white transition-colors bg-[color:var(--accent)] hover:bg-[rgb(var(--brand-strong-rgb))] disabled:opacity-60">
                     <RefreshCw size={16} className={anyLoading ? 'animate-spin' : ''} /> {anyLoading ? 'Refreshing…' : activeTab === 'scheduled' ? 'Refresh the queue' : 'Refresh your posts'}
                   </button>
                 ) : (
                   <>
                     <button type="button" data-tour="ct-sync" onClick={() => syncVideos()} disabled={syncing} title="Pull your latest YouTube videos into this blog"
-                      className="inline-flex items-center gap-2 rounded-full px-5 py-3 text-[15px] font-extrabold text-white transition-colors bg-[color:var(--accent)] hover:bg-[rgb(var(--brand-strong-rgb))] disabled:opacity-60">
+                      className="inline-flex items-center gap-2 rounded-full px-5 py-3 text-[15px] font-semibold text-white transition-colors bg-[color:var(--accent)] hover:bg-[rgb(var(--brand-strong-rgb))] disabled:opacity-60">
                       <RefreshCw size={16} className={syncing ? 'animate-spin' : ''} /> {syncing ? `Pulling${syncProgress ? ` ${syncProgress.pulled}` : ''}…` : 'Sync videos from YouTube'}
                     </button>
                     <button type="button" onClick={() => setFromLinkOpen(true)} title="No video? Create a post from a product link or ASIN. MVP researches, writes and publishes it."
-                      className="inline-flex items-center gap-2 rounded-full border-[1.5px] px-5 py-3 text-[15px] font-bold transition-colors hover:border-[color:var(--accent)]" style={{ borderColor: 'var(--border-2)', color: 'var(--text)' }}>
+                      className="inline-flex items-center gap-2 rounded-full border-[1.5px] px-5 py-3 text-[15px] font-semibold transition-colors hover:border-[color:var(--accent)]" style={{ borderColor: 'var(--border-2)', color: 'var(--text)' }}>
                       <Sparkles size={16} /> New post from a link
                     </button>
                   </>
@@ -4556,23 +4556,23 @@ export default function ContentPage() {
                 <SitePicker value={siteId} onChange={setSiteId} compact />
                 {/* Counts only once read. */}
                 {!isSocialTab && !loading && (
-                  <span className="rounded-full px-3 py-1 text-[12.5px] font-bold" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: 'var(--accent-text)' }}>
+                  <span className="rounded-full px-3 py-1 text-[13px] font-semibold" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: 'var(--accent-text)' }}>
                     {horizontalVideos.length} {horizontalVideos.length === 1 ? 'video' : 'videos'}, {generatedCount} with a post
                   </span>
                 )}
                 {isSocialTab && postsLoaded && (
-                  <span className="rounded-full px-3 py-1 text-[12.5px] font-bold" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: 'var(--accent-text)' }}>
+                  <span className="rounded-full px-3 py-1 text-[13px] font-semibold" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: 'var(--accent-text)' }}>
                     {allBlogPosts.length} {allBlogPosts.length === 1 ? 'post' : 'posts'} live
                   </span>
                 )}
                 {isSocialTab && pendingScheduled !== null && (
-                  <span className="rounded-full px-3 py-1 text-[12.5px] font-bold" style={{ background: 'var(--surface-2)', color: 'var(--text-2)' }}>
+                  <span className="rounded-full px-3 py-1 text-[13px] font-semibold" style={{ background: 'var(--surface-2)', color: 'var(--text-2)' }}>
                     {pendingScheduled} scheduled
                   </span>
                 )}
                 {!isSocialTab && (
                   <button type="button" onClick={() => refreshActiveTabRef.current()} disabled={anyLoading || syncing}
-                    className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12.5px] font-bold disabled:opacity-50" style={{ background: 'var(--surface-2)', color: 'var(--text-2)' }}>
+                    className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[13px] font-semibold disabled:opacity-50" style={{ background: 'var(--surface-2)', color: 'var(--text-2)' }}>
                     <RefreshCw size={12} className={anyLoading ? 'animate-spin' : ''} /> {anyLoading ? 'Refreshing…' : 'Refresh'}
                   </button>
                 )}
@@ -4590,8 +4590,8 @@ export default function ContentPage() {
                 ['Share it', 'Send it to your social accounts from Blog to Social, now or scheduled.'],
               ].map(([t, d], i) => (
                 <div key={t} className="flex items-start gap-3 rounded-2xl border p-4" style={{ background: 'var(--surface)', borderColor: 'var(--border-2)' }}>
-                  <span className="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-white font-extrabold" style={{ background: 'var(--accent)', fontFamily: 'var(--font-sora), sans-serif' }}>{i + 1}</span>
-                  <span><span className="block font-extrabold">{t}</span><span className="block text-[13.5px]" style={{ color: 'var(--text-3)' }}>{d}</span></span>
+                  <span className="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-white font-semibold" style={{ background: 'var(--accent)', fontFamily: 'var(--font-sora), sans-serif' }}>{i + 1}</span>
+                  <span><span className="block font-semibold">{t}</span><span className="block text-[13px]" style={{ color: 'var(--text-3)' }}>{d}</span></span>
                 </div>
               ))}
             </section>
@@ -4645,7 +4645,7 @@ export default function ContentPage() {
           the hero (Refresh lives up in the header next to the site picker).
           Grouped by colour: create (violet), fix (amber/rose), settings
           (blue/violet), data (green). */}
-      {teal && <h2 className="text-[20px] font-extrabold mb-3">Tools and settings</h2>}
+      {teal && <h2 className="text-[20px] font-semibold mb-3">Tools and settings</h2>}
       <div data-tour="ct-tools" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-6">
         <ToolButton tint="violet" icon={<Sparkles size={18} />} label="New post from a link" desc="Product link or ASIN → live post"
           onClick={() => setFromLinkOpen(true)}
@@ -4731,14 +4731,14 @@ export default function ContentPage() {
                   if (key === 'posts' && !postsLoading) loadWpPosts()
                   if (key === 'scheduled' && !scheduledLoading) loadScheduled()
                 }}
-                className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] px-4 py-2 text-[14px] font-bold transition-colors hover:border-[color:var(--accent)]"
+                className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] px-4 py-2 text-[14px] font-semibold transition-colors hover:border-[color:var(--accent)]"
                 style={on ? { background: 'var(--accent)', borderColor: 'var(--accent)', color: '#fff' } : { borderColor: 'var(--border-2)', background: 'var(--surface)', color: 'var(--text)' }}>
                 {icon} {label}{count !== null && <span className="tabular-nums" style={{ opacity: on ? 0.9 : 0.6 }}>{count}</span>}
               </button>
             )
           })}
           <a href="/instagram-burner" title="Turn your Shorts into Reels and TikToks in the Shop Burner"
-            className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-dashed px-4 py-2 text-[14px] font-bold transition-colors hover:border-[color:var(--accent)]" style={{ borderColor: 'var(--border-2)', color: 'var(--text-2)' }}>
+            className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-dashed px-4 py-2 text-[14px] font-semibold transition-colors hover:border-[color:var(--accent)]" style={{ borderColor: 'var(--border-2)', color: 'var(--text-2)' }}>
             <FileText size={14} /> Shorts to Social <ExternalLink size={12} />
           </a>
         </div>
@@ -5076,7 +5076,7 @@ export default function ContentPage() {
                     if (sc === undefined) return null
                     const col = sc >= 80 ? '#34c759' : sc >= 60 ? '#ff9500' : '#ff3b30'
                     return (
-                      <Link href="/seo" title="Open the SEO hub" className="text-[10px] font-bold px-1.5 py-0.5 rounded" style={{ color: col, background: `${col}1a` }}>
+                      <Link href="/seo" title="Open the SEO hub" className="text-[10px] font-semibold px-1.5 py-0.5 rounded" style={{ color: col, background: `${col}1a` }}>
                         SEO {sc}
                       </Link>
                     )
@@ -5092,7 +5092,7 @@ export default function ContentPage() {
                   if (!chans.length) return null
                   return (
                     <span
-                      className="inline-flex flex-wrap items-center gap-1 mt-1.5 text-[10px] font-bold rounded-full px-2 py-0.5"
+                      className="inline-flex flex-wrap items-center gap-1 mt-1.5 text-[10px] font-semibold rounded-full px-2 py-0.5"
                       style={{ background: 'rgba(10,132,255,0.14)', color: '#0a6fd6', border: '1px solid rgba(10,132,255,0.35)' }}
                       title={`This post is live on ${chans.join(', ')}.`}
                     >
@@ -5382,7 +5382,7 @@ export default function ContentPage() {
                         <div className="absolute top-full mt-1 right-0 z-30 bg-white dark:bg-[#1c1c1e] border border-gray-200 dark:border-white/10 rounded-lg shadow-xl max-h-[300px] overflow-y-auto w-56">
                           {brandNiches.length > 0 && (
                             <div className="border-b border-gray-100 dark:border-white/10 py-1">
-                              <p className="text-[10px] font-semibold uppercase tracking-wider text-[#86868b] px-3 py-1.5">Your brand niches</p>
+                              <p className="text-[10px] font-semibold text-[#86868b] px-3 py-1.5">Your brand niches</p>
                               {brandNiches.map(c => (
                                 <button key={c} onClick={() => bulkSetCategory(c)} className="block w-full text-left px-3 py-1.5 text-xs text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-gray-50 dark:hover:bg-white/5">{c}</button>
                               ))}
@@ -5390,14 +5390,14 @@ export default function ContentPage() {
                           )}
                           {customCategories.length > 0 && (
                             <div className="border-b border-gray-100 dark:border-white/10 py-1">
-                              <p className="text-[10px] font-semibold uppercase tracking-wider text-[#86868b] px-3 py-1.5">Custom</p>
+                              <p className="text-[10px] font-semibold text-[#86868b] px-3 py-1.5">Custom</p>
                               {customCategories.map(c => (
                                 <button key={c} onClick={() => bulkSetCategory(c)} className="block w-full text-left px-3 py-1.5 text-xs text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-gray-50 dark:hover:bg-white/5">{c}</button>
                               ))}
                             </div>
                           )}
                           <div className="py-1">
-                            <p className="text-[10px] font-semibold uppercase tracking-wider text-[#86868b] px-3 py-1.5">Other</p>
+                            <p className="text-[10px] font-semibold text-[#86868b] px-3 py-1.5">Other</p>
                             {ALL_CATEGORIES.filter(c => !brandNiches.includes(c) && !customCategories.includes(c)).map(c => (
                               <button key={c} onClick={() => bulkSetCategory(c)} className="block w-full text-left px-3 py-1.5 text-xs text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-gray-50 dark:hover:bg-white/5">{c}</button>
                             ))}
@@ -5828,9 +5828,9 @@ function ToolButton({ tint, icon, label, desc, onClick, loading, disabled, title
         {loading ? <Loader2 size={19} className="animate-spin" /> : icon}
       </span>
       <span className="flex flex-col leading-tight min-w-0">
-        <span className="text-[14px] font-bold truncate flex items-center gap-1.5" style={{ color: 'var(--text)' }}>
+        <span className="text-[14px] font-semibold truncate flex items-center gap-1.5" style={{ color: 'var(--text)' }}>
           {label}
-          {active && <span className="text-[9px] font-bold px-1.5 py-[1px] rounded-full flex-shrink-0" style={{ background: '#16a34a', color: '#fff', letterSpacing: '0.03em' }}>ON</span>}
+          {active && <span className="text-[9px] font-semibold px-1.5 py-[1px] rounded-full flex-shrink-0" style={{ background: '#16a34a', color: '#fff', letterSpacing: '0.03em' }}>ON</span>}
         </span>
         <span className="text-[12px] truncate" style={{ color: active ? '#16a34a' : 'var(--text-faint)' }}>{active ? 'On: auto-publishing' : desc}</span>
       </span>

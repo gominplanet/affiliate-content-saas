@@ -79,7 +79,7 @@ export function PostUpdates() {
   if (!allowed) return null
   if (needsMigration) {
     return (
-      <div className="rounded-xl border px-4 py-2.5 mb-4 text-[12.5px]" style={{ borderColor: 'var(--border)', background: 'var(--surface)', color: 'var(--text-soft)' }}>
+      <div className="rounded-xl border px-4 py-2.5 mb-4 text-[13px]" style={{ borderColor: 'var(--border)', background: 'var(--surface)', color: 'var(--text-soft)' }}>
         Post updates need migration 384 before they can show which reviews are due.
       </div>
     )
@@ -128,18 +128,18 @@ export function PostUpdates() {
                 />
                 <div className="flex flex-wrap gap-2 mt-2">
                   <button onClick={() => act(current, 'update')} disabled={busy === current.id || (notes[current.id] || '').trim().length < 15}
-                    className="inline-flex items-center h-8 px-3 rounded-lg text-[12.5px] font-medium text-white disabled:opacity-50"
+                    className="inline-flex items-center h-8 px-3 rounded-lg text-[13px] font-medium text-white disabled:opacity-50"
                     style={{ background: 'var(--accent)' }}>
                     {busy === current.id ? 'Updating…' : 'Add to post'}
                   </button>
                   <button onClick={() => act(current, 'snooze')} disabled={busy === current.id}
-                    className="inline-flex items-center h-8 px-3 rounded-lg border text-[12.5px] font-medium disabled:opacity-50"
+                    className="inline-flex items-center h-8 px-3 rounded-lg border text-[13px] font-medium disabled:opacity-50"
                     style={{ borderColor: 'var(--border)', color: 'var(--text-soft)' }}>
                     Nothing new yet
                   </button>
                   {due.length > 1 && (
                     <button onClick={() => setIndex((i) => (i + 1) % due.length)} disabled={busy === current.id}
-                      className="inline-flex items-center h-8 px-3 rounded-lg text-[12.5px] font-medium disabled:opacity-50 ml-auto"
+                      className="inline-flex items-center h-8 px-3 rounded-lg text-[13px] font-medium disabled:opacity-50 ml-auto"
                       style={{ color: 'var(--text-soft)' }}>
                       Skip for now →
                     </button>
@@ -150,11 +150,11 @@ export function PostUpdates() {
           )}
           {recent.length > 0 && (
             <div className="mt-3">
-              <button type="button" onClick={() => setShowRecent((v) => !v)} className="text-[12.5px] font-semibold" style={{ color: 'var(--text)' }}>
+              <button type="button" onClick={() => setShowRecent((v) => !v)} className="text-[13px] font-semibold" style={{ color: 'var(--text)' }}>
                 {showRecent ? '▾' : '▸'} Updated in the last 60 days ({recent.length})
               </button>
               {showRecent && (
-                <ul className="text-[12.5px] flex flex-col gap-1 mt-1" style={{ color: 'var(--text-soft)' }}>
+                <ul className="text-[13px] flex flex-col gap-1 mt-1" style={{ color: 'var(--text-soft)' }}>
                   {recent.map((r) => (
                     <li key={r.id}>
                       {r.url ? <a href={r.url} target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:underline" style={{ color: 'var(--text)' }}>{r.title || 'Untitled post'}</a> : (r.title || 'Untitled post')}

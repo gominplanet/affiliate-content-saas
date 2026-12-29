@@ -1189,13 +1189,13 @@ export default function DashboardShellV2({
           <div className={cn('flex items-center', railCollapsed ? 'justify-center px-3 pt-5 pb-3' : 'justify-between px-4 pt-5 pb-4')}>
             <Link href="/dashboard" className="flex items-center gap-2.5" title="MVP Affiliate">
               <span
-                className="w-9 h-9 rounded-[10px] flex items-center justify-center text-white text-[15px] font-extrabold flex-shrink-0"
+                className="w-9 h-9 rounded-[10px] flex items-center justify-center text-white text-[15px] font-semibold flex-shrink-0"
                 style={{ background: 'var(--accent)', fontFamily: 'var(--font-sora), sans-serif' }}
               >
                 M
               </span>
               {!railCollapsed && (
-                <span className="text-[19px] font-extrabold tracking-tight leading-none" style={{ color: 'var(--text)', fontFamily: 'var(--font-sora), sans-serif' }}>
+                <span className="text-[19px] font-semibold tracking-tight leading-none" style={{ color: 'var(--text)', fontFamily: 'var(--font-sora), sans-serif' }}>
                   MVP <span className="font-semibold" style={{ color: 'var(--text-faint)' }}>Affiliate</span>
                 </span>
               )}
@@ -1233,7 +1233,7 @@ export default function DashboardShellV2({
         ) : (
           <div className="px-4 pt-5 pb-4 flex items-center justify-between">
             <Link href="/dashboard" className="flex items-center gap-2">
-              <span className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#7C3AED] to-[#C026D3] flex items-center justify-center font-bold text-white text-[14px]">M</span>
+              <span className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#7C3AED] to-[#C026D3] flex items-center justify-center font-semibold text-white text-[14px]">M</span>
               {!railCollapsed && (
                 <span className="font-semibold text-[15px] tracking-tight" style={{ color: 'var(--text)' }}>
                   MVP Affiliate
@@ -1330,7 +1330,7 @@ export default function DashboardShellV2({
                     <button
                       type="button"
                       onClick={() => toggleSection(group.label, !sectionOpen)}
-                      className={cn('w-full px-2.5 text-[11px] uppercase tracking-[0.14em] font-semibold flex items-center gap-1.5 hover:opacity-80 transition-opacity', sectionOpen && 'mb-1.5')}
+                      className={cn('w-full px-2.5 text-[11px] font-semibold flex items-center gap-1.5 hover:opacity-80 transition-opacity', sectionOpen && 'mb-1.5')}
                       style={{ color: headerAccent || 'var(--text-faint)' }}
                       aria-expanded={sectionOpen}
                       title={sectionOpen ? `Close ${group.label}` : `Open ${group.label}`}
@@ -1345,7 +1345,7 @@ export default function DashboardShellV2({
                     </button>
                   ) : (
                     <p
-                      className="px-2.5 mb-1.5 text-[11px] uppercase tracking-[0.14em] font-semibold flex items-center gap-1.5"
+                      className="px-2.5 mb-1.5 text-[11px] font-semibold flex items-center gap-1.5"
                       style={{ color: headerAccent || 'var(--text-faint)' }}
                     >
                       {headerIcon}
@@ -1359,7 +1359,7 @@ export default function DashboardShellV2({
                       <Fragment key={item.href + item.label}>
                         {!railCollapsed && item.subheading && (
                           <p
-                            className={cn('px-2.5 pb-0.5 text-[9.5px] uppercase tracking-[0.12em] font-semibold', idx > 0 && 'pt-2')}
+                            className={cn('px-2.5 pb-0.5 text-[10px] font-semibold', idx > 0 && 'pt-2')}
                             style={{ color: 'var(--text-faint)' }}
                           >
                             {item.subheading}
@@ -1410,7 +1410,7 @@ export default function DashboardShellV2({
 
           {/* A pin that could not be added, or saved on this browser only, is said. */}
           {!sectionNav && !railCollapsed && (favoritesNote || favoritesSavedTo === 'device') && (
-            <p className="px-2.5 text-[10.5px]" style={{ color: '#D97706' }}>
+            <p className="px-2.5 text-[11px]" style={{ color: '#D97706' }}>
               {favoritesNote || 'Pins are saved on this browser only for now, so they will not show on your other devices.'}
             </p>
           )}
@@ -1420,7 +1420,7 @@ export default function DashboardShellV2({
               (gated server-side via the `tier` prop). */}
           {isAdmin && !railCollapsed && (
             <div className="px-2.5">
-              <p className="mb-1.5 text-[10px] uppercase tracking-[0.15em] font-medium" style={{ color: 'var(--text-faint)' }}>
+              <p className="mb-1.5 text-[10px] font-medium" style={{ color: 'var(--text-faint)' }}>
                 Admin · view as
               </p>
               <select
@@ -1808,7 +1808,7 @@ function NavItem({ item, active, collapsed, tint, teal = false }: { item: NavIte
           it reads as on offer, not as broken or as already open. */}
       {!collapsed && item.locked && (
         <span
-          className="flex-shrink-0 inline-flex items-center gap-[3px] text-[9.5px] uppercase tracking-[0.06em] leading-none px-[5px] py-[3px] rounded-md font-bold"
+          className="flex-shrink-0 inline-flex items-center gap-[3px] text-[10px] leading-none px-[5px] py-[3px] rounded-md font-semibold"
           style={{ backgroundColor: active ? 'rgba(255,255,255,0.22)' : 'var(--surface-bright)', color: active ? 'var(--nav-active-text)' : 'var(--text-soft)' }}
         >
           <Lock size={9} aria-hidden="true" />Pro
@@ -1820,7 +1820,7 @@ function NavItem({ item, active, collapsed, tint, teal = false }: { item: NavIte
         // eye. Word badges (e.g. "Paused") stay subtle in the neutral style.
         typeof item.badge === 'number' ? (
           <span
-            className="text-[11px] tabular-nums min-w-[18px] h-[18px] px-1.5 rounded-full font-bold flex flex-shrink-0 items-center justify-center text-white"
+            className="text-[11px] tabular-nums min-w-[18px] h-[18px] px-1.5 rounded-full font-semibold flex flex-shrink-0 items-center justify-center text-white"
             style={{ backgroundColor: '#ff3b30' }}
           >
             {item.badge > 99 ? '99+' : item.badge}
@@ -1829,7 +1829,7 @@ function NavItem({ item, active, collapsed, tint, teal = false }: { item: NavIte
           // A small chip, so the title keeps the room: "NEW" took a third of
           // the row in 11px sentence case.
           <span
-            className="flex-shrink-0 text-[9.5px] uppercase tracking-[0.06em] leading-none px-[5px] py-[3px] rounded-md font-bold"
+            className="flex-shrink-0 text-[10px] leading-none px-[5px] py-[3px] rounded-md font-semibold"
             style={teal ? {
               // Orange, so what is new stands out from what is teal to press.
               backgroundColor: active ? 'rgba(255,255,255,0.22)' : 'var(--new-bg)',
@@ -1891,7 +1891,7 @@ function SectionStrip({ section, rows, onHub, itemActive }: { section: ShellSect
     <nav aria-label={section.label} className="mb-4 -mt-1 rounded-2xl px-3 py-2.5 flex flex-wrap items-center gap-2"
       style={{ background: section.tint || 'rgb(var(--brand-rgb) / 0.08)', border: `1px solid ${section.tint ? color : 'rgb(var(--brand-rgb) / 0.25)'}33` }}>
       <Link href={section.href} aria-current={onHub ? 'page' : undefined}
-        className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[12px] font-extrabold uppercase tracking-[0.08em] transition hover:brightness-[1.05]"
+        className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[12px] font-semibold transition hover:brightness-[1.05]"
         style={onHub ? { background: color, color: '#fff' } : { color }}>
         {section.icon}{section.label}
       </Link>
@@ -1899,11 +1899,11 @@ function SectionStrip({ section, rows, onHub, itemActive }: { section: ShellSect
         const on = !onHub && itemActive(it)
         return (
           <Link key={it.href + it.label} href={it.href} aria-current={on ? 'page' : undefined}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-1.5 text-[13.5px] font-bold transition hover:brightness-[1.04]"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-1.5 text-[13px] font-semibold transition hover:brightness-[1.04]"
             style={on ? { background: color, color: '#fff', border: `1px solid ${color}` } : { background: 'var(--surface)', color: 'var(--text)', border: '1px solid var(--border)' }}>
             {it.label}
             {it.locked && <Lock size={12} aria-label="Part of Pro" />}
-            {typeof it.badge === 'number' && it.badge > 0 && <span className="rounded-full px-1.5 text-[10px] font-bold text-white" style={{ backgroundColor: '#ff3b30' }}>{it.badge > 99 ? '99+' : it.badge}</span>}
+            {typeof it.badge === 'number' && it.badge > 0 && <span className="rounded-full px-1.5 text-[10px] font-semibold text-white" style={{ backgroundColor: '#ff3b30' }}>{it.badge > 99 ? '99+' : it.badge}</span>}
           </Link>
         )
       })}
@@ -1920,12 +1920,12 @@ function SectionTabs({ item, isActive, teal = false }: { item: NavItemDef; isAct
         const on = isActive(t.href)
         return (
           <Link key={t.href} href={t.href} aria-current={on ? 'page' : undefined}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border-[1.5px] px-4 py-2 text-[14px] font-bold transition-colors hover:border-[color:var(--accent)]"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border-[1.5px] px-4 py-2 text-[14px] font-semibold transition-colors hover:border-[color:var(--accent)]"
             style={on ? { background: 'var(--accent)', borderColor: 'var(--accent)', color: '#fff' } : { borderColor: 'var(--border)', background: 'var(--surface)', color: 'var(--text)' }}>
             {t.label}
             {t.locked && <Lock size={12} aria-label="Part of Pro" />}
             {typeof t.badge === 'number' && t.badge > 0 && (
-              <span className="rounded-full px-1.5 text-[10px] font-bold text-white" style={{ backgroundColor: '#ff3b30' }}>{t.badge}</span>
+              <span className="rounded-full px-1.5 text-[10px] font-semibold text-white" style={{ backgroundColor: '#ff3b30' }}>{t.badge}</span>
             )}
           </Link>
         )
@@ -1941,13 +1941,13 @@ function SectionTabs({ item, isActive, teal = false }: { item: NavItemDef; isAct
             key={t.href}
             href={t.href}
             aria-current={on ? 'page' : undefined}
-            className="-mb-px flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2.5 text-[13.5px] font-semibold transition-colors"
+            className="-mb-px flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2.5 text-[13px] font-semibold transition-colors"
             style={{ color: on ? 'var(--text)' : 'var(--text-faint)', borderColor: on ? 'var(--accent)' : 'transparent' }}
           >
             {t.label}
             {t.locked && <Lock size={12} aria-label="Part of Pro" />}
             {typeof t.badge === 'number' && t.badge > 0 && (
-              <span className="rounded-full px-1.5 text-[10px] font-bold text-white" style={{ backgroundColor: '#ff3b30' }}>{t.badge}</span>
+              <span className="rounded-full px-1.5 text-[10px] font-semibold text-white" style={{ backgroundColor: '#ff3b30' }}>{t.badge}</span>
             )}
           </Link>
         )

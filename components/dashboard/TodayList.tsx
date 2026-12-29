@@ -79,10 +79,10 @@ export default function TodayList() {
         <ul>
           {shown.map((it, i) => (
             <li key={`${it.kind}-${i}`} className="flex items-start gap-3 px-5 py-3 border-b last:border-b-0" style={{ borderColor: 'var(--border)' }}>
-              <span className="mt-0.5 flex-shrink-0 text-[10px] font-bold uppercase tracking-wider rounded px-1.5 py-0.5"
+              <span className="mt-0.5 flex-shrink-0 text-[10px] font-semibold rounded px-1.5 py-0.5"
                 style={{ color: TONE[it.tone].color, background: `${TONE[it.tone].color}1a` }}>{TONE[it.tone].label}</span>
               <div className="flex-1 min-w-0">
-                <p className="text-[13.5px] font-semibold leading-snug" style={{ color: 'var(--text)' }}>{it.title}</p>
+                <p className="text-[13px] font-semibold leading-snug" style={{ color: 'var(--text)' }}>{it.title}</p>
                 <p className="text-[12px] leading-snug mt-0.5" style={{ color: 'var(--text-faint)' }}>{it.detail}</p>
               </div>
               <Link href={it.href} className="flex-shrink-0 inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-[12px] font-semibold text-white hover:opacity-90"
@@ -95,7 +95,7 @@ export default function TodayList() {
       )}
 
       {items && items.length > SHOW_FIRST && (
-        <button onClick={() => setAll((v) => !v)} className="w-full px-5 py-2.5 text-[12.5px] font-semibold border-t text-[#7C3AED] hover:underline" style={{ borderColor: 'var(--border)' }}>
+        <button onClick={() => setAll((v) => !v)} className="w-full px-5 py-2.5 text-[13px] font-semibold border-t text-[#7C3AED] hover:underline" style={{ borderColor: 'var(--border)' }}>
           {all ? 'Show fewer' : `Show ${items.length - SHOW_FIRST} more`}
         </button>
       )}

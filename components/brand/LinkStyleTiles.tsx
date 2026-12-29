@@ -76,7 +76,7 @@ export default function LinkStyleTiles({
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <span className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">{name}</span>
                   {key === 'passport' && (
-                    <span className="text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-full"
+                    <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full"
                       style={{ background: 'rgba(52,199,89,0.18)', color: '#1f7a4d' }}>
                       Best free pick
                     </span>
@@ -120,7 +120,7 @@ export default function LinkStyleTiles({
         style={{ borderColor: 'rgb(var(--brand-rgb) / 0.35)', background: 'linear-gradient(135deg, rgb(var(--brand-rgb) / 0.08), rgba(52,199,89,0.04))' }}
       >
         <Globe size={15} style={{ color: 'var(--accent)' }} className="mt-0.5 flex-shrink-0" />
-        <span className="text-[11.5px] text-[#3a3a3c] dark:text-[#d2d2d7] leading-snug">
+        <span className="text-[12px] text-[#3a3a3c] dark:text-[#d2d2d7] leading-snug">
           <b className="text-[#1d1d1f] dark:text-[#f5f5f7]">Passport Links geo-routes your links free</b> on your plan, with no per-click fees.{' '}
           {selected === 'geniuslink'
             ? 'Keep Geniuslink if you use its choice pages or non-Amazon retailers. Otherwise, tap to switch to Passport.'

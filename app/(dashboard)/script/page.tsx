@@ -478,7 +478,7 @@ function UpsellCard({ usage }: { usage: UsageInfo }) {
     <div className="card p-6 mb-5 relative overflow-hidden">
       <div className="absolute inset-0 bg-gradient-to-br from-[#5856d6]/10 via-transparent to-[#7C3AED]/10 pointer-events-none" aria-hidden />
       <div className="relative">
-        <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#5856d6]/15 text-[#5856d6] text-[11px] font-semibold uppercase tracking-wide mb-3">
+        <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#5856d6]/15 text-[#5856d6] text-[11px] font-semibold mb-3">
           <Lock size={11} /> Pro feature
         </div>
         <h2 className="text-xl font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-2">Get film-ready scripts in your voice</h2>
@@ -564,7 +564,7 @@ function ScriptOutput({
         )}
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1 flex-wrap">
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wide" style={{ background: `${meta.accent}1f`, color: meta.accent }}>
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold " style={{ background: `${meta.accent}1f`, color: meta.accent }}>
               {meta.label}
             </span>
             <span className="inline-flex items-center gap-0.5 text-[11px] text-[#6e6e73]"><Clock size={11} /> {fmtDuration(script.totalDurationSec)}</span>
@@ -589,7 +589,7 @@ function ScriptOutput({
       {hasHooks && (
         <div className="mb-4">
           <div className="flex items-center justify-between mb-2">
-            <p className="text-[11px] uppercase tracking-wide text-[#5856d6] font-semibold flex items-center gap-1">
+            <p className="text-[11px] text-[#5856d6] font-semibold flex items-center gap-1">
               <Eye size={11} /> Pick your hook: 3 options
             </p>
             <p className="text-[10px] text-[#86868b]">Tap one to lock it in for filming.</p>
@@ -606,7 +606,7 @@ function ScriptOutput({
                   className={`text-left p-3 rounded-lg border-2 transition-all ${active ? 'border-[#5856d6] bg-[#5856d6]/5' : 'border-gray-200 dark:border-white/10 hover:border-[#5856d6]/40'}`}
                 >
                   <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-[10px] uppercase tracking-wide font-semibold text-[#5856d6]">{labels[i] || `Variant ${i + 1}`}</span>
+                    <span className="text-[10px] font-semibold text-[#5856d6]">{labels[i] || `Variant ${i + 1}`}</span>
                     {active && <CheckCircle size={11} className="text-[#5856d6]" />}
                   </div>
                   <p className="text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] leading-snug">{h}</p>
@@ -641,12 +641,12 @@ function ScriptOutput({
                 className="w-full flex items-center gap-2.5 p-3 bg-[#f5f5f7]/50 dark:bg-white/5 hover:bg-[#f5f5f7] dark:hover:bg-white/10 text-left"
                 aria-expanded={!isCollapsed}
               >
-                <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-[#1d1d1f] text-white text-[11px] font-bold flex-shrink-0">{idx + 1}</span>
+                <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-[#1d1d1f] text-white text-[11px] font-semibold flex-shrink-0">{idx + 1}</span>
                 <div className="flex-1 min-w-0 flex items-center gap-2 flex-wrap">
                   <p className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">{sec.label}</p>
                   {isScripted || isHook
-                    ? <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#5856d6]/12 text-[#5856d6] font-semibold uppercase tracking-wide">Scripted</span>
-                    : <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#34c759]/12 text-[#34c759] font-semibold uppercase tracking-wide">Improvised</span>
+                    ? <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#5856d6]/12 text-[#5856d6] font-semibold ">Scripted</span>
+                    : <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#34c759]/12 text-[#34c759] font-semibold ">Improvised</span>
                   }
                 </div>
                 <span className="text-[11px] text-[#86868b] flex-shrink-0">{fmtDuration(sec.durationSec)}</span>
@@ -657,7 +657,7 @@ function ScriptOutput({
                   {renderedScript && (
                     <div>
                       <div className="flex items-center justify-between mb-1.5">
-                        <p className="text-[10px] uppercase tracking-wide text-[#86868b] font-semibold flex items-center gap-1"><FileText size={10} /> Script (read off-camera)</p>
+                        <p className="text-[10px] text-[#86868b] font-semibold flex items-center gap-1"><FileText size={10} /> Script (read off-camera)</p>
                         <button
                           onClick={() => copy(renderedScript, `${sec.id}:script`)}
                           className="text-[10px] text-[#7C3AED] hover:underline flex items-center gap-0.5"
@@ -670,7 +670,7 @@ function ScriptOutput({
                   )}
                   {sec.talkingPoints && sec.talkingPoints.length > 0 && (
                     <div>
-                      <p className="text-[10px] uppercase tracking-wide text-[#86868b] font-semibold flex items-center gap-1 mb-1.5"><Lightbulb size={10} /> Talking points (improvise these)</p>
+                      <p className="text-[10px] text-[#86868b] font-semibold flex items-center gap-1 mb-1.5"><Lightbulb size={10} /> Talking points (improvise these)</p>
                       <ul className="flex flex-col gap-1">
                         {sec.talkingPoints.map((s, i) => (
                           <li key={i} className="flex items-start gap-1.5 text-[13px] text-[#3a3a3c] dark:text-[#d2d2d7]">
@@ -682,7 +682,7 @@ function ScriptOutput({
                   )}
                   {sec.shots?.length > 0 && (
                     <div>
-                      <p className="text-[10px] uppercase tracking-wide text-[#86868b] font-semibold flex items-center gap-1 mb-1.5"><Camera size={10} /> Shots</p>
+                      <p className="text-[10px] text-[#86868b] font-semibold flex items-center gap-1 mb-1.5"><Camera size={10} /> Shots</p>
                       <ul className="flex flex-col gap-1">
                         {sec.shots.map((s, i) => (
                           <li key={i} className="flex items-start gap-1.5 text-[13px] text-[#3a3a3c] dark:text-[#d2d2d7]">
@@ -695,7 +695,7 @@ function ScriptOutput({
                   {/* Legacy fields — only render if old row carries them. */}
                   {sec.bRoll && sec.bRoll.length > 0 && (
                     <div>
-                      <p className="text-[10px] uppercase tracking-wide text-[#86868b] font-semibold mb-1.5">B-roll (legacy)</p>
+                      <p className="text-[10px] text-[#86868b] font-semibold mb-1.5">B-roll (legacy)</p>
                       <ul className="flex flex-col gap-1">
                         {sec.bRoll.map((s, i) => <li key={i} className="text-[13px] text-[#3a3a3c] dark:text-[#d2d2d7]">• {s}</li>)}
                       </ul>
@@ -703,7 +703,7 @@ function ScriptOutput({
                   )}
                   {sec.tips && sec.tips.length > 0 && (
                     <div>
-                      <p className="text-[10px] uppercase tracking-wide text-[#86868b] font-semibold mb-1.5">Tips (legacy)</p>
+                      <p className="text-[10px] text-[#86868b] font-semibold mb-1.5">Tips (legacy)</p>
                       <ul className="flex flex-col gap-1">
                         {sec.tips.map((s, i) => <li key={i} className="text-[13px] text-[#3a3a3c] dark:text-[#d2d2d7]">→ {s}</li>)}
                       </ul>
@@ -736,16 +736,16 @@ function ScriptOutput({
           </div>
           <div className="p-4 flex flex-col gap-3">
             <div>
-              <p className="text-[10px] uppercase tracking-wide text-[#5856d6] font-semibold mb-1">Hook (first 3-5s)</p>
+              <p className="text-[10px] text-[#5856d6] font-semibold mb-1">Hook (first 3-5s)</p>
               <p className="text-sm text-[#1d1d1f] dark:text-[#f5f5f7] leading-relaxed">{script.shortCutdown.hook}</p>
             </div>
             <div>
-              <p className="text-[10px] uppercase tracking-wide text-[#86868b] font-semibold mb-1">Script</p>
+              <p className="text-[10px] text-[#86868b] font-semibold mb-1">Script</p>
               <p className="text-sm text-[#1d1d1f] dark:text-[#f5f5f7] leading-relaxed whitespace-pre-wrap">{script.shortCutdown.script}</p>
             </div>
             {script.shortCutdown.shots.length > 0 && (
               <div>
-                <p className="text-[10px] uppercase tracking-wide text-[#86868b] font-semibold mb-1 flex items-center gap-1"><Camera size={10} /> Shots</p>
+                <p className="text-[10px] text-[#86868b] font-semibold mb-1 flex items-center gap-1"><Camera size={10} /> Shots</p>
                 <ul className="flex flex-col gap-1">
                   {script.shortCutdown.shots.map((s, i) => (
                     <li key={i} className="text-[13px] text-[#3a3a3c] dark:text-[#d2d2d7]">• {s}</li>

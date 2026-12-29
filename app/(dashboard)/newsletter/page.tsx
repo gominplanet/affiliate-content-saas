@@ -625,7 +625,7 @@ function NewsletterTool() {
                 <Mail size={16} className="text-[#7C3AED]" />
               </div>
               <div>
-                <p className="text-xs text-[#86868b] dark:text-[#8e8e93] uppercase tracking-wide">Your audience</p>
+                <p className="text-xs text-[#86868b] dark:text-[#8e8e93] ">Your audience</p>
                 <p className="text-2xl font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">{counts.active.toLocaleString()} subscribers</p>
               </div>
             </div>
@@ -656,7 +656,7 @@ function NewsletterTool() {
           aria-pressed={!!settings?.enabled}
           title={settings?.enabled ? 'Click to turn the newsletter off' : 'Click to turn the newsletter on'}
         >
-          <p className="text-xs text-[#86868b] dark:text-[#8e8e93] uppercase tracking-wide mb-3">Newsletter status</p>
+          <p className="text-xs text-[#86868b] dark:text-[#8e8e93] mb-3">Newsletter status</p>
           <div className="flex items-center gap-3">
             <span
               className={`inline-block w-3.5 h-3.5 rounded-full flex-shrink-0 ${
@@ -824,7 +824,7 @@ function NewsletterTool() {
               CSS, same widths, same colours. If anything ever drifts here
               vs the production form, this is the place to keep in sync. */}
           <div>
-            <p className="text-[10px] uppercase tracking-wide text-[#86868b] dark:text-[#8e8e93] mb-2">Preview</p>
+            <p className="text-[10px] text-[#86868b] dark:text-[#8e8e93] mb-2">Preview</p>
             <NewsletterFormPreview
               senderName={settings?.sender_name || ''}
               title={ctaTitle}
@@ -1046,7 +1046,7 @@ function NewsletterTool() {
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs">
                     <thead>
-                      <tr className="text-left text-[10px] uppercase tracking-wide text-[#86868b] dark:text-[#8e8e93] border-b border-gray-200 dark:border-white/10">
+                      <tr className="text-left text-[10px] text-[#86868b] dark:text-[#8e8e93] border-b border-gray-200 dark:border-white/10">
                         <th className="font-medium px-3 py-2">Type</th>
                         <th className="font-medium px-3 py-2">Name</th>
                         <th className="font-medium px-3 py-2">Value</th>
@@ -1241,7 +1241,7 @@ function NewsletterTool() {
           <div className="overflow-x-auto -mx-5">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-left text-[11px] uppercase tracking-wide text-[#86868b] dark:text-[#8e8e93] border-b border-gray-200 dark:border-white/10">
+                <tr className="text-left text-[11px] text-[#86868b] dark:text-[#8e8e93] border-b border-gray-200 dark:border-white/10">
                   <th className="font-medium px-5 py-2">Email</th>
                   <th className="font-medium px-3 py-2">Status</th>
                   <th className="font-medium px-3 py-2">Joined</th>
@@ -1326,7 +1326,7 @@ function NewsletterTool() {
           <div className="overflow-x-auto -mx-5">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-left text-[11px] uppercase tracking-wide text-[#86868b] dark:text-[#8e8e93] border-b border-gray-200 dark:border-white/10">
+                <tr className="text-left text-[11px] text-[#86868b] dark:text-[#8e8e93] border-b border-gray-200 dark:border-white/10">
                   <th className="font-medium px-5 py-2">Subject</th>
                   <th className="font-medium px-3 py-2">Status</th>
                   <th className="font-medium px-3 py-2 text-right">Delivered</th>

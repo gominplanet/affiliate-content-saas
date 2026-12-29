@@ -72,7 +72,7 @@ export default function ExpressionPicker({ value, onChange, disabled, compact }:
           )
         })}
       </div>
-      <p className={`${compact ? 'text-[10.5px]' : 'text-[11px]'} mt-1.5 leading-relaxed`} style={{ color: 'var(--text-soft)' }}>
+      <p className={`${compact ? 'text-[11px]' : 'text-[11px]'} mt-1.5 leading-relaxed`} style={{ color: 'var(--text-soft)' }}>
         {picked.hint}.
       </p>
     </div>

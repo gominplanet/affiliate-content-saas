@@ -88,7 +88,7 @@ function walk(dir: string, out: string[] = []): string[] {
   // Notes are warnings: only a failure, or a wait, goes in one.
   const SOCIAL = read('lib/amazon-social-publish.ts')
   check('Amazon and deal posts put only a failed or waiting Auto-DM in the note', /dmOut && \(!dmOut\.ok \|\| !dmOut\.ready\) \? autoDmWords\(dmOut\) : null/.test(SOCIAL))
-  check('the Amazon composer says when it is on, in green', /result\.autoDm && <p className="text-\[12\.5px\] leading-relaxed text-\[#16a34a\]">/.test(read('components/amazon/PostComposer.tsx')))
+  check('the Amazon composer says when it is on, in green', /result\.autoDm && <p className="text-\[13px\] leading-relaxed text-\[#16a34a\]">/.test(read('components/amazon/PostComposer.tsx')))
   check('no success sentence is pushed as a deal note', !/note: `Auto-DM is on/.test(read('lib/deal-quick-post.ts')))
 
   // The creator's switch.

@@ -512,7 +512,7 @@ function NewsletterComposeTool() {
                 doesn't include those posts in its hits. */}
             {pickedIds.length > 0 && (
               <div className="mb-3 p-3 rounded-lg bg-[#7C3AED]/5 border border-[#7C3AED]/20">
-                <p className="text-[11px] font-semibold text-[#7C3AED] uppercase tracking-wide mb-2">{pickedIds.length} picked for this issue</p>
+                <p className="text-[11px] font-semibold text-[#7C3AED] mb-2">{pickedIds.length} picked for this issue</p>
                 <div className="flex flex-col gap-1.5">
                   {pickedIds.map(id => {
                     const p = pickedDetail[id]
@@ -747,7 +747,7 @@ function NewsletterComposeTool() {
                 {!canABTest && tier !== null && (
                   <Link
                     href="/billing?plan=pro"
-                    className="ml-auto inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#7C3AED]/15 text-[#7C3AED] hover:bg-[#7C3AED]/25 transition-colors"
+                    className="ml-auto inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#7C3AED]/15 text-[#7C3AED] hover:bg-[#7C3AED]/25 transition-colors"
                   >
                     <Lock size={9} strokeWidth={2.5} /> Pro feature
                   </Link>
@@ -796,7 +796,7 @@ function NewsletterComposeTool() {
                 {!canSchedule && tier !== null && (
                   <Link
                     href="/billing?plan=studio"
-                    className="ml-auto inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#EC4899]/15 text-[#BE185D] hover:bg-[#EC4899]/25 transition-colors"
+                    className="ml-auto inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#EC4899]/15 text-[#BE185D] hover:bg-[#EC4899]/25 transition-colors"
                   >
                     <Lock size={9} strokeWidth={2.5} /> Studio feature
                   </Link>
@@ -830,7 +830,7 @@ function NewsletterComposeTool() {
                 {!canSegment && tier !== null && (
                   <Link
                     href="/billing?plan=pro"
-                    className="ml-auto inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#7C3AED]/15 text-[#7C3AED] hover:bg-[#7C3AED]/25 transition-colors"
+                    className="ml-auto inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#7C3AED]/15 text-[#7C3AED] hover:bg-[#7C3AED]/25 transition-colors"
                   >
                     <Lock size={9} strokeWidth={2.5} /> Pro feature
                   </Link>
@@ -972,7 +972,7 @@ function NewsletterComposeTool() {
               value={confirmTyped}
               onChange={(e) => setConfirmTyped(e.target.value)}
               autoFocus
-              className="w-full px-3 py-2.5 rounded-lg border border-gray-300 dark:border-white/10 bg-white dark:bg-white/5 text-[14px] font-mono uppercase tracking-wider text-[#1d1d1f] dark:text-[#f5f5f7] focus:outline-none focus:border-[#7C3AED]"
+              className="w-full px-3 py-2.5 rounded-lg border border-gray-300 dark:border-white/10 bg-white dark:bg-white/5 text-[14px] font-mono text-[#1d1d1f] dark:text-[#f5f5f7] focus:outline-none focus:border-[#7C3AED]"
               spellCheck={false}
               autoCorrect="off"
               onKeyDown={(e) => {
@@ -1073,7 +1073,7 @@ function DraftEditor({
         {/* Editor */}
         <div className="space-y-4">
           <div className="card p-4">
-            <label className="block text-[11px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7] uppercase tracking-wide mb-1">Subject</label>
+            <label className="block text-[11px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7] mb-1">Subject</label>
             <input
               type="text"
               value={draft.subject}
@@ -1083,7 +1083,7 @@ function DraftEditor({
             />
           </div>
           <div className="card p-4">
-            <label className="block text-[11px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7] uppercase tracking-wide mb-1">Intro</label>
+            <label className="block text-[11px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7] mb-1">Intro</label>
             <textarea
               value={draft.intro}
               onChange={(e) => updateDraft('intro', e.target.value)}
@@ -1093,7 +1093,7 @@ function DraftEditor({
           </div>
           {draft.posts.map((p, idx) => (
             <div key={idx} className="card p-4">
-              <p className="text-[11px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7] uppercase tracking-wide mb-2">Post {idx + 1}: {p.title}</p>
+              <p className="text-[11px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7] mb-2">Post {idx + 1}: {p.title}</p>
               <label className="block text-[11px] text-[#86868b] mb-1">Blurb (one line)</label>
               <input
                 type="text"
@@ -1107,7 +1107,7 @@ function DraftEditor({
           ))}
           {draft.personalMessage && (
             <div className="card p-4">
-              <label className="block text-[11px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7] uppercase tracking-wide mb-1 flex items-center gap-1"><MessageCircle size={11} /> Your personal message</label>
+              <label className="block text-[11px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7] mb-1 flex items-center gap-1"><MessageCircle size={11} /> Your personal message</label>
               <textarea
                 value={draft.personalMessage}
                 onChange={(e) => updateDraft('personalMessage', e.target.value)}
@@ -1117,7 +1117,7 @@ function DraftEditor({
             </div>
           )}
           <div className="card p-4">
-            <label className="block text-[11px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7] uppercase tracking-wide mb-1">Outro / sign-off</label>
+            <label className="block text-[11px] font-semibold text-[#3a3a3c] dark:text-[#d2d2d7] mb-1">Outro / sign-off</label>
             <textarea
               value={draft.outro}
               onChange={(e) => updateDraft('outro', e.target.value)}
@@ -1143,7 +1143,7 @@ function DraftEditor({
 
         {/* Preview */}
         <div className="card p-2 sticky top-4 self-start">
-          <p className="text-[11px] font-semibold text-[#86868b] dark:text-[#8e8e93] uppercase tracking-wide px-2 py-1">Preview</p>
+          <p className="text-[11px] font-semibold text-[#86868b] dark:text-[#8e8e93] px-2 py-1">Preview</p>
           <iframe
             ref={previewRef}
             title="Newsletter preview"

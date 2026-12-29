@@ -76,7 +76,7 @@ export default function CtaPicker({
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-[12.5px]" style={muted}>
+      <p className="text-[13px]" style={muted}>
         Picked once. MVP burns this exact design into all the videos in this batch, in the same
         place at the same size, so the set looks like a set.
       </p>
@@ -189,7 +189,7 @@ export default function CtaPicker({
               {([['lowerthird', 'Early, for 10s'], ['endcard', 'Last 8 seconds']] as const).map(([k, label]) => (
                 <button
                   key={k} type="button" onClick={() => setStyle(k)}
-                  className="flex-1 rounded-lg border text-[11.5px] py-2 transition-colors"
+                  className="flex-1 rounded-lg border text-[12px] py-2 transition-colors"
                   style={{
                     borderColor: style === k ? '#0EA5A4' : 'var(--border)',
                     background: style === k ? 'rgba(14,165,164,0.10)' : 'transparent',
@@ -216,7 +216,7 @@ export default function CtaPicker({
             waiting for an answer it has already been given. */}
         <button
           type="button" onClick={() => onSave(null)} disabled={saving}
-          className="inline-flex items-center gap-1.5 text-[12.5px] underline disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 text-[13px] underline disabled:opacity-50"
           style={muted}
         >
           <Ban size={13} /> No CTA on these

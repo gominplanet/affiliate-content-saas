@@ -58,7 +58,7 @@ export default function ScoutInfoCard() {
           <CheckCircle2 size={15} />
         </span>
         <p className="text-[13px] font-semibold flex-shrink-0" style={{ color: 'var(--text)' }}>SCOUT connected</p>
-        <span className="text-[12.5px] truncate hidden sm:inline" style={{ color: 'var(--text-soft)' }}>
+        <span className="text-[13px] truncate hidden sm:inline" style={{ color: 'var(--text-soft)' }}>
           {syncLabel}
         </span>
         <button
@@ -83,9 +83,9 @@ export default function ScoutInfoCard() {
             <span className="w-8 h-8 rounded-xl grid place-items-center text-white flex-shrink-0" style={{ backgroundColor: ACCENT }}>
               <ScanSearch size={16} />
             </span>
-            <h2 className="text-lg font-bold tracking-tight" style={{ color: 'var(--text)' }}>What is SCOUT, and do I need it?</h2>
+            <h2 className="text-lg font-semibold tracking-tight" style={{ color: 'var(--text)' }}>What is SCOUT, and do I need it?</h2>
           </div>
-          <p className="text-[13.5px] leading-relaxed max-w-3xl" style={{ color: 'var(--text-soft)' }}>
+          <p className="text-[13px] leading-relaxed max-w-3xl" style={{ color: 'var(--text-soft)' }}>
             SCOUT is MVP’s free Chrome extension, the bridge between your Amazon storefront and MVP. You install it once, it runs
             quietly in the background and auto-updates, and it lets MVP see your Creator Connections campaigns and your storefront
             earnings so the brand-deal matching and earnings tracking actually work. Without it, those two features have nothing to read.
@@ -118,7 +118,7 @@ export default function ScoutInfoCard() {
               <span className="w-6 h-6 rounded-lg grid place-items-center flex-shrink-0" style={{ background: 'rgba(234,88,12,0.12)', color: ACCENT }}>{p.icon}</span>
               <p className="font-semibold text-[13px]" style={{ color: 'var(--text)' }}>{p.title}</p>
             </div>
-            <p className="text-[12.5px] leading-relaxed" style={{ color: 'var(--text-soft)' }}>{p.body}</p>
+            <p className="text-[13px] leading-relaxed" style={{ color: 'var(--text-soft)' }}>{p.body}</p>
           </li>
         ))}
       </ul>
@@ -128,14 +128,14 @@ export default function ScoutInfoCard() {
           href={SCOUT_STORE_LISTING_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-[13.5px] font-semibold text-white shadow-sm transition-transform hover:-translate-y-0.5"
+          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-[13px] font-semibold text-white shadow-sm transition-transform hover:-translate-y-0.5"
           style={{ backgroundColor: ACCENT }}
         >
           <Download size={15} /> Get SCOUT (free, one click)
         </a>
       )}
       {installed && (
-        <p className="text-[12.5px]" style={{ color: 'var(--text-soft)' }}>
+        <p className="text-[13px]" style={{ color: 'var(--text-soft)' }}>
           You’re all set, SCOUT is connected and keeping your campaigns and earnings in sync.
         </p>
       )}

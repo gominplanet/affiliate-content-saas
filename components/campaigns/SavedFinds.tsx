@@ -94,7 +94,7 @@ export default function SavedFinds({
                 : <div className="w-12 h-12 rounded-lg flex-shrink-0" style={{ background: 'rgb(var(--brand-rgb) / 0.08)' }} />}
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold"
+                  <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold"
                     style={it.source === 'campaign' ? { background: 'rgb(var(--brand-rgb) / 0.12)', color: 'var(--accent)' } : { background: 'rgba(10,132,255,0.12)', color: '#0a84ff' }}>
                     {it.source === 'campaign' ? 'Affiliate+' : 'Onsite'}
                   </span>

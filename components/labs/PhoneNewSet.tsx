@@ -74,11 +74,11 @@ export default function PhoneNewSet({ onMade, onBack }: { onMade: (s: NewPhoneSe
   const head = (title: string, back: () => void) => (
     <div className="flex items-center gap-2">
       <button onClick={back} className="w-11 h-11 -ml-2 rounded-full inline-flex items-center justify-center" style={{ color: ACCENT }} aria-label="Back"><ArrowLeft size={22} /></button>
-      <h1 className="text-[21px] font-extrabold leading-tight">{title}</h1>
+      <h1 className="text-[21px] font-semibold leading-tight">{title}</h1>
     </div>
   )
   const steps = (
-    <ol className="flex items-center gap-1.5 text-[12.5px] font-semibold" aria-label="Steps">
+    <ol className="flex items-center gap-1.5 text-[13px] font-semibold" aria-label="Steps">
       {['Brand', 'Product', 'How'].map((s, i) => {
         const done = i === 0 ? !!brand : i === 1 ? !!brand && !!chosen : false
         const on = i === 0 ? !brand : i === 1 ? !!brand && !chosen : !!brand && !!chosen
@@ -95,7 +95,7 @@ export default function PhoneNewSet({ onMade, onBack }: { onMade: (s: NewPhoneSe
         {head('New video', onBack)}
         {steps}
         <section className={card} style={cardStyle} aria-label="Pick the brand">
-          <h2 className="text-[18px] font-bold">Which brand?</h2>
+          <h2 className="text-[18px] font-semibold">Which brand?</h2>
           {!brands && !err && <p className="text-[14px] mt-2 inline-flex items-center gap-1.5" style={soft}><Loader2 size={14} className="animate-spin" /> Reading your brands...</p>}
           {problem}
           {partial && <p className="text-[13px] mt-2" style={{ color: AMBER }}>{partial}</p>}
@@ -139,7 +139,7 @@ export default function PhoneNewSet({ onMade, onBack }: { onMade: (s: NewPhoneSe
       {head(brand.name, () => { setBrand(null); setProduct(''); setTyped('') })}
       {steps}
       <section className={card} style={cardStyle} aria-label="Pick the product">
-        <h2 className="text-[18px] font-bold">Which product?</h2>
+        <h2 className="text-[18px] font-semibold">Which product?</h2>
         {brand.products.length > 0 && (
           <div className="mt-3 grid gap-2">
             {brand.products.slice(0, 12).map((p) => {
@@ -164,7 +164,7 @@ export default function PhoneNewSet({ onMade, onBack }: { onMade: (s: NewPhoneSe
 
       {chosen && (
         <section className={card} style={cardStyle} aria-label="How is it made">
-          <h2 className="text-[18px] font-bold">How are you making it?</h2>
+          <h2 className="text-[18px] font-semibold">How are you making it?</h2>
           <div className="mt-3 grid gap-2.5">
             {([
               ['voiceover', <Mic key="m" size={22} />, 'Voiceover', 'Your voice, read from the teleprompter, over shots of the product.'],
@@ -172,7 +172,7 @@ export default function PhoneNewSet({ onMade, onBack }: { onMade: (s: NewPhoneSe
             ] as Array<['voiceover' | 'talking', React.ReactNode, string, string]>).map(([t, icon, label, says]) => (
               <button key={t} onClick={() => void make(t)} disabled={!!making} className="w-full text-left rounded-2xl border-2 p-4 flex items-center gap-3.5 disabled:opacity-60" style={{ borderColor: 'var(--border)' }}>
                 <span className="w-12 h-12 shrink-0 rounded-full inline-flex items-center justify-center" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: ACCENT }}>{making === t ? <Loader2 size={22} className="animate-spin" /> : icon}</span>
-                <span className="min-w-0 flex-1"><span className="block text-[17px] font-bold">{label}</span><span className="block text-[13.5px]" style={soft}>{says}</span></span>
+                <span className="min-w-0 flex-1"><span className="block text-[17px] font-semibold">{label}</span><span className="block text-[13px]" style={soft}>{says}</span></span>
                 <ChevronRight size={18} style={soft} />
               </button>
             ))}

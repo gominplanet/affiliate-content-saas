@@ -136,7 +136,7 @@ export default function HashtagTrends() {
       <div className="flex items-center gap-2 px-5 py-3.5 border-b" style={{ borderColor: 'rgba(255,59,48,0.15)' }}>
         <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#ff3b30]/10 text-[#ff3b30]"><Flame size={15} /></span>
         <div>
-          <p className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Live hashtag data <span className="ml-1 text-[10px] font-semibold uppercase tracking-wide text-[#7C3AED]">Labs</span></p>
+          <p className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Live hashtag data <span className="ml-1 text-[10px] font-semibold text-[#7C3AED]">Labs</span></p>
           <p className="text-[11px] text-[#86868b] dark:text-[#8e8e93]">Read from the platforms themselves. MVP uses a trending tag only when it is about the post, and never one the platform shows almost nobody using.</p>
         </div>
       </div>
