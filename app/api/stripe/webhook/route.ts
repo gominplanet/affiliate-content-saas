@@ -11,6 +11,7 @@ import { trybeIntervalOfPrice, trybePlanOf, TRYBE_PLAN_NAME, TRYBE_PLAN_PRICE } 
 import { trybePlanColumns, missingPlanColumn } from '@/lib/trybe-plan-server'
 import { SIGNUP_DECLINED_WORDS } from '@/lib/stripe'
 import { subCancelling } from '@/lib/sub-cancel'
+import { portalCancelOf, PORTAL_OUTCOME, type PortalSub } from '@/lib/portal-cancel'
 
 /** The statuses a new subscription is granted its plan on at checkout: paid,
  *  or in its free days. Anything else (a first charge that did not clear) is
@@ -137,6 +138,39 @@ async function alertIfTierPriceTooCheap(stripe: any, tier: Tier, priceId: string
  *  Payment Link, the Stripe dashboard, or a coupon link rather than MVP's own
  *  checkout). Paginates auth.users; bounded so it can't run away. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
+/** A portal cancel, saved once in plan_cancellations and filled in when its
+ *  reason arrives a moment later. Never throws. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function savePortalCancel(admin: any, sub: PortalSub & { id: string; customer: string; metadata?: { user_id?: string }; items?: { data?: Array<{ price?: { recurring?: { interval?: string } | null } }> } }, previous: Record<string, unknown> | undefined, plan: 'pro' | 'plus'): Promise<void> {
+  try {
+    const hit = portalCancelOf(sub, previous)
+    if (!hit) return
+    const endsAt = new Date(hit.endsAt * 1000).toISOString()
+    const { data: had } = await admin.from('plan_cancellations').select('id, reason, note')
+      .eq('subscription_id', sub.id).eq('outcome', PORTAL_OUTCOME).eq('ends_at', endsAt).order('created_at', { ascending: false }).limit(1).maybeSingle()
+    if (had?.id) {
+      if ((hit.reason && hit.reason !== had.reason) || (hit.note && hit.note !== had.note)) {
+        await admin.from('plan_cancellations').update({ reason: hit.reason ?? had.reason, note: hit.note ?? had.note }).eq('id', had.id)
+      }
+      return
+    }
+    let userId = sub.metadata?.user_id || null
+    if (!userId) {
+      const { data: row } = await admin.from('integrations').select('user_id').eq('stripe_customer_id', sub.customer).limit(1).maybeSingle()
+      userId = row?.user_id || null
+    }
+    if (!userId) { console.warn('[stripe/webhook] a portal cancel with no member found for its customer, not listed'); return }
+    const interval = sub.items?.data?.[0]?.price?.recurring?.interval
+    const { error } = await admin.from('plan_cancellations').insert({
+      user_id: userId, plan, billing_interval: interval === 'year' ? 'year' : interval === 'month' ? 'month' : null, subscription_id: sub.id,
+      status_at_start: sub.status ?? null, reason: hit.reason, note: hit.note, outcome: PORTAL_OUTCOME, ends_at: endsAt,
+    })
+    if (error) console.warn('[stripe/webhook] a portal cancel was not listed:', error.message)
+  } catch (e) {
+    console.warn('[stripe/webhook] a portal cancel was not listed:', e instanceof Error ? e.message : e)
+  }
+}
+
 async function findUserIdByEmail(admin: any, email: string | null | undefined): Promise<string | null> {
   const normalized = (email || '').trim().toLowerCase()
   if (!normalized) return null
@@ -519,6 +553,11 @@ export async function POST(request: NextRequest) {
     const priceId = sub.items.data[0]?.price.id
     // TRYBE MVP Plus (lib/trybe-plan): the plan and the subscription, never a tier.
     const subTrybe = trybeIntervalOfPrice(priceId)
+    // A cancel made in Stripe's portal goes in Why members cancel
+    // (lib/portal-cancel). Never holds up the rest: a failure is only logged.
+    if (event.type === 'customer.subscription.updated') {
+      await savePortalCancel(admin, sub as never, (event.data as { previous_attributes?: Record<string, unknown> }).previous_attributes, subTrybe ? 'plus' : 'pro')
+    }
     if (subTrybe) {
       let tUser = sub.metadata?.user_id || null
       if (!tUser) tUser = await findUserIdByEmail(admin, await stripeCustomerEmail(stripe, sub.customer))

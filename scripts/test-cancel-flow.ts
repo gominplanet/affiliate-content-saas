@@ -168,7 +168,7 @@ check('migration 508 makes the reasons table, safe to run twice, team only', exi
   const API = readFileSync('app/api/admin/cancellations/route.ts', 'utf8')
   const PAGE = readFileSync('app/(dashboard)/admin/cancellations/page.tsx', 'utf8')
   check('cancel reasons: team only, and a missing table is said, never shown as no cancels', /caller\?\.tier !== 'admin'/.test(API) && /needsSql: missing/.test(API) && /Run migration 508/.test(PAGE))
-  check('cancel reasons: the page says portal cancels are not in it, and has a search box', /Stripe\\u2019s own portal does not pass through MVP\\u2019s flow/.test(PAGE) && /placeholder="Search email, note, reason or plan"/.test(PAGE))
+  check('cancel reasons: the page says portal cancels are listed and marked, and has a search box', /Stripe\\u2019s own portal is listed too, marked as such/.test(PAGE) && /placeholder="Search email, note, reason or plan"/.test(PAGE))
   check('cancel reasons: in the Admin menu', /href: '\/admin\/cancellations'/.test(readFileSync('components/layout/DashboardShellV2.tsx', 'utf8')))
 }
 

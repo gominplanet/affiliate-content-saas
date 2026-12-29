@@ -9,7 +9,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import PageHero from '@/components/layout/PageHero'
 import { AlertTriangle, Loader2, RotateCcw, Search } from 'lucide-react'
-import { byOutcome, byReason, inWindow, outcomeWords, reasonWords, rowMatches, OUTCOME_COLOR, PLAN_WORDS, type CancelRow } from '@/lib/cancel-reasons-report'
+import { byOutcome, byReason, isCancel, inWindow, outcomeWords, reasonWords, rowMatches, OUTCOME_COLOR, PLAN_WORDS, type CancelRow } from '@/lib/cancel-reasons-report'
 
 type Row = CancelRow & { email: string | null }
 
@@ -50,7 +50,7 @@ export default function AdminCancellationsPage() {
   const reasons = byReason(inRange)
   const top = Math.max(1, ...reasons.map((r) => r.n))
   const TILES: Array<{ key: string; n: number }> = [
-    { key: 'cancelled', n: outcomes.cancelled ?? 0 },
+    { key: 'cancelled', n: (outcomes.cancelled ?? 0) + (outcomes.cancelled_in_stripe ?? 0) },
     { key: 'stayed', n: (outcomes.stayed ?? 0) + (outcomes.kept ?? 0) },
     { key: 'switched', n: outcomes.switched ?? 0 },
   ]
@@ -59,7 +59,7 @@ export default function AdminCancellationsPage() {
   return (
     <div className="max-w-5xl mx-auto flex flex-col gap-5">
       <PageHero accent="rgba(220,38,38,0.22)" title="Why members cancel"
-        subtitle={'Every time a member uses Cancel on Plan & Billing: what they picked as the reason, their note, and what they did. A cancel made in Stripe\u2019s own portal does not pass through MVP\u2019s flow, so it is not listed here.'} />
+        subtitle={'Every time a member uses Cancel on Plan & Billing: what they picked as the reason, their note, and what they did. A cancel made in Stripe\u2019s own portal is listed too, marked as such, with the reason Stripe asked for. Portal cancels from before this was added are not here.'} />
 
       <div className="flex flex-wrap items-center gap-2">
         {WINDOWS.map((w) => (
@@ -137,7 +137,7 @@ export default function AdminCancellationsPage() {
                       <p className="text-[12.5px]" style={soft}>
                         {PLAN_WORDS[r.plan] ?? r.plan}{r.billing_interval ? `, ${r.billing_interval === 'year' ? 'yearly' : 'monthly'}` : ''}{r.status_at_start === 'trialing' ? ', in the free days' : ''}
                         {' \u00b7 '}{reasonWords(r.reason)}
-                        {r.ends_at && r.outcome === 'cancelled' ? ` \u00b7 ends ${day(r.ends_at)}` : ''}
+                        {r.ends_at && isCancel(r.outcome) ? ` \u00b7 ends ${day(r.ends_at)}` : ''}
                         {r.ends_at && r.outcome === 'switched' ? ` \u00b7 Plus from ${day(r.ends_at)}` : ''}
                       </p>
                       {r.note && <p className="text-[13px] rounded-lg px-3 py-2" style={{ background: 'var(--surface-2)', color: 'var(--text)' }}>&ldquo;{r.note}&rdquo;</p>}

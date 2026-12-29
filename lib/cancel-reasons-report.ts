@@ -2,10 +2,10 @@
 //
 // WHY MEMBERS CANCEL (/admin/cancellations; Seb, 2026-12-27: "yes add it").
 // The team's read of plan_cancellations (migration 508), the rows MVP's own
-// cancel flow saves (lib/cancel-flow, app/api/stripe/cancel). Pure: the
-// words and the counts, nothing fetched. A cancel made in Stripe's own
-// portal never passes through MVP's flow, so it is not in this table; the
-// page says so rather than looking complete.
+// cancel flow saves (lib/cancel-flow, app/api/stripe/cancel), and the rows
+// the Stripe webhook saves for a cancel made in Stripe's own portal
+// (lib/portal-cancel), marked as such. Pure: the words and the counts,
+// nothing fetched.
 
 import { REASONS } from './cancel-flow'
 
@@ -25,6 +25,7 @@ export interface CancelRow {
 /** What each outcome means, in the team's words. */
 export const OUTCOME_WORDS: Record<string, string> = {
   cancelled: 'Cancelled',
+  cancelled_in_stripe: 'Cancelled in Stripe\u2019s portal',
   stayed: 'Kept their plan at Before you go',
   kept: 'Undid their cancel',
   switched: 'Moved Pro to TRYBE MVP Plus',
@@ -33,6 +34,7 @@ export const OUTCOME_WORDS: Record<string, string> = {
 
 export const OUTCOME_COLOR: Record<string, string> = {
   cancelled: '#DC2626',
+  cancelled_in_stripe: '#B45309',
   stayed: '#16A34A',
   kept: '#16A34A',
   switched: '#7C3AED',
@@ -43,8 +45,23 @@ export function outcomeWords(o: string): string {
   return OUTCOME_WORDS[o] ?? o
 }
 
+/** Either kind of cancel: in MVP's flow, or in Stripe's portal. */
+export function isCancel(outcome: string): boolean {
+  return outcome === 'cancelled' || outcome === 'cancelled_in_stripe'
+}
+
+/** Stripe's own reasons that MVP's flow does not ask. */
+const STRIPE_REASON_WORDS: Record<string, string> = {
+  switched_service: 'Switched to another service (asked by Stripe)',
+  missing_features: 'Missing features (asked by Stripe)',
+  customer_service: 'Customer service (asked by Stripe)',
+  low_quality: 'Quality (asked by Stripe)',
+  too_complex: 'Too hard to use (asked by Stripe)',
+}
+
 export function reasonWords(r: string | null): string {
   if (!r) return 'No reason picked'
+  if (r.startsWith('stripe:')) return STRIPE_REASON_WORDS[r.slice(7)] ?? `${r.slice(7).replace(/_/g, ' ')} (asked by Stripe)`
   return REASONS.find((x) => x.id === r)?.label ?? r
 }
 
@@ -64,7 +81,7 @@ export function byReason(rows: CancelRow[]): Array<{ reason: string | null; word
     const k = r.reason ?? ''
     const cur = m.get(k) ?? { reason: r.reason, n: 0, cancelled: 0 }
     cur.n++
-    if (r.outcome === 'cancelled') cur.cancelled++
+    if (isCancel(r.outcome)) cur.cancelled++
     m.set(k, cur)
   }
   return Array.from(m.values()).map((x) => ({ ...x, words: reasonWords(x.reason) })).sort((a, b) => b.n - a.n || a.words.localeCompare(b.words))
