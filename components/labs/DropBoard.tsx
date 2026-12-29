@@ -1077,7 +1077,7 @@ export default function DropBoard() {
           style={{ borderColor: blocker ? 'var(--border)' : TEAL, background: 'var(--surface)', boxShadow: '0 6px 24px rgba(0,0,0,0.18)' }}>
           <button type="button" onClick={() => void launch()} disabled={!!blocker || launching}
             className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-45 shrink-0"
-            style={{ background: 'linear-gradient(135deg,#0EA5A4,#0891B2)' }}>
+            style={{ background: 'var(--accent)' }}>
             {launching ? <Loader2 size={14} className="animate-spin" /> : <Rocket size={14} />} {stillPreparing ? 'Launch when ready' : 'Launch'}
           </button>
           <span className="min-w-0 flex-1 text-[12px]">

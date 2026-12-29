@@ -4,7 +4,7 @@ import { useState, useRef, useEffect, useCallback } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import {
   ExternalLink, CheckCircle, ChevronRight, Loader2,
-  Globe, Wrench, Sparkles, Link2, Rocket, Eye, EyeOff,
+  Globe, Wrench, Palette, Link2, Rocket, Eye, EyeOff,
   Download, Upload, X, ArrowLeft, Building2, Wand2,
   Facebook, Pin, MessageCircle, Wifi, Check, LogOut, Save, Linkedin, Lock, Clock,
   AlertTriangle,
@@ -24,7 +24,7 @@ type Step = 1 | 2 | 3 | 4 | 5
 const steps = [
   { n: 1, label: 'Hosting', icon: Globe },
   { n: 2, label: 'WordPress', icon: Wrench },
-  { n: 3, label: 'Your brand', icon: Sparkles },
+  { n: 3, label: 'Your brand', icon: Palette },
   { n: 4, label: 'Launch', icon: Link2 },
   { n: 5, label: 'Done', icon: Rocket },
 ]
@@ -863,7 +863,7 @@ function Step4({
 
       <div className="flex items-center gap-3">
         <button onClick={handleLaunch} disabled={!canSubmit} className="btn-primary">
-          {loading ? <><Loader2 size={15} className="animate-spin" /> {loadingStep}</> : <><Sparkles size={15} /> Launch my site</>}
+          {loading ? <><Loader2 size={15} className="animate-spin" /> {loadingStep}</> : <><Rocket size={15} /> Launch my site</>}
         </button>
         {!loading && <p className="text-xs text-[#86868b] dark:text-[#8e8e93]">~20 seconds</p>}
       </div>

@@ -10,7 +10,7 @@ import { useCallback, useEffect, useState } from 'react'
 import MadeBefore from '@/components/product/MadeBefore'
 import { normalizeAsinInput } from '@/lib/asin'
 import Link from 'next/link'
-import { Sparkles, Loader2, User, Package, AlertCircle, Wand2 } from 'lucide-react'
+import { Image as ImageIcon, Loader2, User, Package, AlertCircle, Wand2 } from 'lucide-react'
 import DownloadDesign from '@/components/amazon/DownloadDesign'
 import PageExplainer from '@/components/amazon/PageExplainer'
 import { HeadlineStyleToggle, useHeadlineStyle, headlineStyleValue } from '@/components/thumbnails/HeadlineStyleToggle'
@@ -199,7 +199,7 @@ export default function AmazonThumbnailsPage() {
       ) : (
         <header className="mb-7">
           <div className="flex items-center gap-2 mb-3">
-            <Sparkles size={14} className="text-[color:var(--hub)]" />
+            <ImageIcon size={14} className="text-[color:var(--hub)]" />
             <span className="text-[11px] font-semibold " style={{ color: 'var(--text-soft)' }}>
               Make videos · Thumbnails
             </span>

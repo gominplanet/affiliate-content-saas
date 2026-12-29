@@ -441,7 +441,7 @@ export default function BillingPage() {
             <div
               className="rounded-2xl p-5 border"
               style={{
-                background: 'linear-gradient(135deg, rgb(var(--brand-rgb) / .10), rgb(var(--brand-rgb) / .04))',
+                background: 'rgb(var(--brand-rgb) / .06)',
                 borderColor: 'rgb(var(--brand-rgb) / .30)',
               }}
             >

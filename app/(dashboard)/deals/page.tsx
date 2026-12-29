@@ -20,7 +20,7 @@ import { toast } from 'sonner'
 import Link from 'next/link'
 import {
   BadgePercent,
-  Sparkles,
+  Send,
   ExternalLink,
   Loader2,
   ArrowRight,
@@ -627,7 +627,7 @@ export default function DealsHubPage() {
         >
           <span
             className="inline-flex w-14 h-14 rounded-2xl items-center justify-center mb-4"
-            style={{ background: 'linear-gradient(135deg, #7C3AED 0%, #DB2777 100%)' }}
+            style={{ background: 'var(--accent)' }}
           >
             <BadgePercent size={26} className="text-white" />
           </span>
@@ -735,7 +735,7 @@ export default function DealsHubPage() {
             they will fight. */}
         <div className="rounded-2xl border p-4 flex items-start gap-3" style={{ borderColor: 'rgba(245,158,11,0.4)', background: 'rgba(245,158,11,0.08)' }}>
           <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 bg-[#f59e0b]/20">
-            <span className="text-base">⏳</span>
+            <Clock size={16} style={{ color: '#b45309' }} />
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-sm font-semibold mb-0.5" style={{ color: 'var(--text)' }}>
@@ -757,9 +757,9 @@ export default function DealsHubPage() {
             (2) most users don't realize Amazon Associates has its own
                 public Deals Hub where they can browse every live deal they
                 qualify to promote. Direct link saves them a Google search. */}
-        <div className="rounded-2xl border p-4 flex items-start gap-3" style={{ borderColor: 'var(--border-2)', background: 'var(--surface-2)' }}>
-          <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 bg-[#ff9500]/15">
-            <span className="text-base">🛒</span>
+        <div className="rounded-2xl border p-4 flex items-start gap-3" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
+          <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: 'var(--surface-2)', color: 'var(--text-2)' }}>
+            <Tag size={16} />
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-sm font-semibold mb-0.5" style={{ color: 'var(--text)' }}>
@@ -1001,7 +1001,7 @@ create index if not exists blog_posts_deal_meta_gin
             <Button onClick={publishFromPreview} disabled={generating} className="w-full sm:w-auto">
               {generating
                 ? <><Loader2 size={14} className="animate-spin" /> {previewScheduleAt ? 'Scheduling...' : 'Publishing...'}</>
-                : <><Sparkles size={14} /> {previewScheduleAt ? 'Write & schedule the deal post' : 'Write the deal post & publish'}</>}
+                : <><Send size={14} /> {previewScheduleAt ? 'Write & schedule the deal post' : 'Write the deal post & publish'}</>}
             </Button>
           </div>
         )}
@@ -1062,7 +1062,7 @@ create index if not exists blog_posts_deal_meta_gin
               </div>
               <div>
                 <label className="block text-[11px] font-semibold mb-1.5 text-[#86868b]" htmlFor="deal-occasion">
-                  <Sparkles size={11} className="inline mr-1" /> Occasion
+                  <Calendar size={11} className="inline mr-1" /> Occasion
                 </label>
                 <select
                   id="deal-occasion"
@@ -1132,7 +1132,7 @@ create index if not exists blog_posts_deal_meta_gin
                 {generating ? (
                   <><Loader2 size={14} className="animate-spin" /> {mode === 'auto' ? (scheduleAt ? 'Scheduling...' : 'Publishing...') : 'Reading the listing...'}</>
                 ) : (
-                  <><Sparkles size={14} /> {mode === 'auto' ? (scheduleAt ? 'Generate & schedule' : 'Generate & publish') : 'Preview the deal'} <ArrowRight size={13} /></>
+                  <><Send size={14} /> {mode === 'auto' ? (scheduleAt ? 'Generate & schedule' : 'Generate & publish') : 'Preview the deal'} <ArrowRight size={13} /></>
                 )}
               </Button>
             </div>

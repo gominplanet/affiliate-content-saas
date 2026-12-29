@@ -15,7 +15,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import {
   Radar, Search, Loader2, Star, Zap, BadgePercent, ExternalLink,
-  ArrowRight, Sparkles, TrendingUp, RefreshCw, ShieldCheck, ShieldAlert,
+  ArrowRight, Coins, Lock, TrendingUp, RefreshCw, ShieldCheck, ShieldAlert,
   Send, Check, AlertCircle, X as CloseIcon, HelpCircle, Mail, Info, Flame, Plus, Layers, Video, ChevronDown, Bookmark, CalendarClock,
 } from 'lucide-react'
 import ProductSignalCard from '@/components/product/ProductSignalCard'
@@ -427,9 +427,9 @@ export default function DealRadarPage() {
           <div className="flex items-start justify-between gap-4 flex-wrap">
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-orange-100 text-orange-600"><Radar size={20} /></div>
+                <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#7C3AED]/10 text-[#7C3AED]"><Radar size={20} /></div>
                 <h1 className="text-2xl font-bold">Deal Radar</h1>
-                <button onClick={() => setShowGuide(true)} className="text-xs font-medium text-orange-600 dark:text-orange-400 underline inline-flex items-center gap-1">
+                <button onClick={() => setShowGuide(true)} className="text-xs font-medium text-[#7C3AED] underline inline-flex items-center gap-1">
                   <HelpCircle size={13} /> Full guide
                 </button>
                 {!showHelp && (
@@ -468,7 +468,7 @@ export default function DealRadarPage() {
       {/* Free plan: browsing is open; posting is paid. */}
       {!isPaid && (
         <a href="/billing" className="flex items-center gap-2.5 rounded-xl border border-violet-500/30 bg-violet-500/10 px-4 py-3 text-sm transition hover:bg-violet-500/15">
-          <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-violet-600 text-white flex-shrink-0"><Sparkles size={14} /></span>
+          <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-violet-600 text-white flex-shrink-0"><Coins size={14} /></span>
           <span className="text-foreground">
             <strong>Browse every deal.</strong>{' '}
             <span className="text-muted-foreground">MVP Affiliate Pro turns any deal into a blog post or social post in one click.</span>
@@ -539,7 +539,7 @@ export default function DealRadarPage() {
           <FilterToggle active={realOnly} onClick={() => setRealOnly((v) => !v)} icon={<ShieldCheck size={14} />}
             tone="blue"
             title="Only deals whose price history confirms a genuine discount">Real deals</FilterToggle>
-          <FilterToggle active={hasCampaign} onClick={() => setHasCampaign((v) => !v)} icon={<Sparkles size={14} />}
+          <FilterToggle active={hasCampaign} onClick={() => setHasCampaign((v) => !v)} icon={<Coins size={14} />}
             tone="emerald"
             title="Only deals whose ASIN matches a campaign in your uploaded Creator Connections catalog (pays an elevated commission)">Creator Connections</FilterToggle>
           <FilterToggle active={lightningOnly} onClick={() => setLightningOnly((v) => !v)} icon={<Zap size={14} />}
@@ -739,7 +739,7 @@ function SaveDealButton({ deal: d, variant = 'quiet' }: { deal: Deal; variant?: 
     }
     return (
       <button onClick={save} disabled={busy}
-        className="w-full inline-flex items-center justify-center gap-1.5 text-xs font-semibold rounded-full bg-orange-500 hover:bg-orange-600 text-white py-2 disabled:opacity-60 transition">
+        className="w-full inline-flex items-center justify-center gap-1.5 text-xs font-semibold rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white py-2 disabled:opacity-60 transition">
         {busy ? <Loader2 size={14} className="animate-spin" /> : <Bookmark size={14} />} Save for a post
       </button>
     )
@@ -793,7 +793,7 @@ function DealCard({ deal: d, onQuickPost, selected = false, onToggleSelect, lock
         <div className="flex flex-col gap-0.5">
           <a href={d.campaign.detailsUrl || '#'} target="_blank" rel="noopener noreferrer"
              className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:underline">
-            <Sparkles size={12} /> +{d.campaign.commissionPct}% Creator Connections
+            <Coins size={12} /> +{d.campaign.commissionPct}% Creator Connections
           </a>
           {/* CC intelligence: spots left / full / ending — the "should I bother" line */}
           <div className="flex items-center gap-1.5 flex-wrap text-[10px]">
@@ -827,7 +827,7 @@ function DealCard({ deal: d, onQuickPost, selected = false, onToggleSelect, lock
             <>
               <a href="/billing"
                 className="w-full inline-flex items-center justify-center gap-1.5 text-xs font-semibold rounded-full bg-violet-600 hover:bg-violet-700 text-white py-2 transition">
-                <Sparkles size={13} /> Upgrade to post this deal
+                <Lock size={13} /> Upgrade to post this deal
               </a>
               <div className="flex items-center justify-end pt-0.5">
                 <a href={d.amazonUrl} target="_blank" rel="noopener noreferrer"
@@ -869,7 +869,7 @@ function DealCard({ deal: d, onQuickPost, selected = false, onToggleSelect, lock
           )}
           <button
             onClick={() => onQuickPost(d)}
-            className="w-full inline-flex items-center justify-center gap-1.5 text-xs font-semibold rounded-full bg-orange-500 hover:bg-orange-600 text-white py-2 transition"
+            className="w-full inline-flex items-center justify-center gap-1.5 text-xs font-semibold rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white py-2 transition"
           >
             <Send size={13} /> Quick post to socials
           </button>
@@ -916,7 +916,7 @@ function TickerCard({ deal: d, onQuickPost, locked = false, socialOnly = false }
         {locked ? (
           <a href="/billing"
              className="flex-1 inline-flex items-center justify-center gap-1 text-[11px] font-semibold rounded-full bg-violet-600 hover:bg-violet-700 text-white py-1.5 transition">
-            <Sparkles size={11} /> Upgrade to post
+            <Lock size={11} /> Upgrade to post
           </a>
         ) : socialOnly ? (
           <SaveDealButton deal={d} variant="primary" />
@@ -934,7 +934,7 @@ function TickerCard({ deal: d, onQuickPost, locked = false, socialOnly = false }
               </button>
             )}
             <button onClick={() => onQuickPost(d)} title="Quick post to socials"
-               className="flex-1 inline-flex items-center justify-center gap-1 text-[11px] font-semibold rounded-full bg-orange-500 hover:bg-orange-600 text-white py-1.5 transition">
+               className="flex-1 inline-flex items-center justify-center gap-1 text-[11px] font-semibold rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white py-1.5 transition">
               <Send size={12} /> Social
             </button>
           </>
@@ -996,7 +996,7 @@ function HowItWorks({ onDismiss }: { onDismiss: () => void }) {
         <span className="font-semibold text-foreground">Badges:</span>
         <span className="inline-flex items-center gap-1"><ShieldCheck size={12} className="text-emerald-700" /> All-time low / real discount</span>
         <span className="inline-flex items-center gap-1"><ShieldAlert size={12} className="text-amber-600" /> Around usual price, likely fake</span>
-        <span className="inline-flex items-center gap-1"><Sparkles size={12} className="text-emerald-700" /> Pays a Creator Connections bounty</span>
+        <span className="inline-flex items-center gap-1"><Coins size={12} className="text-emerald-700" /> Pays a Creator Connections bounty</span>
       </div>
     </div>
   )
@@ -1028,9 +1028,9 @@ function DealRadarGuide({ onClose }: { onClose: () => void }) {
         Turn on the <strong>Real deals</strong> filter to hide the fakes entirely.</>,
     },
     {
-      icon: <Sparkles size={18} />,
+      icon: <Coins size={18} />,
       title: 'Double wins & Creator Connections',
-      body: <>The green strip at the top of the page is the jackpot: products that are <strong>on sale AND paying you an elevated Creator Connections bounty</strong> at the same time. A <span className="inline-flex items-center gap-0.5 font-medium text-emerald-700 dark:text-emerald-400"><Sparkles size={12} /> +% Creator Connections</span> line on any card means Amazon is paying extra to promote it right now. That rate is exact, not an estimate.</>,
+      body: <>The green strip at the top of the page is the jackpot: products that are <strong>on sale AND paying you an elevated Creator Connections bounty</strong> at the same time. A <span className="inline-flex items-center gap-0.5 font-medium text-emerald-700 dark:text-emerald-400"><Coins size={12} /> +% Creator Connections</span> line on any card means Amazon is paying extra to promote it right now. That rate is exact, not an estimate.</>,
     },
     {
       icon: <Flame size={18} />,
@@ -1081,7 +1081,7 @@ function DealRadarGuide({ onClose }: { onClose: () => void }) {
         {/* Header */}
         <div className="flex items-center justify-between gap-3 px-5 py-4 border-b shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-orange-100 text-orange-600"><Radar size={20} /></div>
+            <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#7C3AED]/10 text-[#7C3AED]"><Radar size={20} /></div>
             <div>
               <div className="text-base font-bold leading-tight">Your guide to Amazon Deal Radar</div>
               <div className="text-xs text-muted-foreground">Everything it does, and how to turn a deal into content in one click.</div>
@@ -1129,7 +1129,7 @@ function EmptyState({ hasFilters, isAdmin, onClear, onRefresh }: { hasFilters: b
   return (
     <div className="py-12">
       <div className="max-w-md mx-auto text-center">
-        <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-orange-100 text-orange-600 mb-4"><Radar size={28} /></div>
+        <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-[#7C3AED]/10 text-[#7C3AED] mb-4"><Radar size={28} /></div>
         <h2 className="text-lg font-semibold mb-2">Your radar is warming up</h2>
         <p className="text-sm text-muted-foreground mb-4">
           Live Amazon deals in your niche will land here, refreshed every few hours. Once they do, you&apos;ll see which discounts are genuinely the lowest price, which ones pay you a bounty, and you can turn any deal into a blog post or a social post in one click.
@@ -1195,7 +1195,7 @@ function SampleCard({ s }: { s: SampleDeal }) {
         <VerdictBadge verdict={s.verdict} />
         {s.commissionPct != null && (
           <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 w-fit">
-            <Sparkles size={12} /> +{s.commissionPct}% Creator Connections
+            <Coins size={12} /> +{s.commissionPct}% Creator Connections
           </span>
         )}
         <div className="mt-auto pt-2 space-y-1.5">

@@ -9,7 +9,7 @@ import Link from 'next/link'
 import { Lock, ArrowRight } from 'lucide-react'
 import { FREE_WEEK_SENTENCE } from '@/lib/guarantee'
 
-const ACCENT = '#7C3AED'
+const ACCENT = 'var(--accent)'
 
 /** `trybeFree`: a TRYBE MVP Free account (lib/trybe-free): the card checkout to
  *  start Pro, what the free week is, and the way back to TRYBE. */
@@ -18,7 +18,7 @@ export default function ProUpgradePanel({ feature, body, trybeFree = false }: { 
     <div className="max-w-3xl mx-auto pt-6">
       <div className="rounded-2xl border p-6 sm:p-8" style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--card-shadow)' }}>
         <div className="flex items-start gap-4 mb-5">
-          <div className="w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: `${ACCENT}1F`, color: ACCENT }}>
+          <div className="w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: 'color-mix(in srgb, var(--accent) 12%, transparent)', color: ACCENT }}>
             <Lock size={22} />
           </div>
           <div className="flex-1 min-w-0">

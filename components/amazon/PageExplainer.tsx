@@ -42,7 +42,7 @@ export default function PageExplainer({
   return (
     <section
       className="mb-8 rounded-2xl border p-5 sm:p-6"
-      style={{ borderColor: 'rgba(234,88,12,0.25)', background: 'linear-gradient(180deg, rgba(234,88,12,0.05), transparent)' }}
+      style={{ borderColor: 'rgba(234,88,12,0.25)', background: 'var(--surface)' }}
     >
       <p className="text-[11px] font-semibold mb-1.5" style={{ color: '#d97706' }}>
         {eyebrow}

@@ -66,7 +66,8 @@ const InstagramBurnedModal = dynamic(
 // the offset is threaded straight to publish as thumb_offset).
 const ReelCoverPicker = dynamic(() => import('@/components/content/ReelCoverPicker'), { ssr: false })
 
-const PURPLE = '#7C3AED'
+// The app's accent, so Clip Factory follows the look (it was fixed violet).
+const PURPLE = 'var(--accent)'
 // Legible-in-both-themes styling for an UNSELECTED pill/chip. The old inline
 // rgba(0,0,0,.12) borders + grey text were near-invisible on the dark theme.
 const PILL_IDLE = 'text-[#1d1d1f] dark:text-[#f5f5f7] bg-black/[0.04] dark:bg-white/[0.08] border-black/15 dark:border-white/25 hover:border-[#7C3AED]/60'
@@ -1129,7 +1130,7 @@ export default function ClipFactory({ facebookOnly = false }: { facebookOnly?: b
                 <div className="flex flex-col sm:flex-row gap-2">
                   <input value={linkUrl} onChange={e => setLinkUrl(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') void generateFromLink() }} placeholder="https://youtube.com/watch?v=…" className="flex-1 rounded-lg border border-black/10 dark:border-white/15 bg-transparent px-3 py-2 text-sm text-[#1d1d1f] dark:text-[#f5f5f7]" />
                   <button onClick={generateFromLink} disabled={generating || !linkUrl.trim() || !ownership} className="shrink-0 inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" style={{ backgroundColor: PURPLE }}>
-                    {generating ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />}
+                    {generating ? <Loader2 size={15} className="animate-spin" /> : <Scissors size={15} />}
                     {generating ? 'Generating…' : 'Generate Clips'}
                   </button>
                 </div>

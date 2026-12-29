@@ -33,7 +33,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 
-const PURPLE = '#7C3AED'
+const PURPLE = 'var(--accent)'
 const EVENT = 'mvp:shorts-usage-changed'
 
 export interface ShortsUsage {
@@ -110,7 +110,7 @@ export function ShortsQuotaBadge({ className = '' }: { className?: string }) {
     ? { borderColor: '#ff3b30', color: '#ff3b30' }
     : low
       ? { borderColor: '#ff9500', color: '#b45309' }
-      : { borderColor: `${PURPLE}66`, color: PURPLE }
+      : { borderColor: 'color-mix(in srgb, var(--accent) 40%, transparent)', color: PURPLE }
   return (
     <span
       className={`inline-flex items-center gap-1 text-[11px] font-semibold rounded-full px-2.5 py-0.5 border ${className}`}
