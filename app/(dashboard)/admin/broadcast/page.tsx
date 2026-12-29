@@ -183,7 +183,7 @@ export default function BroadcastPage() {
             <button key={a.id} onClick={() => setAudience(a.id)}
               className="text-left rounded-lg px-3 py-2 border transition-colors"
               style={audience === a.id
-                ? { borderColor: '#7C3AED', background: 'rgb(var(--brand-rgb) / 0.08)' }
+                ? { borderColor: 'rgb(var(--brand-rgb))', background: 'rgb(var(--brand-rgb) / 0.08)' }
                 : { borderColor: 'var(--border)', background: 'var(--surface)' }}>
               <span className="block text-[13px] font-semibold" style={{ color: 'var(--text)' }}>{a.label}</span>
               <span className="block text-[11px]" style={{ color: 'var(--text-faint)' }}>{a.hint}</span>
@@ -192,7 +192,7 @@ export default function BroadcastPage() {
           <button onClick={() => setAudience('picked')}
             className="text-left rounded-lg px-3 py-2 border transition-colors"
             style={audience === 'picked'
-              ? { borderColor: '#7C3AED', background: 'rgb(var(--brand-rgb) / 0.08)' }
+              ? { borderColor: 'rgb(var(--brand-rgb))', background: 'rgb(var(--brand-rgb) / 0.08)' }
               : { borderColor: 'var(--border)', background: 'var(--surface)' }}>
             <span className="block text-[13px] font-semibold" style={{ color: 'var(--text)' }}>Pick people</span>
             <span className="block text-[11px]" style={{ color: 'var(--text-faint)' }}>Tick who gets it, one by one or by filter</span>
@@ -219,7 +219,7 @@ export default function BroadcastPage() {
               <button key={n} type="button" onClick={() => setFromName(n)}
                 className="rounded-full border px-3 py-1 text-[12px] font-semibold transition-colors"
                 style={fromName === n
-                  ? { borderColor: n === 'TRYBE MVP' ? '#0C6E6B' : '#7C3AED', background: n === 'TRYBE MVP' ? 'rgba(12,110,107,0.08)' : 'rgb(var(--brand-rgb) / 0.08)', color: 'var(--text)' }
+                  ? { borderColor: n === 'TRYBE MVP' ? '#0C6E6B' : 'rgb(var(--brand-rgb))', background: n === 'TRYBE MVP' ? 'rgba(12,110,107,0.08)' : 'rgb(var(--brand-rgb) / 0.08)', color: 'var(--text)' }
                   : { borderColor: 'var(--border)', background: 'var(--surface)', color: 'var(--text-soft)' }}>
                 {n}
               </button>

@@ -157,7 +157,7 @@ export default function YouTubeCookiesPage() {
                       )
                     }}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-semibold text-white"
-                    style={{ background: copied === i ? '#16a34a' : '#7C3AED' }}
+                    style={{ background: copied === i ? '#16a34a' : 'rgb(var(--brand-rgb))' }}
                   >
                     {copied === i ? <><Check size={12} /> Copied</> : <><Copy size={12} /> Copy</>}
                   </button>

@@ -121,7 +121,7 @@ export default function BroadcastPicker({
   }
 
   const chip = (active: boolean) => (active
-    ? { borderColor: '#7C3AED', background: 'rgb(var(--brand-rgb) / 0.08)', color: 'var(--text)' }
+    ? { borderColor: 'rgb(var(--brand-rgb))', background: 'rgb(var(--brand-rgb) / 0.08)', color: 'var(--text)' }
     : { borderColor: 'var(--border)', background: 'var(--surface)', color: 'var(--text-soft)' })
 
   return (

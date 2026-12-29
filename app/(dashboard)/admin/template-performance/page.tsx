@@ -135,7 +135,7 @@ export default async function TemplatePerformancePage() {
                     className="h-full rounded-full"
                     style={{
                       width: `${pct}%`,
-                      background: s.count === 0 ? '#e5e5e5' : '#7C3AED',
+                      background: s.count === 0 ? '#e5e5e5' : 'rgb(var(--brand-rgb))',
                     }}
                   />
                 </div>

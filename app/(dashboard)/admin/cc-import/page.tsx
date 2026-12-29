@@ -367,7 +367,7 @@ export default function AdminCcImportPage() {
 
       {/* Counts */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
-        <StatCard label="Staged (this week's upload)" value={approx(counts?.staged)} icon={<Database size={16} />} accent="#7C3AED" hint="Total rows in staging. Merging flags them in place. This doesn't count down. Clears when you upload next week's CSV." />
+        <StatCard label="Staged (this week's upload)" value={approx(counts?.staged)} icon={<Database size={16} />} accent="rgb(var(--brand-rgb))" hint="Total rows in staging. Merging flags them in place. This doesn't count down. Clears when you upload next week's CSV." />
         {/* What members can join, not every row MVP holds (Seb, 2026-11-23:
             Amazon's million campaigns are mostly full). */}
         <StatCard label="Open to join" value={approx(counts?.open ?? null)} icon={<CheckCircle2 size={16} />} accent="#34c759"
@@ -427,7 +427,7 @@ export default function AdminCcImportPage() {
           <div className="card p-4 mb-3" style={{ borderColor: step.waiting ? 'var(--border)' : 'rgb(var(--brand-rgb) / 0.45)' }}>
             <div className="flex items-baseline gap-2 flex-wrap">
               <span className="text-[11px] font-semibold uppercase tracking-wide"
-                style={{ color: step.waiting ? 'var(--text-faint)' : '#7C3AED' }}>
+                style={{ color: step.waiting ? 'var(--text-faint)' : 'rgb(var(--brand-rgb))' }}>
                 {step.waiting ? 'Nothing to press' : 'Do this next'}
               </span>
               <span className="text-[14px] font-semibold" style={{ color: 'var(--text)' }}>{step.title}</span>

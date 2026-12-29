@@ -273,7 +273,8 @@ export default function TealDashboard({ firstName, today, meta, primary, seconda
           )}
 
           {tiles.length > 0 && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+            // Four tiles sit two by two, then four across, never three and one alone.
+            <div className={`grid grid-cols-1 sm:grid-cols-2 gap-3 ${tiles.length === 4 ? 'xl:grid-cols-4' : 'xl:grid-cols-3'}`}>
               {tiles.map((it, i) => {
                 const tone = TONE[it.tone]
                 return (
