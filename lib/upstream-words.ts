@@ -8,6 +8,8 @@
 // here, and told apart from a real refusal, so a passing one is asked again
 // instead of ending a run that takes hours. Pure.
 
+import { ownWords } from './fetch-words'
+
 /** Whether a text is a web page rather than words. */
 export function looksLikeHtml(text: string): boolean {
   return /<\s*(html|head|body|title|h1|center)\b/i.test(String(text || ''))
@@ -59,7 +61,7 @@ export async function postAgain(url: string, body: unknown, opts: { timeoutMs?: 
     try {
       return await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), ...(opts.timeoutMs ? { signal: AbortSignal.timeout(opts.timeoutMs) } : {}) })
     } catch (e) {
-      const why = e instanceof Error ? e.message : 'no answer'
+      const why = ownWords(e instanceof Error ? e.message : 'no answer')
       if (e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError')) throw new Error(`MVP\u2019s server did not answer within ${Math.round((opts.timeoutMs || 0) / 1000)} seconds.`)
       if (!DROPPED_WORDS.test(why)) throw e
       tries.push(Date.now() - t0)

@@ -28,6 +28,7 @@ import { hasVideoTools } from '@/lib/amazon-plan'
 import { canUseIgDm } from '@/lib/ig-dm-access'
 import { NEWSLETTER_FOR_MEMBERS } from '@/lib/feature-flags'
 import { useState, useEffect, useCallback, Fragment } from 'react'
+import { installWordedFetch } from '@/lib/fetch-words'
 import { usePathname, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useTheme } from 'next-themes'
@@ -92,6 +93,10 @@ import TourHost, { AppTourButton } from '@/components/tour/TourHost'
 import { TRYBE_FREE_LIVE } from '@/lib/trybe-free'
 import { trybeOnlyFrame, frameHome, type FramePlan } from '@/lib/trybe-frame'
 import { TrybeFrameProvider, TrybeFrameBar } from '@/components/layout/TrybeFrame'
+
+// Before any screen asks MVP for anything: a dropped connection is tried once
+// more and then said in words, never as the browser's "Failed to fetch".
+installWordedFetch()
 
 // Wrapper to handle context safely
 function HelpDeskButtonWrapper() {

@@ -84,7 +84,7 @@ export default function WordPressSitesManager() {
 
   // No sites yet — let the existing single-site connect flow handle it.
   // This component only renders for users with at least one connected site.
-  if (!data || data.sites.length === 0) return null
+  if (!data || !Array.isArray(data.sites) || data.sites.length === 0) return null
 
   const isPro = data.tier === 'pro' || data.tier === 'admin'
   const showAddCTA = isPro || data.sites.length < data.cap.max
