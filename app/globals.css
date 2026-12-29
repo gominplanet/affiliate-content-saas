@@ -358,6 +358,33 @@ html:not(.dark) :is(.bg-black, .bg-gray-900, .bg-zinc-900, .bg-neutral-900):not(
   color: #FAFAFA;
 }
 
+/* ── TEAL IS THE BRAND ON EVERY PAGE (Seb: "do the public pages too") ────────
+   The look below is set by the app shell, so pricing, sign in, the tour and
+   the other public pages kept the old violet. These are the same teal values,
+   for any page outside the shell. Only the colour: the shell's greys and fonts
+   stay its own. */
+:root {
+  --brand-rgb: 11 122 110;
+  --brand-strong-rgb: 7 94 85;
+  --brand-deep-rgb: 6 78 71;
+  --brand-mid-rgb: 13 148 136;
+  --brand-soft-rgb: 20 184 166;
+  --brand-softer-rgb: 94 234 212;
+  --brand-pale-rgb: 153 246 228;
+  --brand-tint-rgb: 204 251 241;
+  --brand-wash-rgb: 240 253 250;
+  --brand-2-rgb: 20 184 166;
+  --accent: rgb(var(--brand-rgb));
+  --accent-2: rgb(var(--brand-2-rgb));
+  --accent-gradient: linear-gradient(135deg, rgb(var(--brand-rgb)) 0%, rgb(var(--brand-mid-rgb)) 100%);
+}
+:root.dark {
+  --brand-rgb: 15 133 121;
+  --brand-strong-rgb: 11 122 110;
+  --brand-soft-rgb: 45 212 191;
+  --brand-softer-rgb: 94 234 212;
+}
+
 /* ── THE TEAL POP LOOK (Seb, 2026-11-03: "I like A") ─────────────────────────
    Teal for what you click, orange for the numbers worth a look, cool greys,
    Sora for headings and Plus Jakarta Sans for everything else. Behind Labs

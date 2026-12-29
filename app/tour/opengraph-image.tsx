@@ -35,7 +35,7 @@ export default async function Image() {
           style={{
             width: '100%',
             height: '4px',
-            backgroundImage: 'linear-gradient(90deg, #7C3AED, #C026D3, #7C3AED)',
+            backgroundImage: 'linear-gradient(90deg, #0B7A6E, #14B8A6, #0B7A6E)',
             display: 'flex',
             flexShrink: 0,
           }}
@@ -57,7 +57,7 @@ export default async function Image() {
                 width: '40px',
                 height: '40px',
                 borderRadius: '10px',
-                backgroundImage: 'linear-gradient(135deg, #7C3AED, #C026D3)',
+                backgroundImage: 'linear-gradient(135deg, #0B7A6E, #14B8A6)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -81,9 +81,9 @@ export default async function Image() {
                 style={{
                   padding: '5px 14px',
                   borderRadius: '20px',
-                  backgroundColor: 'rgba(124,58,237,0.2)',
-                  border: '1px solid rgba(124,58,237,0.45)',
-                  color: '#A78BFA',
+                  backgroundColor: 'rgba(11,122,110,0.2)',
+                  border: '1px solid rgba(11,122,110,0.45)',
+                  color: '#14B8A6',
                   fontSize: '12px',
                   fontWeight: 700,
                   letterSpacing: '2.5px',
@@ -130,7 +130,7 @@ export default async function Image() {
                 style={{
                   padding: '12px 28px',
                   borderRadius: '8px',
-                  backgroundColor: '#7C3AED',
+                  backgroundColor: '#0B7A6E',
                   color: '#fff',
                   fontSize: '16px',
                   fontWeight: 700,

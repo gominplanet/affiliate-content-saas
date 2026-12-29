@@ -79,7 +79,7 @@ const PANELS: Panel[] = [
     ],
   },
   {
-    accent: '#7C3AED',
+    accent: 'rgb(var(--brand-rgb))',
     tint: 'rgba(124,58,237,',
     eyebrow: 'Creators & Marketers · full suite',
     forWho: 'You want a blog of your own',

@@ -204,7 +204,7 @@ export default function RunYourStorefrontPage() {
           </span>
           <h1 className="mt-5 text-[38px] sm:text-[56px] font-extrabold tracking-[-0.035em] leading-[1.0]" style={{ color: '#1D1D1F' }}>
             Other tools help you decide.{' '}
-            <span style={{ color: '#C026D3', background: 'linear-gradient(120deg, #F97316 0%, #C026D3 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>
+            <span style={{ color: '#0B7A6E', background: 'linear-gradient(120deg, #F97316 0%, rgb(var(--brand-2-rgb)) 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>
               This one does the work.
             </span>
           </h1>
@@ -246,7 +246,7 @@ export default function RunYourStorefrontPage() {
           <div className="mt-11 grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {MAKES.map((s) => (
               <div key={s.title} className="rounded-2xl border border-black/10 bg-white p-6">
-                <span className="w-9 h-9 rounded-xl flex items-center justify-center text-white mb-3" style={{ background: 'linear-gradient(135deg,#7C3AED,#C026D3)' }}>
+                <span className="w-9 h-9 rounded-xl flex items-center justify-center text-white mb-3" style={{ background: 'linear-gradient(135deg,rgb(var(--brand-rgb)),rgb(var(--brand-2-rgb)))' }}>
                   {s.icon}
                 </span>
                 <h3 className="text-[17px] font-bold tracking-tight" style={{ color: '#1D1D1F' }}>{s.title}</h3>

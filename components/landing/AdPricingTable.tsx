@@ -103,7 +103,7 @@ function PlanCard({
     <div
       className="relative rounded-[24px] border bg-white flex flex-col"
       style={{
-        borderColor: highlight ? '#7C3AED' : 'rgba(0,0,0,0.10)',
+        borderColor: highlight ? 'rgb(var(--brand-rgb))' : 'rgba(0,0,0,0.10)',
         borderWidth: highlight ? 2 : 1,
         boxShadow: highlight ? '0 16px 50px rgb(var(--brand-rgb) / 0.16)' : 'none',
       }}
@@ -127,7 +127,7 @@ function PlanCard({
         </div>
         {/* Reserved whether or not there is a note, so the three cards keep
             their feature lists on one line as the toggle flips. */}
-        <p className="mt-2 text-[12.5px] min-h-[18px]" style={{ color: highlight ? '#7C3AED' : 'rgba(0,0,0,0.45)' }}>
+        <p className="mt-2 text-[12.5px] min-h-[18px]" style={{ color: highlight ? 'rgb(var(--brand-rgb))' : 'rgba(0,0,0,0.45)' }}>
           {note ?? ''}
         </p>
       </div>
@@ -146,7 +146,7 @@ function PlanCard({
           href={ctaHref}
           className="inline-flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-[15px] font-semibold transition-colors"
           style={highlight
-            ? { background: '#7C3AED', color: '#fff', boxShadow: '0 4px 18px rgb(var(--brand-rgb) / 0.32)' }
+            ? { background: 'rgb(var(--brand-rgb))', color: '#fff', boxShadow: '0 4px 18px rgb(var(--brand-rgb) / 0.32)' }
             : { border: '1.5px solid rgba(0,0,0,0.14)', color: '#1D1D1F' }}
         >
           {ctaLabel}
@@ -226,7 +226,7 @@ export default function AdPricingTable({ focus, freeHref }: { focus: PaidTier; f
               className="px-5 py-2 rounded-full text-[14px] font-semibold transition-colors"
               style={yearly ? { background: 'var(--accent)', color: '#fff' } : { color: 'rgba(0,0,0,0.6)' }}
             >
-              Yearly <span className="font-bold" style={{ color: yearly ? '#fff' : '#7C3AED' }}>save {bestPct}%</span>
+              Yearly <span className="font-bold" style={{ color: yearly ? '#fff' : 'rgb(var(--brand-rgb))' }}>save {bestPct}%</span>
             </button>
           </div>
         </div>

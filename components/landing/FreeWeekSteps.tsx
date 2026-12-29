@@ -92,7 +92,7 @@ export default function FreeWeekSteps({
           <a
             href={href}
             className="inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3.5 text-[15px] font-semibold text-white transition-transform hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7C3AED]"
-            style={{ background: 'linear-gradient(135deg, #7C3AED 0%, #C026D3 100%)', boxShadow: '0 6px 22px rgb(var(--brand-rgb) / 0.32)' }}
+            style={{ background: 'linear-gradient(135deg, rgb(var(--brand-rgb)) 0%, rgb(var(--brand-2-rgb)) 100%)', boxShadow: '0 6px 22px rgb(var(--brand-rgb) / 0.32)' }}
           >
             {FREE_WEEK_CTA}
             <ArrowRight size={16} />

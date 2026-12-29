@@ -26,7 +26,7 @@ export const size = { width: 1200, height: 630 }
 export const contentType = 'image/png'
 
 /** Brand purple, the same one the app uses for its primary actions. */
-const ACCENT = '#7C3AED'
+const ACCENT = '#0B7A6E'
 const INK = '#F5F5F7'
 const MUTED = '#A9A9B8'
 
@@ -61,7 +61,7 @@ export default function OpengraphImage() {
           // A single soft wash of the brand colour, off to one side. Enough to
           // look like something rather than a plain slide, without competing
           // with the words, which are the point of the card.
-          backgroundImage: 'radial-gradient(1000px 560px at 90% 4%, rgba(124,58,237,0.55), transparent 64%), radial-gradient(700px 400px at 2% 100%, rgba(124,58,237,0.16), transparent 60%)',
+          backgroundImage: 'radial-gradient(1000px 560px at 90% 4%, rgba(11,122,110,0.55), transparent 64%), radial-gradient(700px 400px at 2% 100%, rgba(11,122,110,0.16), transparent 60%)',
           padding: '58px 64px',
           fontFamily: 'sans-serif',
         }}

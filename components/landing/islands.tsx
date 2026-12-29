@@ -462,7 +462,7 @@ export function StickyBottomBar() {
       >
         <span
           className="inline-flex items-center justify-center w-8 h-8 rounded-lg flex-shrink-0"
-          style={{ background: 'linear-gradient(135deg, #7C3AED, #C026D3)' }}
+          style={{ background: 'linear-gradient(135deg, rgb(var(--brand-rgb)), rgb(var(--brand-2-rgb)))' }}
         >
           <Sparkles size={14} className="text-white" />
         </span>
@@ -477,7 +477,7 @@ export function StickyBottomBar() {
         <a
           href="/signup?tier=pro"
           className="px-3.5 py-2 rounded-lg text-[12px] font-semibold text-white whitespace-nowrap inline-flex items-center gap-1.5"
-          style={{ background: 'linear-gradient(135deg, #7C3AED, #C026D3)' }}
+          style={{ background: 'linear-gradient(135deg, rgb(var(--brand-rgb)), rgb(var(--brand-2-rgb)))' }}
         >
           <span className="hidden sm:inline">{FREE_WEEK_CTA_SHORT}</span>
           <span className="sm:hidden">Try free</span>

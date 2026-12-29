@@ -41,7 +41,7 @@ const C = {
   ink: '#16131F',
   soft: '#5B5668',
   line: '#E7E3EE',
-  violet: '#6D28D9',
+  violet: 'rgb(var(--brand-strong-rgb))',
   violetSoft: '#F1EBFE',
   gold: '#F6C343',
   night: '#120E1C',

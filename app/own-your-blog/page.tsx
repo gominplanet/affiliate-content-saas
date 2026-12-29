@@ -181,7 +181,7 @@ export default function OwnYourBlogPage() {
           </span>
           <h1 className="mt-5 text-[38px] sm:text-[56px] font-extrabold tracking-[-0.035em] leading-[1.0]" style={{ color: '#1D1D1F' }}>
             Your Amazon storefront is rented.{' '}
-            <span style={{ color: '#C026D3', background: 'linear-gradient(120deg, #F97316 0%, #C026D3 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>
+            <span style={{ color: '#0B7A6E', background: 'linear-gradient(120deg, #F97316 0%, rgb(var(--brand-2-rgb)) 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>
               Build the one you own.
             </span>
           </h1>
@@ -225,7 +225,7 @@ export default function OwnYourBlogPage() {
             {LOOP.map((s, i) => (
               <div key={s.title} className="rounded-2xl border border-black/10 bg-white p-6">
                 <div className="flex items-center gap-3 mb-3">
-                  <span className="w-9 h-9 rounded-xl flex items-center justify-center text-white" style={{ background: 'linear-gradient(135deg,#7C3AED,#C026D3)' }}>
+                  <span className="w-9 h-9 rounded-xl flex items-center justify-center text-white" style={{ background: 'linear-gradient(135deg,rgb(var(--brand-rgb)),rgb(var(--brand-2-rgb)))' }}>
                     {s.icon}
                   </span>
                   <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-black/35">Step {i + 1}</span>
