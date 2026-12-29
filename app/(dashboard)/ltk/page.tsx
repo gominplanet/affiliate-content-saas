@@ -130,7 +130,7 @@ export default function LtkPage() {
       {/* At-a-glance: what it does vs. what it doesn't — so users are clear. */}
       <div data-tour="ltk-scope" className="grid sm:grid-cols-2 gap-3 mt-5 mb-4">
         <div className="rounded-xl border p-4" style={{ background: 'var(--surface)', borderColor: 'rgba(52,199,89,0.30)' }}>
-          <p className="text-[12px] font-semibold mb-2.5 flex items-center gap-1.5" style={{ color: '#34c759' }}>
+          <p className="text-[12px] font-bold mb-2.5 flex items-center gap-1.5" style={{ color: '#34c759' }}>
             <CheckCircle2 size={13} /> What it does
           </p>
           <ul className="text-[13px] leading-relaxed space-y-1.5" style={{ color: 'var(--text-soft)' }}>
@@ -143,7 +143,7 @@ export default function LtkPage() {
           </ul>
         </div>
         <div className="rounded-xl border p-4" style={{ background: 'var(--surface)', borderColor: 'rgba(255,107,107,0.30)' }}>
-          <p className="text-[12px] font-semibold mb-2.5 flex items-center gap-1.5" style={{ color: '#ff6b6b' }}>
+          <p className="text-[12px] font-bold mb-2.5 flex items-center gap-1.5" style={{ color: '#ff6b6b' }}>
             <XCircle size={13} /> What it doesn&apos;t do
           </p>
           <ul className="text-[13px] leading-relaxed space-y-1.5" style={{ color: 'var(--text-soft)' }}>

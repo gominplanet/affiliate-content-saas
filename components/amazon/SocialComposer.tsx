@@ -82,7 +82,7 @@ export default function SocialComposer() {
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
             <Bookmark size={15} className="text-[color:var(--hub)]" />
-            <h2 className="text-sm font-semibold" style={{ color: 'var(--text)' }}>Saved products</h2>
+            <h2 className="text-sm font-bold" style={{ color: 'var(--text)' }}>Saved products</h2>
             {items.length > 0 && <span className="text-[11px]" style={{ color: 'var(--text-soft)' }}>({items.length})</span>}
           </div>
           <Link href="/amazon/research" className="inline-flex items-center gap-1 text-[11px] font-medium hover:underline" style={{ color: 'var(--text-soft)' }}>

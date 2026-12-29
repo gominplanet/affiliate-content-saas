@@ -113,7 +113,7 @@ export default function ProductScripts() {
       </header>
 
       <section data-tour="vs-product" className={card} style={cardStyle}>
-        <label htmlFor="ps-input" className="text-[12px] font-semibold " style={soft}>The product</label>
+        <label htmlFor="ps-input" className="text-[12px] font-bold " style={soft}>The product</label>
         <div className="mt-1.5 flex flex-col sm:flex-row gap-2">
           <input id="ps-input" value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !busy) void write() }}
             placeholder="Paste a TikTok Shop or Amazon link, or type the product"
@@ -140,7 +140,7 @@ export default function ProductScripts() {
             className="mt-1.5 w-full rounded-lg border px-3 py-2 text-[13px]" style={{ borderColor: 'var(--border)', background: 'var(--bg)', color: 'var(--text)' }} />
         )}
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <button data-tour="vs-write" type="button" onClick={() => void write()} disabled={busy} className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[14px] font-semibold disabled:opacity-60" style={{ background: 'var(--accent)', color: '#fff' }}>
+          <button data-tour="vs-write" type="button" onClick={() => void write()} disabled={busy} className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[14px] font-bold disabled:opacity-60" style={{ background: 'var(--accent)', color: '#fff' }}>
             {busy ? <Loader2 size={15} className="animate-spin" /> : <Clapperboard size={15} />} Write {PRODUCT_VIDEOS} scripts
           </button>
           {step && <span className="text-[13px]" style={soft}>{step}</span>}
@@ -150,7 +150,7 @@ export default function ProductScripts() {
 
       {recent.length > 0 && (
         <div data-tour="vs-recent" className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] font-semibold " style={soft}>Recent</span>
+          <span className="text-[11px] font-bold " style={soft}>Recent</span>
           {recent.map((k) => {
             const on = result?.at === k.at
             return (
@@ -180,7 +180,7 @@ export default function ProductScripts() {
           <BuyersCard b={result.scripts.buyers} fromReviews={result.read.reviews > 0 || result.read.critical > 0 || result.read.customersSay} />
 
           <div>
-            <p className="text-[11px] font-semibold " style={soft}>{result.scripts.videos.length} videos{result.scripts.product ? `: ${result.scripts.product}` : ''}</p>
+            <p className="text-[11px] font-bold " style={soft}>{result.scripts.videos.length} videos{result.scripts.product ? `: ${result.scripts.product}` : ''}</p>
             <BuiltOnLine videos={result.scripts.videos} asked={PRODUCT_BUILT_ON} examples={result.read.examples} />
             <p className="mt-0.5 text-[12px]" style={{ color: openers >= PRODUCT_OPENER_VIDEOS ? GREEN : AMBER }}>
               {openers === 0 ? 'None of these open with one of your proven openers. Write them again for another try.' : `${openers} of ${result.scripts.videos.length} open with one of your proven openers${openers < PRODUCT_OPENER_VIDEOS ? `, fewer than the ${PRODUCT_OPENER_VIDEOS} MVP asked for` : ''}.`}

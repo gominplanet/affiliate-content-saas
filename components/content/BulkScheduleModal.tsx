@@ -220,7 +220,7 @@ export function BulkScheduleModal({
                       className="w-3 h-3 rounded cursor-pointer accent-[#7C3AED]"
                     />
                     <span
-                      className="w-5 h-5 rounded-md flex items-center justify-center text-white text-[10px] font-semibold flex-shrink-0"
+                      className="w-5 h-5 rounded-md flex items-center justify-center text-white text-[10px] font-bold flex-shrink-0"
                       style={{ background: p.color }}
                     >
                       {p.label.charAt(0)}

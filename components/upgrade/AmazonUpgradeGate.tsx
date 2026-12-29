@@ -80,7 +80,7 @@ export default function AmazonUpgradeGate({
                 {feature}
               </h2>
               <span
-                className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
+                className="text-[10px] font-bold px-2 py-0.5 rounded-full"
                 style={{ backgroundColor: `${ACCENT}26`, color: ACCENT }}
               >
                 Not in Amazon Influencer

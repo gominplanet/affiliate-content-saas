@@ -74,14 +74,14 @@ export default function StudioFromWriter<P extends { scripts: ModularScripts | n
 
   return (
     <div className="rounded-xl p-3 grid gap-2.5" style={{ background: 'rgb(var(--brand-rgb) / 0.05)', border: '1px solid rgb(var(--brand-rgb) / 0.2)' }} aria-label="From Script writer">
-      <p className={`${t.head} font-semibold inline-flex items-center gap-1.5`}><ScrollText size={big ? 17 : 15} style={{ color: ACCENT }} /> From Script writer</p>
+      <p className={`${t.head} font-bold inline-flex items-center gap-1.5`}><ScrollText size={big ? 17 : 15} style={{ color: ACCENT }} /> From Script writer</p>
       <p className={t.small} style={{ color: 'var(--text-soft)' }}>Scripts you wrote for {brandName}. Tick up to {MAX} videos: each one&rsquo;s hook, body and CTA become this set&rsquo;s, with its B-roll, checked against the brand&rsquo;s rules. It replaces the set&rsquo;s script.</p>
       {sets.slice(0, 6).map((s) => {
         const on = open === s.id
         return (
           <div key={s.id} className="rounded-xl border" style={{ borderColor: on ? ACCENT : 'var(--border)', background: 'var(--surface)' }}>
             <button onClick={() => { setOpen(on ? null : s.id); if (!on) setPicks(s.videos.slice(0, MAX).map((v) => v.i)) }} className={`w-full text-left px-3 py-2.5 ${t.body}`} aria-expanded={on}>
-              <b>{s.product || product}</b>{s.same ? <span className="ml-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: ACCENT }}>this product</span> : null}
+              <b>{s.product || product}</b>{s.same ? <span className="ml-1.5 rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: ACCENT }}>this product</span> : null}
               <span className="block" style={{ color: 'var(--text-soft)' }}>{s.videos.length} video{s.videos.length === 1 ? '' : 's'} · written {new Date(s.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
             </button>
             {on && (
@@ -95,7 +95,7 @@ export default function StudioFromWriter<P extends { scripts: ModularScripts | n
                     </label>
                   )
                 })}
-                <button onClick={() => void take(s)} disabled={busy || !picks.length} className={`mt-1 rounded-xl font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 ${t.btn}`} style={{ background: ACCENT, color: '#fff' }}>
+                <button onClick={() => void take(s)} disabled={busy || !picks.length} className={`mt-1 rounded-xl font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 ${t.btn}`} style={{ background: ACCENT, color: '#fff' }}>
                   {busy ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />} Use these {picks.length} in this set
                 </button>
               </div>

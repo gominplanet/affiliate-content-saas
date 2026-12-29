@@ -225,7 +225,7 @@ export default function PostToAll({ presetProduct, defaultOpen = false, hideProd
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Rocket size={16} className="text-[color:var(--hub)]" />
-          <h2 className="text-base font-semibold" style={{ color: 'var(--text)' }}>Post to your socials at once</h2>
+          <h2 className="text-base font-bold" style={{ color: 'var(--text)' }}>Post to your socials at once</h2>
         </div>
         {!defaultOpen && <button onClick={() => setOpen(false)} className="text-[11px] hover:underline" style={{ color: 'var(--text-soft)' }}>Hide</button>}
       </div>

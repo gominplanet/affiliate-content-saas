@@ -91,7 +91,7 @@ function StepRow({ n, title, icon, state, actions, hint, last, children }: {
     <div className="flex gap-3.5">
       {/* Spine: node + connecting line */}
       <div className="flex flex-col items-center pt-0.5">
-        <div className="w-8 h-8 rounded-full flex items-center justify-center text-[13px] font-semibold shrink-0"
+        <div className="w-8 h-8 rounded-full flex items-center justify-center text-[13px] font-bold shrink-0"
           style={{
             background: done ? '#10B981' : active ? '#7C3AED' : 'transparent',
             color: done || active ? '#fff' : 'var(--text-3)',

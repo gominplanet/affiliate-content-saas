@@ -268,7 +268,7 @@ function ProductCard({ p, onShare, onPosted, lastComment, lastShare, selectable,
           : <div className="w-16 h-16 rounded-xl shrink-0" style={{ background: 'var(--surface-hover)' }} />}
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="inline-flex items-center gap-1 text-[12px] font-semibold px-2 py-0.5 rounded-full" style={{ background: 'rgba(228,87,46,0.12)', color: ACCENT }}>
+            <span className="inline-flex items-center gap-1 text-[12px] font-bold px-2 py-0.5 rounded-full" style={{ background: 'rgba(228,87,46,0.12)', color: ACCENT }}>
               {p.verdict.basis === 'lightning' ? <Zap size={11} /> : <Tag size={11} />} {label(p.verdict)}
             </span>
             {money(p.verdict.nowCents) && (
@@ -616,7 +616,7 @@ export default function OnSale() {
         ].map((step, i) => (
           <li key={step.h} className="rounded-xl border p-3" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
             <div className="flex items-center gap-2 mb-1">
-              <span className="inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-semibold text-white shrink-0" style={{ background: ACCENT }}>{i + 1}</span>
+              <span className="inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold text-white shrink-0" style={{ background: ACCENT }}>{i + 1}</span>
               <span className="text-[13px] font-semibold" style={{ color: 'var(--text)' }}>{step.h}</span>
             </div>
             <p className="text-[12px] leading-snug" style={{ color: 'var(--text-soft)' }}>{step.p}</p>

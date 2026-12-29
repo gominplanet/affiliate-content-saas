@@ -231,7 +231,7 @@ export default function SavedCampaignsPage() {
                   <p className="text-sm font-medium text-[var(--text)] leading-snug line-clamp-2">{s.title || s.asin}</p>
                   <div className="flex flex-wrap items-center gap-1 mt-1.5">
                     {s.commission_pct != null && (
-                      <span className="text-[10px] font-semibold rounded-full px-2 py-0.5" style={{ background: 'rgba(52,199,89,0.15)', color: '#1c7a35' }}>
+                      <span className="text-[10px] font-bold rounded-full px-2 py-0.5" style={{ background: 'rgba(52,199,89,0.15)', color: '#1c7a35' }}>
                         {s.commission_pct}% commission
                       </span>
                     )}

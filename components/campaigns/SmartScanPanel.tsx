@@ -494,7 +494,7 @@ export default function SmartScanPanel({
                   : <div className="w-12 h-12 rounded-lg flex-shrink-0" style={{ background: 'rgb(var(--brand-rgb) / 0.08)' }} />}
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="inline-flex items-center justify-center min-w-[38px] px-1.5 py-0.5 rounded-md text-[12px] font-semibold text-white"
+                    <span className="inline-flex items-center justify-center min-w-[38px] px-1.5 py-0.5 rounded-md text-[12px] font-bold text-white"
                       style={{ background: m.score >= 80 ? '#34c759' : m.score >= 65 ? '#7C3AED' : '#86868b' }}>
                       {m.score}
                     </span>

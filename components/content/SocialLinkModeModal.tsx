@@ -17,7 +17,7 @@ export default function SocialLinkModeModal({ open, onClose }: { open: boolean; 
         <div className="flex items-start justify-between mb-1">
           <div className="flex items-center gap-2" style={{ color: 'var(--accent)' }}>
             <Link2 size={18} />
-            <h2 className="text-[15px] font-semibold" style={{ color: 'var(--text)' }}>Link settings</h2>
+            <h2 className="text-[15px] font-bold" style={{ color: 'var(--text)' }}>Link settings</h2>
           </div>
           <button onClick={onClose} className="p-1 rounded-md" style={{ color: 'var(--text-faint)' }} aria-label="Close"><X size={18} /></button>
         </div>

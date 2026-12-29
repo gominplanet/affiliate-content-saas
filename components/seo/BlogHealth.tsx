@@ -83,7 +83,7 @@ export default function BlogHealthCard() {
               : <Activity size={17} style={{ color: accent }} />}
           </div>
           <div className="min-w-0">
-            <p className="text-[14px] font-semibold" style={{ color: 'var(--text)' }}>How your blog is doing</p>
+            <p className="text-[14px] font-bold" style={{ color: 'var(--text)' }}>How your blog is doing</p>
             <p className="text-[13px] mt-0.5 leading-relaxed" style={{ color: 'var(--text)' }}>{data.verdict}</p>
             <p className="text-[13px] mt-1.5 leading-relaxed" style={{ color: 'var(--text-soft)' }}>{data.doThis}</p>
           </div>
@@ -124,16 +124,16 @@ export default function BlogHealthCard() {
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 mt-4 pt-3.5" style={{ borderTop: '1px solid var(--border)' }}>
             <div>
               <p className="text-[11px] " style={{ color: 'var(--text-faint)' }}>Shown (28 days)</p>
-              <p className="text-[16px] font-semibold tabular-nums" style={{ color: 'var(--text)' }}>{data.recent.impressions.toLocaleString()}</p>
+              <p className="text-[16px] font-bold tabular-nums" style={{ color: 'var(--text)' }}>{data.recent.impressions.toLocaleString()}</p>
             </div>
             <div>
               <p className="text-[11px] " style={{ color: 'var(--text-faint)' }}>Read it</p>
-              <p className="text-[16px] font-semibold tabular-nums" style={{ color: 'var(--text)' }}>{data.recent.clicks.toLocaleString()}</p>
+              <p className="text-[16px] font-bold tabular-nums" style={{ color: 'var(--text)' }}>{data.recent.clicks.toLocaleString()}</p>
             </div>
             {data.avgPosition != null && (
               <div>
                 <p className="text-[11px] " style={{ color: 'var(--text-faint)' }}>Average position</p>
-                <p className="text-[16px] font-semibold tabular-nums" style={{ color: 'var(--text)' }}>
+                <p className="text-[16px] font-bold tabular-nums" style={{ color: 'var(--text)' }}>
                   {Math.round(data.avgPosition)}
                   <span className="text-[11px] font-normal ml-1" style={{ color: 'var(--text-faint)' }}>
                     page {Math.ceil(data.avgPosition / 10)}

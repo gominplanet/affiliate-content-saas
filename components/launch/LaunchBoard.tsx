@@ -1702,7 +1702,7 @@ export default function LaunchBoard() {
             <span key={st.id} className="flex items-center gap-2.5">
               <span
                 title={`${st.title}: ${st.detail}`}
-                className="inline-flex items-center justify-center rounded-full text-[10px] font-semibold"
+                className="inline-flex items-center justify-center rounded-full text-[10px] font-bold"
                 style={{
                   width: 18, height: 18,
                   background: st.done ? '#10B981' : st.current ? '#0EA5A4' : 'var(--surface-hover)',
@@ -2426,7 +2426,7 @@ export default function LaunchBoard() {
         return (
           <div className="rounded-2xl border p-4 flex flex-col gap-3" style={{ borderColor: yt.done ? '#FF9900' : 'var(--border)', background: 'var(--surface)' }}>
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full" style={{ background: 'rgba(255,153,0,0.14)', color: '#C2410C' }}>Part 2</span>
+              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full" style={{ background: 'rgba(255,153,0,0.14)', color: '#C2410C' }}>Part 2</span>
               <p className="text-[14px] font-semibold" style={text}>Amazon</p>
             </div>
             {!scheduleLocked ? (

@@ -595,7 +595,7 @@ export default function CustomizePage() {
             <div className="min-w-0">
               <div className="flex items-center gap-2 mb-1">
                 <span className="w-6 h-6 rounded-lg grid place-items-center flex-shrink-0 text-white" style={{ background: 'var(--accent)' }}><Sparkles size={13} /></span>
-                <h2 className="text-[15px] font-semibold text-[var(--text)]">Connection only (keep my blog design)</h2>
+                <h2 className="text-[15px] font-bold text-[var(--text)]">Connection only (keep my blog design)</h2>
               </div>
               <p className="text-xs text-[var(--text-3)] leading-relaxed">
                 Turn this on to use MVP&rsquo;s posting and connection features <b>without changing your blog&rsquo;s design</b>. No homepage &ldquo;Recently Updated&rdquo; strip, no in-content review blocks, and your theme&rsquo;s own homepage and post layout are left exactly as they are.
@@ -1297,7 +1297,7 @@ export default function CustomizePage() {
             <div className="flex flex-col gap-2">
               <label className="text-sm font-medium text-[var(--text)] flex items-center gap-2">
                 Google Analytics 4: Measurement ID
-                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-[#34c759]/15 text-[#1c7a35]">Recommended</span>
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[#34c759]/15 text-[#1c7a35]">Recommended</span>
               </label>
               <input
                 type="text"

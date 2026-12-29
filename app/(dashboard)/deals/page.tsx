@@ -695,7 +695,7 @@ export default function DealsHubPage() {
             {/* ── Header ─────────────────────────────────────────────────── */}
             <div className="flex items-start justify-between gap-4 flex-wrap">
               <div>
-                <h1 className="text-2xl font-semibold tracking-tight flex items-center gap-2" style={{ color: 'var(--text)' }}>
+                <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2" style={{ color: 'var(--text)' }}>
                   <BadgePercent className="w-7 h-7" style={{ color: 'var(--accent)' }} />
                   Deals Hub
                   <DealsHubGuide />
@@ -904,10 +904,10 @@ create index if not exists blog_posts_deal_meta_gin
                     <span className="text-sm line-through text-[#86868b]">{preview.product.priceWas}</span>
                   )}
                   {(preview.product.priceSale || preview.product.price) && (
-                    <span className="text-lg font-semibold text-[#34c759]">{preview.product.priceSale || preview.product.price}</span>
+                    <span className="text-lg font-bold text-[#34c759]">{preview.product.priceSale || preview.product.price}</span>
                   )}
                   {preview.deal.savingsLine && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold text-white bg-[#FF3B30]">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold text-white bg-[#FF3B30]">
                       {preview.deal.savingsLine}
                     </span>
                   )}

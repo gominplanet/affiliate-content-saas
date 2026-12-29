@@ -187,7 +187,7 @@ export default function ScheduleEditModal({
                       style={{ color: 'var(--text,#1d1d1f)' }}
                     >
                       <span className="font-medium">{p.label}</span>
-                      <span className="text-[10px] font-semibold" style={{ color: on ? '#7C3AED' : '#c7c7cc' }}>{on ? 'ON' : 'OFF'}</span>
+                      <span className="text-[10px] font-bold" style={{ color: on ? '#7C3AED' : '#c7c7cc' }}>{on ? 'ON' : 'OFF'}</span>
                     </button>
                     {on && (
                       <div className="px-3 pb-2.5">

@@ -118,7 +118,7 @@ export default function BlogEditModal({ postId, onClose, onSaved }: Props) {
         {/* Header */}
         <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-gray-200 dark:border-white/10">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="text-[15px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Edit post</span>
+            <span className="text-[15px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">Edit post</span>
             {isScheduled && <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#7C3AED]/12 text-[#7C3AED]">Scheduled</span>}
             {meta && !isScheduled && meta.wordpressUrl && <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#34c759]/15 text-[#1c7a35]">Live</span>}
           </div>

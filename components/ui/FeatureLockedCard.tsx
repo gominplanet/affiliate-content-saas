@@ -105,7 +105,7 @@ export default function FeatureLockedCard({
               {feature}
             </h2>
             <span
-              className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
+              className="text-[10px] font-bold px-2 py-0.5 rounded-full"
               style={{ backgroundColor: `${tierAccent}26`, color: tierAccent }}
             >
               {tierLabel} feature

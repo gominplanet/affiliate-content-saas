@@ -50,7 +50,7 @@ export default function WpUpdateBanner() {
         <div className="flex items-start gap-3">
           <AlertCircle size={18} className="text-[#ff3b30] mt-0.5 flex-shrink-0" />
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold text-[#ff3b30] mb-1">WordPress connection needs reconnecting</p>
+            <p className="text-sm font-bold text-[#ff3b30] mb-1">WordPress connection needs reconnecting</p>
             <p className="text-xs text-[#6e6e73] dark:text-[#ebebf0] leading-relaxed mb-3">
               Your site rejected the saved Application Password. Until you reconnect, your logo, brand details,
               and new posts won&apos;t reach your blog. This happens when your WordPress password changed, the app

@@ -310,7 +310,7 @@ export default function JoinedCampaignsPage() {
           )}
           {/* The verdict, in the creator's terms, before any list. */}
           <div data-tour="jc-summary" className="rounded-2xl border p-4 sm:p-5 mb-5" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
-            <p className="text-[14px] font-semibold leading-relaxed" style={{ color: 'var(--text)' }}>{data.verdict}</p>
+            <p className="text-[14px] font-bold leading-relaxed" style={{ color: 'var(--text)' }}>{data.verdict}</p>
             <p className="text-[13px] mt-1.5 leading-relaxed" style={{ color: 'var(--text-soft)' }}>{data.doThis}</p>
             {s && s.joined > 0 && (
               <div className="flex flex-wrap items-center gap-x-6 gap-y-2 mt-4 pt-3.5" style={{ borderTop: '1px solid var(--border)' }}>
@@ -322,13 +322,13 @@ export default function JoinedCampaignsPage() {
                 ] as const).map(([label, n, color]) => (
                   <div key={label}>
                     <p className="text-[11px] " style={{ color: 'var(--text-faint)' }}>{label}</p>
-                    <p className="text-[16px] font-semibold tabular-nums" style={{ color }}>{n}</p>
+                    <p className="text-[16px] font-bold tabular-nums" style={{ color }}>{n}</p>
                   </div>
                 ))}
                 {s.earnedCents != null && (
                   <div>
                     <p className="text-[11px] " style={{ color: 'var(--text-faint)' }}>Amazon paid on these products</p>
-                    <p className="text-[16px] font-semibold tabular-nums" style={{ color: 'var(--text)' }}>{money(s.earnedCents)}</p>
+                    <p className="text-[16px] font-bold tabular-nums" style={{ color: 'var(--text)' }}>{money(s.earnedCents)}</p>
                     {s.unreported > 0 && <p className="text-[11px]" style={{ color: 'var(--text-faint)' }}>{s.unreported} not reported by Amazon yet</p>}
                   </div>
                 )}
@@ -409,18 +409,18 @@ export default function JoinedCampaignsPage() {
                           {r.product || r.brand || r.asin}
                         </span>
                         {r.commissionPct != null && (
-                          <span className="text-[10px] font-semibold px-1.5 py-[1px] rounded flex-shrink-0" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: 'var(--accent)' }}>
+                          <span className="text-[10px] font-bold px-1.5 py-[1px] rounded flex-shrink-0" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: 'var(--accent)' }}>
                             {r.commissionPct}%{r.perSaleCents != null ? ` · ${money(r.perSaleCents)} a sale` : ''}
                           </span>
                         )}
                         {r.state === 'due' && (
-                          <span title={r.runway.headline} className="text-[10px] font-semibold px-1.5 py-[1px] rounded flex-shrink-0"
+                          <span title={r.runway.headline} className="text-[10px] font-bold px-1.5 py-[1px] rounded flex-shrink-0"
                             style={{ background: `${ROUTE_CHIP[r.runway.best].color}1a`, color: ROUTE_CHIP[r.runway.best].color }}>
                             {ROUTE_CHIP[r.runway.best].label}
                           </span>
                         )}
                         {r.daysLeft != null && r.daysLeft >= 0 && (
-                          <span className="text-[10px] font-semibold px-1.5 py-[1px] rounded flex-shrink-0 tabular-nums"
+                          <span className="text-[10px] font-bold px-1.5 py-[1px] rounded flex-shrink-0 tabular-nums"
                             style={{ background: urgent ? 'rgba(225,29,72,0.12)' : 'var(--surface-2)', color: urgent ? '#e11d48' : 'var(--text-soft)' }}>
                             {r.daysLeft === 0 ? 'ends today' : `${r.daysLeft}d left`}
                           </span>

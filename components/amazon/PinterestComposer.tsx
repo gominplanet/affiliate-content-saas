@@ -235,7 +235,7 @@ export default function PinterestComposer({ presetProduct }: { presetProduct?: {
           <Send size={16} style={{ color: PIN_RED }} />
         </span>
         <div>
-          <h2 className="text-base font-semibold" style={{ color: 'var(--text)' }}>Create a Pin</h2>
+          <h2 className="text-base font-bold" style={{ color: 'var(--text)' }}>Create a Pin</h2>
           <p className="text-[11px]" style={{ color: 'var(--text-soft)' }}>Thumbnail → AI copy → affiliate link → your Pinterest board</p>
         </div>
       </div>

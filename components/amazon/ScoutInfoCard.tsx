@@ -83,7 +83,7 @@ export default function ScoutInfoCard() {
             <span className="w-8 h-8 rounded-xl grid place-items-center text-white flex-shrink-0" style={{ backgroundColor: ACCENT }}>
               <ScanSearch size={16} />
             </span>
-            <h2 className="text-lg font-semibold tracking-tight" style={{ color: 'var(--text)' }}>What is SCOUT, and do I need it?</h2>
+            <h2 className="text-lg font-bold tracking-tight" style={{ color: 'var(--text)' }}>What is SCOUT, and do I need it?</h2>
           </div>
           <p className="text-[13px] leading-relaxed max-w-3xl" style={{ color: 'var(--text-soft)' }}>
             SCOUT is MVP’s free Chrome extension, the bridge between your Amazon storefront and MVP. You install it once, it runs

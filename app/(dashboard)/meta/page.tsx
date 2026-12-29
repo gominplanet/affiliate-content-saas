@@ -92,7 +92,7 @@ function Step({ n, title, done, summary, open, onToggle, children }: {
   return (
     <section data-tour={`mh-step-${n}`} className="card rounded-2xl border" style={{ borderColor: done ? 'rgba(16,185,129,0.45)' : 'var(--border)' }}>
       <button type="button" onClick={onToggle} aria-expanded={open} className="w-full flex items-center gap-3 p-4 text-left">
-        <span className="inline-flex items-center justify-center w-7 h-7 rounded-full text-[13px] font-semibold flex-shrink-0"
+        <span className="inline-flex items-center justify-center w-7 h-7 rounded-full text-[13px] font-bold flex-shrink-0"
           style={done ? { background: OK, color: '#fff' } : { background: 'var(--surface-2, rgba(0,0,0,0.06))', color: 'var(--text)' }}>
           {done ? <Check size={15} /> : n}
         </span>
@@ -354,7 +354,7 @@ function MetaHub() {
                 <div className="flex items-center gap-2 text-[13px]">
                   <Check size={14} className="flex-shrink-0" style={{ color: OK }} />
                   {g.niche
-                    ? <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded" style={{ background: 'rgba(24,119,242,0.12)', color: FB }}>{g.niche}</span>
+                    ? <span className="text-[11px] font-bold px-1.5 py-0.5 rounded" style={{ background: 'rgba(24,119,242,0.12)', color: FB }}>{g.niche}</span>
                     : <span className="text-[11px] font-semibold" style={{ color: WARN }}>No niche yet</span>}
                   <span className="font-semibold truncate" style={{ color: 'var(--text)' }}>{g.name || 'Group'}</span>
                   <a href={g.url} target="_blank" rel="noopener noreferrer" className="text-[12px] underline" style={{ color: 'var(--text-faint)' }}>open</a>
@@ -457,7 +457,7 @@ function MetaHub() {
         {!hub && <p className="text-[13px] flex items-center gap-2" style={{ color: 'var(--text-faint)' }}><Loader2 size={14} className="animate-spin" /> Gathering your clips…</p>}
         {hub && clipsWaiting.length > 0 && (
           <div className="flex flex-col gap-1.5">
-            <p className="text-[11px] font-semibold " style={{ color: 'var(--text-faint)' }}>Clips not on Facebook yet</p>
+            <p className="text-[11px] font-bold " style={{ color: 'var(--text-faint)' }}>Clips not on Facebook yet</p>
             <ul className="flex flex-col divide-y" style={{ borderColor: 'var(--border)' }}>
               {clipsWaiting.slice(0, 8).map((c) => (
                 <li key={c.id} className="py-2 flex items-start gap-3 flex-wrap">
@@ -476,7 +476,7 @@ function MetaHub() {
         )}
         {hub && hub.videos.length > 0 && (
           <div className="flex flex-col gap-1.5">
-            <p className="text-[11px] font-semibold " style={{ color: 'var(--text-faint)' }}>Videos with no clips yet</p>
+            <p className="text-[11px] font-bold " style={{ color: 'var(--text-faint)' }}>Videos with no clips yet</p>
             <ul className="flex gap-2.5 overflow-x-auto pb-1">
               {hub.videos.map((v) => (
                 <li key={v.id} className="w-[170px] flex-shrink-0">
@@ -574,11 +574,11 @@ function MetaHub() {
             <p className="text-[13px] font-semibold" style={{ color: 'var(--text)' }}>{w.title} <span className="font-normal text-[13px]" style={{ color: 'var(--text-faint)' }}>{w.where}</span></p>
             <div className="grid gap-2 sm:grid-cols-2">
               <div className="flex flex-col gap-1">
-                <p className="text-[11px] font-semibold " style={{ color: FB }}>You do</p>
+                <p className="text-[11px] font-bold " style={{ color: FB }}>You do</p>
                 <ol className="text-[13px] leading-snug list-decimal pl-4 flex flex-col gap-0.5" style={{ color: 'var(--text-soft)' }}>{w.you.map((t) => <li key={t}>{t}</li>)}</ol>
               </div>
               <div className="flex flex-col gap-1">
-                <p className="text-[11px] font-semibold " style={{ color: OK }}>MVP does</p>
+                <p className="text-[11px] font-bold " style={{ color: OK }}>MVP does</p>
                 <ol className="text-[13px] leading-snug list-decimal pl-4 flex flex-col gap-0.5" style={{ color: 'var(--text-soft)' }}>{w.mvp.map((t) => <li key={t}>{t}</li>)}</ol>
               </div>
             </div>

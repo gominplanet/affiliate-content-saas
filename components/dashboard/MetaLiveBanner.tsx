@@ -81,11 +81,11 @@ export default function MetaLiveBanner({ platforms }: { platforms: string[] }) {
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white/20 text-white">
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/20 text-white">
               Now live
             </span>
           </div>
-          <p className="text-[16px] sm:text-[17px] font-semibold text-white">{list} auto-posting is live</p>
+          <p className="text-[16px] sm:text-[17px] font-bold text-white">{list} auto-posting is live</p>
           <p className="text-[13px] mt-1 text-white/85">
             Connect your {list} {platforms.length > 1 ? 'accounts' : 'account'} and MVP will auto-post every
             review there alongside your blog and other socials.

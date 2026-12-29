@@ -71,7 +71,7 @@ export default function SetupChecklist() {
         className="w-full flex items-center justify-between px-5 py-4 hover:bg-gray-50 dark:bg-[#2c2c2e]/60 transition-colors"
       >
         <div className="flex items-center gap-3">
-          <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold ${
+          <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold ${
             allDone ? 'bg-[#34c759]/15 text-[#34c759]' : 'bg-[#7C3AED]/10 text-[#7C3AED]'
           }`}>
             {allDone ? '✓' : `${doneCount}/${allRequired.length}`}

@@ -85,7 +85,7 @@ export default function ProductSignalCard({
         ? <img loading="lazy" decoding="async" src={m.imageUrl} alt="" className="absolute inset-0 w-full h-full object-contain p-3" />
         : <div className="absolute inset-0 grid place-items-center text-violet-300 dark:text-violet-500/40"><BarChart3 size={26} /></div>}
       {m.discountPct != null && m.discountPct > 0 && (
-        <span className="absolute top-2 left-2 z-10 text-[11px] font-semibold bg-red-600 text-white rounded-full px-2 py-0.5">-{m.discountPct}%</span>
+        <span className="absolute top-2 left-2 z-10 text-[11px] font-bold bg-red-600 text-white rounded-full px-2 py-0.5">-{m.discountPct}%</span>
       )}
       {overlays}
     </>
@@ -105,7 +105,7 @@ export default function ProductSignalCard({
 
         {(money(m.priceNow) || money(m.priceWas)) && (
           <div className="flex items-center gap-2">
-            {money(m.priceNow) && <span className="text-base font-semibold tabular-nums">{money(m.priceNow)}</span>}
+            {money(m.priceNow) && <span className="text-base font-bold tabular-nums">{money(m.priceNow)}</span>}
             {money(m.priceWas) && m.priceWas! > (m.priceNow ?? 0) && (
               <span className="text-xs text-muted-foreground line-through tabular-nums">{money(m.priceWas)}</span>
             )}

@@ -21,7 +21,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { AlertTriangle, ArrowRight, BadgeDollarSign, ChevronRight, Loader2, Lock, Pin, PinOff, RefreshCw, Sparkles } from 'lucide-react'
+import { AlertTriangle, ArrowRight, BadgeDollarSign, ChevronRight, Loader2, Lock, Pin, PinOff, RefreshCw, ListChecks } from 'lucide-react'
 import { bannerFor } from '@/lib/banner-art'
 import type { TodayItem } from '@/lib/today-list'
 import { featureLine } from '@/lib/feature-lines'
@@ -53,7 +53,7 @@ export interface TealDashboardProps {
 const TONE: Record<TodayItem['tone'], { label: string; ink: string; bg: string; icon: React.ReactNode }> = {
   urgent: { label: 'Fix', ink: 'var(--fix)', bg: 'var(--fix-bg)', icon: <AlertTriangle size={19} /> },
   money: { label: 'Earn', ink: 'var(--earn)', bg: 'var(--earn-bg)', icon: <BadgeDollarSign size={19} /> },
-  upkeep: { label: 'Tidy', ink: 'var(--tidy)', bg: 'var(--tidy-bg)', icon: <Sparkles size={19} /> },
+  upkeep: { label: 'Tidy', ink: 'var(--tidy)', bg: 'var(--tidy-bg)', icon: <ListChecks size={19} /> },
 }
 const FIRST_TILES = 6
 
@@ -143,10 +143,10 @@ export default function TealDashboard({ firstName, today, meta, primary, seconda
       {groups && groups.length > 0 && (
         <section data-tour="db-pinned" aria-labelledby="pinned-h" className="flex flex-col gap-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 id="pinned-h" className="text-[20px] font-semibold inline-flex items-center gap-2"><Pin size={18} style={{ color: 'var(--accent-text)' }} /> Pinned</h2>
+            <h2 id="pinned-h" className="text-[20px] font-extrabold inline-flex items-center gap-2"><Pin size={18} style={{ color: 'var(--accent-text)' }} /> Pinned</h2>
             <p className="text-[13px]" style={{ color: 'var(--text-faint)' }}>
               {pinned.length ? 'Your tools, first.' : ''}
-              {savedTo === 'device' && <span style={{ color: 'var(--hot)' }}>{pinned.length ? ' ' : ''}Saved in this browser only for now, so they will not follow you to another computer yet.</span>}
+              {savedTo === 'device' && <span style={{ color: 'var(--text-3)' }}>{pinned.length ? ' ' : ''}Saved in this browser only for now, so they will not follow you to another computer yet.</span>}
             </p>
           </div>
           {pinned.length === 0 ? (
@@ -162,8 +162,8 @@ export default function TealDashboard({ firstName, today, meta, primary, seconda
                     <Link href={f.href} className="flex items-start gap-3 px-4 py-4 pr-12 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[color:var(--accent)]">
                       <span className="shrink-0 w-10 h-10 rounded-xl inline-flex items-center justify-center" style={{ background: f.tint, color: f.color }} aria-hidden="true">{f.icon ?? <Pin size={17} />}</span>
                       <span className="min-w-0">
-                        <span className="flex items-center gap-2 text-[15px] font-semibold" style={{ color: 'var(--text)' }}>{f.label}<Badge badge={f.badge} /></span>
-                        <span className="block text-[11px] font-semibold mt-0.5" style={{ color: f.color }}>{f.section}</span>
+                        <span className="flex items-center gap-2 text-[15px] font-extrabold" style={{ color: 'var(--text)' }}>{f.label}<Badge badge={f.badge} /></span>
+                        <span className="block text-[11px] font-bold mt-0.5" style={{ color: f.color }}>{f.section}</span>
                         {line && <span className="block text-[13px] leading-snug mt-1" style={{ color: 'var(--text-faint)' }}>{line}</span>}
                       </span>
                     </Link>
@@ -188,15 +188,15 @@ export default function TealDashboard({ firstName, today, meta, primary, seconda
       {(buckets.length > 0 || usageFailed || usage === null) && (
         <section data-tour="db-month" aria-labelledby="month-h" className="flex flex-col gap-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 id="month-h" className="text-[20px] font-semibold">This month</h2>
+            <h2 id="month-h" className="text-[20px] font-extrabold">This month</h2>
             <p className="text-[13px] flex items-center gap-3" style={{ color: 'var(--text-faint)' }}>
               {usage?.resetLabel && <span>Resets {usage.resetLabel}</span>}
-              <Link href="/usage" className="font-semibold hover:underline" style={{ color: 'var(--accent-text)' }}>All your usage →</Link>
+              <Link href="/usage" className="font-bold hover:underline" style={{ color: 'var(--accent-text)' }}>All your usage →</Link>
             </p>
           </div>
           {usageFailed ? (
             <p className="rounded-[18px] border px-5 py-4 text-[13px]" style={{ borderColor: 'var(--border)', background: 'var(--surface)', color: 'var(--text-soft)' }}>
-              Your usage could not be read just now. <Link href="/usage" className="font-semibold underline">Open Plan and usage</Link> to see it.
+              Your usage could not be read just now. <Link href="/usage" className="font-bold underline">Open Plan and usage</Link> to see it.
             </p>
           ) : usage === null ? (
             <div className="h-[92px] rounded-[18px] border motion-safe:animate-pulse" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }} aria-busy="true" aria-label="Loading your usage" />
@@ -210,7 +210,7 @@ export default function TealDashboard({ firstName, today, meta, primary, seconda
                 const ink = ratio >= 1 ? 'var(--fix)' : ratio >= 0.75 ? 'var(--hot)' : 'var(--accent-text)'
                 return (
                   <div key={b.key} className="px-5 py-4" style={{ background: 'var(--bg-sidebar, var(--surface))' }}>
-                    <p className="text-[28px] font-semibold leading-none tabular-nums" style={{ ...sora, color: ink }}>
+                    <p className="text-[28px] font-extrabold leading-none tabular-nums" style={{ ...sora, color: ink }}>
                       {b.used.toLocaleString()}
                       {b.limit != null && <span className="text-[15px] font-semibold" style={{ color: 'var(--text-faint)' }}> of {b.limit.toLocaleString()}</span>}
                     </p>
@@ -233,7 +233,7 @@ export default function TealDashboard({ firstName, today, meta, primary, seconda
         <section data-tour="db-needs" aria-labelledby="needs-h" className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 id="needs-h" className="text-[20px] font-semibold">Needs you</h2>
+              <h2 id="needs-h" className="text-[20px] font-extrabold">Needs you</h2>
               <p className="text-[13px]" style={{ color: 'var(--text-faint)' }}>
                 {loadingToday ? 'Checking everything that might need you…' : todayError ? 'The list did not load.' : count ? 'Most important first.' : 'Every source was checked.'}
               </p>
@@ -260,7 +260,7 @@ export default function TealDashboard({ firstName, today, meta, primary, seconda
           {todayError && (
             <div className="rounded-2xl border px-5 py-4 text-[13px] flex flex-wrap items-center gap-3" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
               <span style={{ color: 'var(--fix)' }}>Today’s list could not load: {todayError}</span>
-              <button type="button" onClick={loadToday} className="font-semibold hover:underline" style={{ color: 'var(--accent-text)' }}>Try again</button>
+              <button type="button" onClick={loadToday} className="font-bold hover:underline" style={{ color: 'var(--accent-text)' }}>Try again</button>
             </div>
           )}
 
@@ -285,11 +285,11 @@ export default function TealDashboard({ firstName, today, meta, primary, seconda
                   >
                     <span className="flex items-center justify-between gap-2">
                       <span className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ background: tone.bg, color: tone.ink }}>{tone.icon}</span>
-                      <span className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold " style={{ background: tone.bg, color: tone.ink }}>{tone.label}</span>
+                      <span className="rounded-full px-2.5 py-0.5 text-[11px] font-bold " style={{ background: tone.bg, color: tone.ink }}>{tone.label}</span>
                     </span>
-                    <span className="text-[16px] font-semibold leading-snug">{it.title}</span>
+                    <span className="text-[16px] font-extrabold leading-snug">{it.title}</span>
                     <span className="text-[13px] leading-snug" style={{ color: 'var(--text-faint)' }}>{it.detail}</span>
-                    <span className="mt-auto pt-1 inline-flex items-center gap-1 text-[14px] font-semibold" style={{ color: 'var(--accent-text)' }}>
+                    <span className="mt-auto pt-1 inline-flex items-center gap-1 text-[14px] font-extrabold" style={{ color: 'var(--accent-text)' }}>
                       {it.cta} <ArrowRight size={14} className="transition-transform group-hover:translate-x-0.5" />
                     </span>
                   </Link>
@@ -299,7 +299,7 @@ export default function TealDashboard({ firstName, today, meta, primary, seconda
           )}
 
           {items && count > FIRST_TILES && (
-            <button type="button" onClick={() => setAllTiles((v) => !v)} className="self-start text-[13px] font-semibold hover:underline" style={{ color: 'var(--accent-text)' }}>
+            <button type="button" onClick={() => setAllTiles((v) => !v)} className="self-start text-[13px] font-bold hover:underline" style={{ color: 'var(--accent-text)' }}>
               {allTiles ? 'Show fewer' : `Show ${count - FIRST_TILES} more`}
             </button>
           )}
@@ -320,8 +320,8 @@ export default function TealDashboard({ firstName, today, meta, primary, seconda
         style={{ background: 'var(--hero-bg)', borderColor: 'var(--hero-border)', color: '#fff' }}
       >
         <div className="relative flex-[1_1_360px] min-w-0 flex flex-col gap-3.5">
-          <p className="text-[13px] font-semibold " style={{ color: '#5EEAD4' }}>{today}</p>
-          <h1 className="text-[30px] sm:text-[40px] xl:text-[46px] font-semibold leading-[1.06]" style={{ color: '#fff' }}>
+          <p className="text-[13px] font-bold " style={{ color: '#5EEAD4' }}>{today}</p>
+          <h1 className="text-[30px] sm:text-[40px] xl:text-[46px] font-extrabold leading-[1.06]" style={{ color: '#fff' }}>
             Welcome back, {firstName}.<br />
             <span style={{ color: loadingToday ? '#B7CBCC' : '#fff' }}>{headline}</span>
           </h1>
@@ -329,7 +329,7 @@ export default function TealDashboard({ firstName, today, meta, primary, seconda
           {todayError && (
             <p className="text-[13px]" style={{ color: '#FDBA74' }}>
               {todayError}.{' '}
-              <button type="button" onClick={loadToday} className="font-semibold underline">Try again</button>
+              <button type="button" onClick={loadToday} className="font-bold underline">Try again</button>
             </p>
           )}
           {!todayError && unread.length > 0 && (
@@ -338,7 +338,7 @@ export default function TealDashboard({ firstName, today, meta, primary, seconda
           <div data-tour="db-start" className="mt-1.5 flex flex-wrap gap-2.5">
             <Link
               href={primary.href}
-              className="inline-flex items-center gap-2 rounded-full px-5 py-3 text-[15px] font-semibold transition-colors bg-[#14B8A6] hover:bg-[#2DD4BF] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5EEAD4]"
+              className="inline-flex items-center gap-2 rounded-full px-5 py-3 text-[15px] font-extrabold transition-colors bg-[#14B8A6] hover:bg-[#2DD4BF] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5EEAD4]"
               style={{ color: '#04201D' }}
             >
               {primary.label} <ArrowRight size={16} strokeWidth={2.6} />
@@ -346,7 +346,7 @@ export default function TealDashboard({ firstName, today, meta, primary, seconda
             {secondary && (
               <Link
                 href={secondary.href}
-                className="inline-flex items-center rounded-full border-[1.5px] px-5 py-3 text-[15px] font-semibold transition-colors border-[#3D5B5D] hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5EEAD4]"
+                className="inline-flex items-center rounded-full border-[1.5px] px-5 py-3 text-[15px] font-bold transition-colors border-[#3D5B5D] hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5EEAD4]"
                 style={{ color: '#fff' }}
               >
                 {secondary.label}
@@ -372,7 +372,7 @@ export default function TealDashboard({ firstName, today, meta, primary, seconda
       {groups && groups.length > 0 && (
         <section data-tour="db-all" aria-labelledby="all-h" className="flex flex-col gap-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 id="all-h" className="text-[20px] font-semibold">Everything MVP does</h2>
+            <h2 id="all-h" className="text-[20px] font-extrabold">Everything MVP does</h2>
             <p className="text-[13px]" style={{ color: 'var(--text-faint)' }}>Pick a job, then the tool. Each one says what it does. Pin the ones you use most to the top.</p>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 items-start">
@@ -380,7 +380,7 @@ export default function TealDashboard({ firstName, today, meta, primary, seconda
               <div key={g.label} className="rounded-[18px] border overflow-hidden" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
                 <div className="flex items-center gap-2.5 px-4 py-3.5" style={{ background: g.tint }}>
                   <span className="w-3 h-3 rounded-[4px] flex-shrink-0" style={{ background: g.color }} aria-hidden="true" />
-                  <h3 className="text-[16px] font-semibold" style={{ ...sora, color: g.color }}>{g.label}</h3>
+                  <h3 className="text-[16px] font-extrabold" style={{ ...sora, color: g.color }}>{g.label}</h3>
                 </div>
                 <ul>
                   {g.items.map((f) => {
@@ -390,7 +390,7 @@ export default function TealDashboard({ firstName, today, meta, primary, seconda
                       <li key={f.href + f.label} className="border-t flex items-stretch" style={{ borderColor: 'var(--border)' }}>
                         <Link href={f.href} className="flex-1 min-w-0 flex items-center gap-3 pl-4 pr-2 py-3 transition-colors hover:bg-[color:var(--surface-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[color:var(--accent)]">
                           <span className="flex-1 min-w-0">
-                            <span className="flex items-center gap-2 text-[14px] font-semibold" style={{ color: 'var(--text)' }}>
+                            <span className="flex items-center gap-2 text-[14px] font-bold" style={{ color: 'var(--text)' }}>
                               {f.label}
                               {f.locked ? <ProChip /> : <Badge badge={f.badge} />}
                             </span>
@@ -424,7 +424,7 @@ export default function TealDashboard({ firstName, today, meta, primary, seconda
 /** A Pro tool on a legacy plan (lib/pro-locked-nav): a lock and its plan. */
 function ProChip() {
   return (
-    <span className="inline-flex items-center gap-1 rounded-md px-1.5 py-[2px] text-[10px] font-semibold " style={{ background: 'var(--surface-bright)', color: 'var(--text-soft)' }}>
+    <span className="inline-flex items-center gap-1 rounded-md px-1.5 py-[2px] text-[10px] font-bold " style={{ background: 'var(--surface-bright)', color: 'var(--text-soft)' }}>
       <Lock size={10} aria-hidden="true" />Pro
     </span>
   )
@@ -435,11 +435,11 @@ function Badge({ badge }: { badge?: number | string }) {
   if (badge === undefined || badge === '') return null
   if (typeof badge === 'number') {
     if (badge <= 0) return null
-    return <span className="rounded-full px-1.5 min-w-[18px] text-center text-[11px] font-semibold text-white tabular-nums" style={{ background: '#E5484D' }}>{badge > 99 ? '99+' : badge}</span>
+    return <span className="rounded-full px-1.5 min-w-[18px] text-center text-[11px] font-bold text-white tabular-nums" style={{ background: '#E5484D' }}>{badge > 99 ? '99+' : badge}</span>
   }
   const isNew = badge === 'New'
   return (
-    <span className="rounded-md px-1.5 py-[2px] text-[10px] font-semibold " style={isNew ? { background: 'var(--new-bg)', color: 'var(--new-text)' } : { background: 'var(--surface-bright)', color: 'var(--text-soft)' }}>
+    <span className="rounded-md px-1.5 py-[2px] text-[10px] font-bold " style={isNew ? { background: 'var(--new-bg)', color: 'var(--new-text)' } : { background: 'var(--surface-bright)', color: 'var(--text-soft)' }}>
       {badge}
     </span>
   )

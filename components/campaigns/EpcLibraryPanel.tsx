@@ -794,7 +794,7 @@ function EpcCard({ p, canBlog, amazonTag, passportEnabled, canRemove, onQuickPos
         </div>
       )}
       <div className="px-3 pb-2 flex items-center gap-2 flex-wrap">
-        <span className="inline-flex items-baseline gap-1 px-2 py-1 rounded-md text-[12px] font-semibold" style={{ background: 'rgba(52,199,89,0.12)', color: '#1f7a4d' }}>
+        <span className="inline-flex items-baseline gap-1 px-2 py-1 rounded-md text-[12px] font-bold" style={{ background: 'rgba(52,199,89,0.12)', color: '#1f7a4d' }}>
           {p.epc_display || (p.epc_value != null ? `Up to $${p.epc_value.toFixed(2)}` : 'EPC n/a')}
         </span>
         {(() => { const d = dealBadge(p.deal_quality, p.discount_pct); return d

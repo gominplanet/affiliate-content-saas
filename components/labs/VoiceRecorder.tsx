@@ -129,7 +129,7 @@ export default function VoiceRecorder({ onUse, label = 'Record', big = false, di
     if (ok) { URL.revokeObjectURL(take.url); takeUrl.current = null; setTake(null); setStage('idle') } else setStage('review')
   }
 
-  const btn = big ? 'w-full inline-flex items-center justify-center gap-2 rounded-2xl px-4 py-4 text-[17px] font-semibold min-h-[56px]' : 'inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-[13px] font-semibold'
+  const btn = big ? 'w-full inline-flex items-center justify-center gap-2 rounded-2xl px-4 py-4 text-[17px] font-bold min-h-[56px]' : 'inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-[13px] font-semibold'
   const line = big ? 'text-[14px]' : 'text-[13px]'
   return (
     <div className={big ? 'grid gap-2' : 'inline-flex flex-col gap-2 max-w-full'}>
@@ -151,7 +151,7 @@ export default function VoiceRecorder({ onUse, label = 'Record', big = false, di
         <div className={`rounded-xl border p-3 grid gap-2 ${big ? '' : 'min-w-[16rem]'}`} style={{ borderColor: RED }} role="status" aria-live="polite">
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full animate-pulse" style={{ background: RED }} aria-hidden />
-            <span className={`font-semibold tabular-nums ${big ? 'text-[18px]' : 'text-[14px]'}`}>Recording {clockWords(seconds)}</span>
+            <span className={`font-bold tabular-nums ${big ? 'text-[18px]' : 'text-[14px]'}`}>Recording {clockWords(seconds)}</span>
             <span className={line} style={soft}>of {clockWords(MAX_RECORD_SECONDS)} at most</span>
           </div>
           {/* The level: a bar that never moves is a muted or wrong microphone. */}

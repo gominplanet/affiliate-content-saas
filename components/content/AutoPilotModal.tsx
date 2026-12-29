@@ -183,7 +183,7 @@ export default function AutoPilotModal({ onClose, onChange }: { onClose: () => v
                           style={{ borderColor: on ? '#7C3AED' : 'var(--border-2,#e5e5e7)', background: on ? 'rgb(var(--brand-rgb) / 0.08)' : 'transparent', color: 'var(--text,#1d1d1f)' }}
                         >
                           <span>{o.label}</span>
-                          <span className="text-[10px] font-semibold" style={{ color: on ? '#7C3AED' : '#c7c7cc' }}>{on ? 'ON' : ''}</span>
+                          <span className="text-[10px] font-bold" style={{ color: on ? '#7C3AED' : '#c7c7cc' }}>{on ? 'ON' : ''}</span>
                         </button>
                         {on && o.cap > 0 && (
                           <div className="mt-1.5 mb-1 pl-1">
@@ -255,7 +255,7 @@ export default function AutoPilotModal({ onClose, onChange }: { onClose: () => v
                         <span>{s.label}</span>
                         {note
                           ? <span className="text-[9px] font-medium text-[#a1a1a6]">{note}</span>
-                          : <span className="text-[10px] font-semibold" style={{ color: on ? '#7C3AED' : '#c7c7cc' }}>{on ? 'ON' : ''}</span>}
+                          : <span className="text-[10px] font-bold" style={{ color: on ? '#7C3AED' : '#c7c7cc' }}>{on ? 'ON' : ''}</span>}
                       </button>
                     )
                   })}

@@ -36,7 +36,7 @@ export default function AmazonSocialPage() {
                 Share · Social designs
               </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight mb-2" style={{ color: 'var(--text)' }}>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight mb-2" style={{ color: 'var(--text)' }}>
               One design, three networks
             </h1>
             <p className="text-sm max-w-2xl" style={{ color: 'var(--text-soft)' }}>

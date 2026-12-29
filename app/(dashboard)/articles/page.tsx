@@ -303,7 +303,7 @@ export default function ArticlesPage() {
               <FlaskConical className="w-6 h-6" style={{ color: 'var(--accent)' }} />
             </div>
             <div>
-              <h1 className="text-2xl font-semibold tracking-tight" style={{ color: 'var(--text)' }}>Articles</h1>
+              <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--text)' }}>Articles</h1>
               <p className="text-sm mt-2" style={{ color: 'var(--text-2)' }}>
                 Articles is a Pro feature. Upgrade to publish researched
                 informational articles alongside your reviews.
@@ -340,8 +340,8 @@ export default function ArticlesPage() {
               </div>
               <div className="flex-1">
                 <div className="flex items-center gap-2.5 flex-wrap">
-                  <h1 className="text-2xl font-semibold tracking-tight" style={{ color: 'var(--text)' }}>Articles</h1>
-                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full" style={{ background: 'rgb(var(--brand-rgb) / .12)', color: 'var(--accent)' }}>
+                  <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--text)' }}>Articles</h1>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: 'rgb(var(--brand-rgb) / .12)', color: 'var(--accent)' }}>
                     New
                   </span>
                 </div>
@@ -437,7 +437,7 @@ export default function ArticlesPage() {
                   }}
                 >
                   <span
-                    className="mt-0.5 flex-shrink-0 w-4 h-4 rounded flex items-center justify-center text-[10px] font-semibold"
+                    className="mt-0.5 flex-shrink-0 w-4 h-4 rounded flex items-center justify-center text-[10px] font-bold"
                     style={{ background: on ? '#7C3AED' : 'transparent', border: on ? 'none' : '1.5px solid var(--border)', color: '#fff' }}
                   >
                     {on ? '✓' : ''}
@@ -779,10 +779,10 @@ export default function ArticlesPage() {
           <div className="flex items-start justify-between gap-3 mb-4 flex-wrap">
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-xl font-semibold" style={{ color: 'var(--text)' }}>{preview.title}</h2>
+                <h2 className="text-xl font-bold" style={{ color: 'var(--text)' }}>{preview.title}</h2>
                 {typeof preview.seoScore === 'number' && (
                   <span
-                    className="text-[11px] font-semibold px-2 py-0.5 rounded-full"
+                    className="text-[11px] font-bold px-2 py-0.5 rounded-full"
                     title="On-page SEO / AI-discoverability score"
                     style={{
                       background: preview.seoScore >= 80 ? 'rgba(52,199,89,.15)' : preview.seoScore >= 60 ? 'rgba(255,149,0,.15)' : 'rgba(255,59,48,.15)',
@@ -794,7 +794,7 @@ export default function ArticlesPage() {
                 )}
                 {preview.termCoverage && (
                   <span
-                    className="text-[11px] font-semibold px-2 py-0.5 rounded-full"
+                    className="text-[11px] font-bold px-2 py-0.5 rounded-full"
                     title={preview.termCoverage.missing.length ? `Not yet covered: ${preview.termCoverage.missing.join(', ')}` : 'Covers every key subtopic the top pages cover'}
                     style={{
                       background: preview.termCoverage.score >= 80 ? 'rgba(52,199,89,.15)' : preview.termCoverage.score >= 60 ? 'rgba(255,149,0,.15)' : 'rgba(255,59,48,.15)',
@@ -808,7 +808,7 @@ export default function ArticlesPage() {
                   <button
                     type="button"
                     onClick={() => setVoiceWhyOpen(o => !o)}
-                    className="text-[11px] font-semibold px-2 py-0.5 rounded-full inline-flex items-center gap-1 transition-opacity hover:opacity-80"
+                    className="text-[11px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1 transition-opacity hover:opacity-80"
                     title="See why this sounds like you"
                     style={{ background: 'rgb(var(--brand-rgb) / .15)', color: '#6d28d9' }}
                   >

@@ -1208,7 +1208,7 @@ export default function StorefrontStage({ presetVideoId, presetAsin, allowedDoma
                     : <Circle size={13} style={muted} />}
                   <span className="text-sm font-medium" style={label}>{t.country}</span>
                   <span className="text-[11px]" style={muted}>{t.lang}{t.dub ? ' · dub' : ''}</span>
-                  {t.state === 'delivered' && <span className="text-[11px] font-semibold inline-flex items-center gap-1 px-2 py-0.5 rounded-full" style={{ color: '#fff', background: '#10B981' }}><Check size={12} /> Uploaded</span>}
+                  {t.state === 'delivered' && <span className="text-[11px] font-bold inline-flex items-center gap-1 px-2 py-0.5 rounded-full" style={{ color: '#fff', background: '#10B981' }}><Check size={12} /> Uploaded</span>}
                   {uploading && <span className="text-[11px] font-medium" style={{ color: '#0EA5A4' }}>{progress[t.domain]?.step || 'Uploading…'}</span>}
                   {isDubbing && <span className="text-[11px] font-medium" style={{ color: '#0EA5A4' }}>Dubbing into {t.lang.split('-')[0].toUpperCase()}…</span>}
                   {/* NAMED, because "waiting" and "uploading" are different

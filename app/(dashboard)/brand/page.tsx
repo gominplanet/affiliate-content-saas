@@ -2262,7 +2262,7 @@ export default function BrandPage() {
                   >
                     <div className="flex items-center justify-between mb-1.5">
                       <span
-                        className="text-base font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]"
+                        className="text-base font-bold text-[#1d1d1f] dark:text-[#f5f5f7]"
                         style={{ fontFamily: theme.heading }}
                       >
                         {theme.name}

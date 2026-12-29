@@ -170,7 +170,7 @@ export default function StudioLook({ kit, onChange, brand, title, savedKit, onSa
   return (
     <div className="rounded-xl p-3 sm:p-4 space-y-3" style={{ border: '1px solid var(--border)' }}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[12px] font-semibold inline-flex items-center gap-1.5" style={{ ...soft }}><Palette size={12} /> Look (Labs)</p>
+        <p className="text-[12px] font-bold inline-flex items-center gap-1.5" style={{ ...soft }}><Palette size={12} /> Look (Labs)</p>
         <button type="button" disabled={saving || isSaved} onClick={async () => { setSaving(true); await onSaveDefault(kit); setSaving(false) }}
           className="rounded-lg px-2.5 py-1.5 text-[12px] font-semibold inline-flex items-center gap-1.5 disabled:opacity-70"
           style={{ border: `1px solid ${isSaved ? 'var(--border)' : PURPLE}`, color: isSaved ? 'var(--text-3)' : PURPLE }}>

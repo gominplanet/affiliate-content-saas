@@ -105,7 +105,7 @@ export default function BrandHubPage() {
         classic={(
           <>
           <div className="mb-6">
-            <h1 className="text-2xl font-semibold flex items-center gap-2">
+            <h1 className="text-2xl font-bold flex items-center gap-2">
               <Handshake size={22} className="text-[#7C3AED]" /> Brand history
             </h1>
             <p className="text-sm text-[var(--text-3)] mt-1">
@@ -193,7 +193,7 @@ function Stat({ label, value, icon, accent }: { label: string; value: number; ic
   return (
     <div className="card p-3">
       <div className="flex items-center gap-1.5 text-[var(--text-3)] text-xs">{icon} {label}</div>
-      <div className="text-xl font-semibold text-[var(--text)] mt-0.5">{value}</div>
+      <div className="text-xl font-bold text-[var(--text)] mt-0.5">{value}</div>
       {accent && <div className="text-[11px] font-medium text-[#b45309] mt-0.5">{accent}</div>}
     </div>
   )

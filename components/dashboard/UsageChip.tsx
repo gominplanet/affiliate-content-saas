@@ -46,7 +46,7 @@ export default function UsageChip({ collapsed }: { collapsed?: boolean }) {
       <Link
         href="/billing"
         title={label}
-        className="mx-auto mb-2 mt-1 flex h-6 min-w-[24px] items-center justify-center rounded-full px-1.5 text-[11px] font-semibold text-white"
+        className="mx-auto mb-2 mt-1 flex h-6 min-w-[24px] items-center justify-center rounded-full px-1.5 text-[11px] font-bold text-white"
         style={{ background: color }}
       >
         {remaining}

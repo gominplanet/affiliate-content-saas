@@ -395,7 +395,7 @@ export default function BulkMessageBrandModal({ campaigns, alreadyMessaged, alre
       <div className="w-full max-w-lg rounded-2xl overflow-hidden flex flex-col max-h-[92vh] bg-white dark:bg-[#111113]" style={{ border: '1px solid var(--border)' }} onClick={e => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3 p-5 pb-3">
           <div className="min-w-0">
-            <h2 className="text-[17px] font-semibold flex items-center gap-2" style={{ color: 'var(--text)' }}>
+            <h2 className="text-[17px] font-bold flex items-center gap-2" style={{ color: 'var(--text)' }}>
               <Users size={17} className="text-[#7C3AED]" /> Message {toSend.length} {toSend.length === 1 ? 'brand' : 'brands'}
             </h2>
             <p className="text-[13px] mt-0.5" style={{ color: 'var(--text-soft)' }}>
@@ -462,7 +462,7 @@ export default function BulkMessageBrandModal({ campaigns, alreadyMessaged, alre
                   <label key={c.key} className="flex items-center gap-2 text-[13px] cursor-pointer" style={{ color: 'var(--text)' }}>
                     <input type="checkbox" checked={opts[c.key]} onChange={() => toggle(c.key)} className="accent-[#7C3AED] w-4 h-4 flex-shrink-0" />
                     <span className="min-w-0">{c.label}</span>
-                    <span className="ml-auto text-[9px] font-semibold px-1 py-[1px] rounded flex-shrink-0" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: '#9D6BFF' }}>{c.msg}</span>
+                    <span className="ml-auto text-[9px] font-bold px-1 py-[1px] rounded flex-shrink-0" style={{ background: 'rgb(var(--brand-rgb) / 0.10)', color: '#9D6BFF' }}>{c.msg}</span>
                   </label>
                 ))}
               </div>
@@ -521,7 +521,7 @@ export default function BulkMessageBrandModal({ campaigns, alreadyMessaged, alre
                     return (
                       <div key={i} className="rounded-lg border" style={{ borderColor: over ? '#ff3b30' : 'var(--border)' }}>
                         <div className="flex items-center justify-between px-2.5 pt-1.5">
-                          <span className="text-[10px] font-semibold px-1.5 py-[1px] rounded" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: 'var(--accent)' }}>Message {i + 1}</span>
+                          <span className="text-[10px] font-bold px-1.5 py-[1px] rounded" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: 'var(--accent)' }}>Message {i + 1}</span>
                           <div className="flex items-center gap-2">
                             <span className="text-[10px] tabular-nums" style={{ color: over ? '#ff3b30' : 'var(--text-faint)' }}>{seg.length}/1000</span>
                             {segments.length > 1 && (

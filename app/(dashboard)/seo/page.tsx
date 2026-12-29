@@ -832,7 +832,7 @@ export default function SeoPage() {
                   <p className="text-[14px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]"><span className="text-[#34c759]">1.</span> One click: we handle the rest</p>
                   <p className="text-[12px] text-[#4b4b4f] dark:text-[#b0b0b5] mt-0.5">Refreshes the sitemap Google reads, sends every post to Bing and Copilot, heals changed links, and auto-fixes SEO issues on every post. Google cannot be pinged; it reads your sitemap on its own schedule.</p>
                 </div>
-                <button onClick={runGetFound} className="shrink-0 inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-[15px] font-semibold text-white bg-[#34c759] hover:bg-[#2fb350] transition-colors shadow-sm">
+                <button onClick={runGetFound} className="shrink-0 inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-[15px] font-bold text-white bg-[#34c759] hover:bg-[#2fb350] transition-colors shadow-sm">
                   <Zap size={18} /> Get my blog found
                 </button>
               </div>
@@ -1006,7 +1006,7 @@ export default function SeoPage() {
                   >
                     {open ? <ChevronDown size={14} className="text-[#86868b] flex-shrink-0" /> : <ChevronRight size={14} className="text-[#86868b] flex-shrink-0" />}
                     {/* score donut */}
-                    <span className="flex items-center justify-center w-9 h-9 rounded-full text-[11px] font-semibold flex-shrink-0" style={{ color: scoreColor(p.score), background: `${scoreColor(p.score)}1a` }}>
+                    <span className="flex items-center justify-center w-9 h-9 rounded-full text-[11px] font-bold flex-shrink-0" style={{ color: scoreColor(p.score), background: `${scoreColor(p.score)}1a` }}>
                       {p.score}
                     </span>
                     <span className="flex-1 min-w-0">
@@ -1378,7 +1378,7 @@ function SummaryCard({ label, value, accent, sub, tip }: { label: string; value:
   return (
     <div className="card p-4">
       <p className="text-[11px] text-[#86868b] dark:text-[#8e8e93] mb-1 inline-flex items-center gap-1">{label}{tip && <InfoTip id={tip} label={label} />}</p>
-      <p className="text-2xl font-semibold tabular-nums" style={{ color: accent }}>{value}</p>
+      <p className="text-2xl font-bold tabular-nums" style={{ color: accent }}>{value}</p>
       {sub && <p className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6] mt-0.5">{sub}</p>}
     </div>
   )
@@ -1398,20 +1398,20 @@ function ListKey({ connected, canRebuild }: { connected: boolean; canRebuild: bo
       {open && (
         <div className="px-4 pb-4 grid gap-x-8 gap-y-2.5 sm:grid-cols-2">
           <div className="flex flex-col gap-2">
-            <p className="text-[11px] font-semibold text-[#86868b]">The marks</p>
-            <p className={row}><span className="w-7 h-7 rounded-full grid place-items-center text-[10px] font-semibold flex-shrink-0" style={{ color: '#34c759', background: '#34c7591a' }}>85</span><span><span className={b}>The circle is the SEO score</span> <InfoTip id="seo-score" />. Green is 80 or more, amber 60 to 79, red under 60. It checks the basics on the page, not whether Google ranks it.</span></p>
+            <p className="text-[11px] font-bold text-[#86868b]">The marks</p>
+            <p className={row}><span className="w-7 h-7 rounded-full grid place-items-center text-[10px] font-bold flex-shrink-0" style={{ color: '#34c759', background: '#34c7591a' }}>85</span><span><span className={b}>The circle is the SEO score</span> <InfoTip id="seo-score" />. Green is 80 or more, amber 60 to 79, red under 60. It checks the basics on the page, not whether Google ranks it.</span></p>
             <p className={row}><span className={`${b} flex-shrink-0`}>&ldquo;3 to improve, 2 MVP can fix&rdquo;</span><span>How many checks fail, and how many MVP can fix for you with one button.</span></p>
             {connected && <p className={row}><CheckCircle2 size={13} className="text-[#34c759] mt-0.5 flex-shrink-0" /><span><span className={b}>Indexed / Not indexed / Not checked yet</span> <InfoTip id="indexed" />: whether Google has kept the post. MVP asks Google about every post overnight.</span></p>}
             {connected && <p className={row}><span className={`${b} flex-shrink-0`}>Clicks and position</span><span>Visits from Google in 28 days, and where the post sits in results <InfoTip id="position" />. With no position yet, the views in Google are shown instead.</span></p>}
             <p className={row}><AlertCircle size={13} className="text-[#ff9500] mt-0.5 flex-shrink-0" /><span><span className={b}>No sitemap</span>: the post is missing from the list Google reads. <span className={b}>Dropped</span>: it was in Google and fell out this week.</span></p>
           </div>
           <div className="flex flex-col gap-2">
-            <p className="text-[11px] font-semibold text-[#86868b]">The buttons</p>
+            <p className="text-[11px] font-bold text-[#86868b]">The buttons</p>
             <p className={row}><Wand2 size={13} className="text-[#7C3AED] mt-0.5 flex-shrink-0" /><span><span className={b}>Fix</span> changes the post on your WordPress for you and scores it again. <span className={b}>Fix all</span> does every fix on that post at once. Nothing else in the post is touched.</span></p>
             {connected && <p className={row}><RefreshCw size={13} className="text-[#86868b] mt-0.5 flex-shrink-0" /><span><span className={b}>Check</span> asks Google about this post right now, instead of waiting for the overnight check.</span></p>}
             <p className={row}><Youtube size={13} className="text-[#5856d6] mt-0.5 flex-shrink-0" /><span><span className={b}>Rebuild</span> rewrites a weak post from its YouTube video, at the same address, so it keeps its history with Google.{canRebuild ? '' : ' Part of Pro.'}</span></p>
             <p className={row}><Pencil size={13} className="text-[#5856d6] mt-0.5 flex-shrink-0" /><span><span className={b}>Edit title manually</span> saves the exact title you type to WordPress. Aim for 30 to 65 characters.</span></p>
-            <p className="mt-1 text-[11px] font-semibold text-[#86868b]">The Tools menu, top of the page</p>
+            <p className="mt-1 text-[11px] font-bold text-[#86868b]">The Tools menu, top of the page</p>
             <p className={row}><span><span className={b}>Fix all posts</span> shows a preview of every fix MVP can make across the blog, then applies them when you confirm. <span className={b}>Remove prices from posts</span> takes Amazon prices out of your product boxes: Amazon only allows a price shown with the time it was checked. <span className={b}>Refresh post URLs</span> re-reads each post&apos;s real address from WordPress, for when posts moved.</span></p>
           </div>
         </div>

@@ -101,7 +101,7 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: 'ok
   return (
     <div className="rounded-xl bg-[var(--surface-2)] px-3 py-2">
       <p className="text-[10px] text-[var(--text-3)]">{label}</p>
-      <p className="text-base font-semibold" style={{ color: tone === 'ok' ? '#1c7a35' : 'var(--text-1)' }}>{value}</p>
+      <p className="text-base font-bold" style={{ color: tone === 'ok' ? '#1c7a35' : 'var(--text-1)' }}>{value}</p>
     </div>
   )
 }

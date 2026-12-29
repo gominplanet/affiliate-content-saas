@@ -502,21 +502,21 @@ function Step1({ onNext, onBack }: { onNext: () => void; onBack: () => void }) {
         <p className="text-xs font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-3">While you&apos;re there, do these 3 things:</p>
         <ol className="flex flex-col gap-3">
           <li className="flex items-start gap-3">
-            <span className="w-5 h-5 rounded-full bg-[#7C3AED]/10 text-[#7C3AED] text-xs font-semibold flex items-center justify-center flex-shrink-0 mt-0.5">1</span>
+            <span className="w-5 h-5 rounded-full bg-[#7C3AED]/10 text-[#7C3AED] text-xs font-bold flex items-center justify-center flex-shrink-0 mt-0.5">1</span>
             <div className="flex-1">
               <p className="text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">Pick your domain name</p>
               <p className="text-[11px] text-[#6e6e73] dark:text-[#ebebf0] mt-0.5">Short, easy to spell, no hyphens. Hostinger gives you one free for year one.</p>
             </div>
           </li>
           <li className="flex items-start gap-3">
-            <span className="w-5 h-5 rounded-full bg-[#7C3AED]/10 text-[#7C3AED] text-xs font-semibold flex items-center justify-center flex-shrink-0 mt-0.5">2</span>
+            <span className="w-5 h-5 rounded-full bg-[#7C3AED]/10 text-[#7C3AED] text-xs font-bold flex items-center justify-center flex-shrink-0 mt-0.5">2</span>
             <div className="flex-1">
               <p className="text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">Pay for 24 or 48 months</p>
               <p className="text-[11px] text-[#6e6e73] dark:text-[#ebebf0] mt-0.5">The $2.99 price only holds on multi-year. The 12-month plan jumps to $11/mo at renewal.</p>
             </div>
           </li>
           <li className="flex items-start gap-3">
-            <span className="w-5 h-5 rounded-full bg-[#7C3AED]/10 text-[#7C3AED] text-xs font-semibold flex items-center justify-center flex-shrink-0 mt-0.5">3</span>
+            <span className="w-5 h-5 rounded-full bg-[#7C3AED]/10 text-[#7C3AED] text-xs font-bold flex items-center justify-center flex-shrink-0 mt-0.5">3</span>
             <div className="flex-1">
               <p className="text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7]"><Lock size={11} className="inline -mt-0.5 mr-1 text-[#7C3AED]" />Save these 2 things in your password manager BEFORE closing the Hostinger tab:</p>
               <ul className="text-[11px] text-[#6e6e73] dark:text-[#ebebf0] mt-1 ml-2 flex flex-col gap-0.5">
@@ -593,7 +593,7 @@ function Step2({ onNext }: { onNext: () => void }) {
           { title: 'Click "Install" and wait 1-2 min', desc: 'Green ✓ when done.' },
         ].map(({ title, desc, highlight, highlightContent }, i) => (
           <div key={i} className={`flex items-start gap-4 p-4 rounded-xl ${highlight ? 'bg-[#7C3AED]/5 border border-[#7C3AED]/15' : 'bg-[#f5f5f7] dark:bg-[#000]'}`}>
-            <span className="w-6 h-6 rounded-full bg-[#1d1d1f] text-white text-xs font-semibold flex items-center justify-center flex-shrink-0 mt-0.5">{i + 1}</span>
+            <span className="w-6 h-6 rounded-full bg-[#1d1d1f] text-white text-xs font-bold flex items-center justify-center flex-shrink-0 mt-0.5">{i + 1}</span>
             <div className="flex-1">
               <p className="text-sm font-medium text-[#1d1d1f] dark:text-[#f5f5f7] mb-0.5">{title}</p>
               <p className="text-xs text-[#6e6e73] dark:text-[#ebebf0]">{desc}</p>
@@ -643,7 +643,7 @@ function Step2({ onNext }: { onNext: () => void }) {
               <>A new <strong>&ldquo;MVP Affiliate&rdquo;</strong> menu appears in the left sidebar → click it.</>,
             ].map((node, i) => (
               <li key={i} className="flex items-start gap-2.5">
-                <span className="w-4 h-4 rounded-full bg-[#7C3AED]/10 text-[#7C3AED] text-[10px] font-semibold flex items-center justify-center flex-shrink-0 mt-0.5">{i + 1}</span>
+                <span className="w-4 h-4 rounded-full bg-[#7C3AED]/10 text-[#7C3AED] text-[10px] font-bold flex items-center justify-center flex-shrink-0 mt-0.5">{i + 1}</span>
                 <p className="text-xs text-[#6e6e73] dark:text-[#ebebf0]">{node}</p>
               </li>
             ))}
@@ -660,7 +660,7 @@ function Step2({ onNext }: { onNext: () => void }) {
               <><strong>Copy it</strong>: you&apos;ll paste it on the next screen.</>,
             ].map((node, i) => (
               <li key={i} className="flex items-start gap-2.5">
-                <span className="w-4 h-4 rounded-full bg-[#7C3AED]/10 text-[#7C3AED] text-[10px] font-semibold flex items-center justify-center flex-shrink-0 mt-0.5">{i + 1}</span>
+                <span className="w-4 h-4 rounded-full bg-[#7C3AED]/10 text-[#7C3AED] text-[10px] font-bold flex items-center justify-center flex-shrink-0 mt-0.5">{i + 1}</span>
                 <p className="text-xs text-[#6e6e73] dark:text-[#ebebf0]">{node}</p>
               </li>
             ))}
@@ -853,7 +853,7 @@ function Step4({
         <div className="flex items-center gap-3">
           <div className="w-7 h-7 rounded-full border border-gray-200 dark:border-white/10 flex-shrink-0" style={{ backgroundColor: activeColor }} />
           <input type="text" value={customHex} onChange={e => setCustomHex(e.target.value)} placeholder="Custom hex e.g. #e63946" className="input-field max-w-[190px] font-mono text-sm" />
-          <span className="text-xs font-semibold px-3 py-1 rounded-full text-white flex-shrink-0" style={{ backgroundColor: activeColor }}>Preview</span>
+          <span className="text-xs font-bold px-3 py-1 rounded-full text-white flex-shrink-0" style={{ backgroundColor: activeColor }}>Preview</span>
         </div>
       </div>
 

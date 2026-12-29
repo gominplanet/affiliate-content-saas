@@ -136,7 +136,7 @@ export default function SocialLinkSettings({ variant, onDone }: { variant: 'card
     <section className="card p-5 mt-5" aria-label="Link settings">
       <div className="flex items-center gap-2 mb-1" style={{ color: 'var(--accent)' }}>
         <Link2 size={18} />
-        <h2 className="text-[15px] font-semibold" style={{ color: 'var(--text)' }}>What your posts link to</h2>
+        <h2 className="text-[15px] font-bold" style={{ color: 'var(--text)' }}>What your posts link to</h2>
       </div>
       <p className="text-[13px] mb-4" style={{ color: 'var(--text-soft)' }}>
         For each platform, choose whether to add your <b>affiliate link</b> and which <b>content link</b> to add: your blog post, your YouTube review video, or none. Applies when you post and when posts go out on schedule. Instagram, TikTok and Pinterest have their own settings.

@@ -315,7 +315,7 @@ export default function AgencyPage() {
         classic={(
           <>
           <div>
-            <h1 className="text-2xl font-semibold flex items-center gap-2">
+            <h1 className="text-2xl font-bold flex items-center gap-2">
               <Users size={22} /> Team
               <VirtualAssistantsGuide />
             </h1>

@@ -98,7 +98,7 @@ export default function StartHere({ summary, connected, onGoToGetFound, onRefres
             {allClear ? <CheckCircle2 size={17} style={{ color: '#059669' }} /> : <ListChecks size={17} style={{ color: 'var(--accent)' }} />}
           </div>
           <div>
-            <p className="text-[14px] font-semibold" style={{ color: 'var(--text)' }}>Start here</p>
+            <p className="text-[14px] font-bold" style={{ color: 'var(--text)' }}>Start here</p>
             <p className="text-[12px]" style={{ color: 'var(--text-soft)' }}>
               {allClear ? 'Nothing needs fixing today.' : 'What is worth your time on this blog, biggest first.'}
             </p>
@@ -110,7 +110,7 @@ export default function StartHere({ summary, connected, onGoToGetFound, onRefres
             <div key={step.id} className="flex gap-3">
               {!allClear && (
                 <span
-                  className="mt-0.5 w-6 h-6 rounded-full grid place-items-center text-[12px] font-semibold flex-shrink-0"
+                  className="mt-0.5 w-6 h-6 rounded-full grid place-items-center text-[12px] font-bold flex-shrink-0"
                   style={{ background: `${toneColour(step.tone)}1a`, color: toneColour(step.tone) }}
                 >
                   {i + 1}

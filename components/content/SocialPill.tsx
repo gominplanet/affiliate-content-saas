@@ -52,7 +52,7 @@ export function SocialPill({
       >
         <span style={{ display: 'inline-flex', opacity: 0.55 }}>{icon}</span>
         <span>{label}</span>
-        <span className="text-[9px] font-semibold px-1 py-0.5 rounded bg-gray-100 dark:bg-white/10">Upgrade</span>
+        <span className="text-[9px] font-bold px-1 py-0.5 rounded bg-gray-100 dark:bg-white/10">Upgrade</span>
       </a>
     )
   }

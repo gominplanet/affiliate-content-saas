@@ -747,7 +747,7 @@ function NewsletterComposeTool() {
                 {!canABTest && tier !== null && (
                   <Link
                     href="/billing?plan=pro"
-                    className="ml-auto inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#7C3AED]/15 text-[#7C3AED] hover:bg-[#7C3AED]/25 transition-colors"
+                    className="ml-auto inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#7C3AED]/15 text-[#7C3AED] hover:bg-[#7C3AED]/25 transition-colors"
                   >
                     <Lock size={9} strokeWidth={2.5} /> Pro feature
                   </Link>
@@ -796,7 +796,7 @@ function NewsletterComposeTool() {
                 {!canSchedule && tier !== null && (
                   <Link
                     href="/billing?plan=studio"
-                    className="ml-auto inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#EC4899]/15 text-[#BE185D] hover:bg-[#EC4899]/25 transition-colors"
+                    className="ml-auto inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EC4899]/15 text-[#BE185D] hover:bg-[#EC4899]/25 transition-colors"
                   >
                     <Lock size={9} strokeWidth={2.5} /> Studio feature
                   </Link>
@@ -830,7 +830,7 @@ function NewsletterComposeTool() {
                 {!canSegment && tier !== null && (
                   <Link
                     href="/billing?plan=pro"
-                    className="ml-auto inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#7C3AED]/15 text-[#7C3AED] hover:bg-[#7C3AED]/25 transition-colors"
+                    className="ml-auto inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#7C3AED]/15 text-[#7C3AED] hover:bg-[#7C3AED]/25 transition-colors"
                   >
                     <Lock size={9} strokeWidth={2.5} /> Pro feature
                   </Link>

@@ -45,7 +45,7 @@ function SegmentCard({ s, n }: { s: LiveSegment; n: number }) {
             <span className="font-mono tabular-nums font-semibold" style={{ color: ACCENT }}>{clockLabel(s.startMin)}</span>
             <span style={{ color: 'var(--text-faint)' }}>· {s.minutes} min · product {n}</span>
             {s.saleLabel && (
-              <span className="inline-flex items-center gap-1 font-semibold px-1.5 py-0.5 rounded-full" style={{ background: 'rgba(228,87,46,0.12)', color: '#E4572E' }}>
+              <span className="inline-flex items-center gap-1 font-bold px-1.5 py-0.5 rounded-full" style={{ background: 'rgba(228,87,46,0.12)', color: '#E4572E' }}>
                 <Tag size={10} /> On sale
               </span>
             )}
@@ -332,11 +332,11 @@ export default function AmazonLive({ trybe = false }: { trybe?: boolean } = {}) 
         <section data-tour="al-trybe" className="mb-4 rounded-2xl border-2 p-4 sm:p-5 flex flex-wrap items-center gap-4" style={{ borderColor: ACCENT, background: 'linear-gradient(135deg, rgba(14,124,134,0.10), rgba(14,124,134,0.03))' }} aria-label="Go live with your TRYBE samples">
           <span className="w-12 h-12 shrink-0 rounded-2xl grid place-items-center" style={{ background: ACCENT, color: '#fff' }}><Package size={22} /></span>
           <div className="flex-1 min-w-[16rem]">
-            <h2 className="text-[17px] font-semibold" style={{ color: 'var(--text)' }}>Go live with your TRYBE samples</h2>
+            <h2 className="text-[17px] font-bold" style={{ color: 'var(--text)' }}>Go live with your TRYBE samples</h2>
             <p className="text-[13px] mt-0.5" style={{ color: 'var(--text-soft)' }}>MVP finds which of the samples brands sent you are sold on Amazon, and lines them up as your show: one Live, every product you already have in hand.</p>
           </div>
           <button type="button" onClick={() => void fromTrybe()} disabled={trybeBusy}
-            className="inline-flex items-center gap-2 rounded-xl px-5 py-3 text-[14px] font-semibold text-white shadow-sm disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-xl px-5 py-3 text-[14px] font-bold text-white shadow-sm disabled:opacity-60"
             style={{ background: ACCENT }}>
             {trybeBusy ? <Loader2 size={16} className="animate-spin" /> : <Package size={16} />} {trybeBusy ? 'Finding them on Amazon…' : trybeRes ? 'Line them up again' : 'Build my TRYBE live'}
           </button>
@@ -518,7 +518,7 @@ export default function AmazonLive({ trybe = false }: { trybe?: boolean } = {}) 
           </div>
 
           <section className="rounded-2xl border p-4" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
-            <h2 className="text-[17px] font-semibold" style={{ color: 'var(--text)' }}>{plan.title}</h2>
+            <h2 className="text-[17px] font-bold" style={{ color: 'var(--text)' }}>{plan.title}</h2>
             <p className="text-[12px] mb-2" style={{ color: 'var(--text-soft)' }}>{plan.minutes} minutes · {plan.segments.length} products</p>
             <ul>
               <Row at={0} minutes={plan.opening.minutes} label="Opening" />

@@ -65,7 +65,7 @@ export default function StudioSheet({ project, type, onProject }: { project: Bui
   return (
     <div className="rounded-2xl border p-4 space-y-3" style={{ borderColor: 'var(--border)' }} aria-label="The brand's shoot sheet">
       <div>
-        <p className="text-[14px] font-semibold inline-flex items-center gap-1.5"><FileText size={15} style={{ color: ACCENT }} /> The brand&rsquo;s shoot sheet</p>
+        <p className="text-[14px] font-bold inline-flex items-center gap-1.5"><FileText size={15} style={{ color: ACCENT }} /> The brand&rsquo;s shoot sheet</p>
         <p className="text-[13px]" style={soft}>Paste the sheet the brand sent, or add it as a PDF or a picture. MVP copies every hook, body line and CTA word for word with the brand&rsquo;s numbering, and keeps the on-screen offer and the B-roll to film. Reading it again replaces the scripts below.</p>
       </div>
       <textarea rows={5} value={text} onChange={(e) => setText(e.target.value.slice(0, 40000))} disabled={!!busy} placeholder={'HOOK 1\nSay: ...\nFilm: ...\n\nBODY 1\n...'} className="w-full rounded-xl border bg-transparent px-3 py-2 text-[13px] font-mono" style={{ borderColor: 'var(--border)' }} />

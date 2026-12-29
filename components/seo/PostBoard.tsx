@@ -169,7 +169,7 @@ export default function PostBoard({ posts, connected, property, linksCounted, ca
             onBulkLinks={() => void runBulkLinks()} onGoToGetFound={onGoToGetFound} onReload={onReload} />
         )}
         {current && plan && current.posts.length > 0 && (
-          <p className="px-4 pt-3 text-[11px] font-semibold text-[#86868b]">Each post, with its own numbers</p>
+          <p className="px-4 pt-3 text-[11px] font-bold text-[#86868b]">Each post, with its own numbers</p>
         )}
 
         <div className="p-4 pt-3 flex flex-col gap-3">

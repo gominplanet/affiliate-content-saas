@@ -55,7 +55,7 @@ export default function StorefrontOpportunities() {
       <div className="px-4 sm:px-5 py-4 border-b" style={{ borderColor: 'var(--border)' }}>
         <div className="flex items-center gap-2 mb-1">
           <span className="w-7 h-7 rounded-lg grid place-items-center text-white flex-shrink-0" style={{ backgroundColor: ACCENT }}><Video size={14} /></span>
-          <p className="font-semibold text-[15px]" style={{ color: 'var(--text)' }}>
+          <p className="font-bold text-[15px]" style={{ color: 'var(--text)' }}>
             {int(opps.length)} product{opps.length === 1 ? '' : 's'} you have a video for {opps.length === 1 ? 'isn’t' : 'aren’t'} earning
           </p>
         </div>

@@ -104,7 +104,7 @@ export default function NewsBanner() {
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1">
             {isFeature && (
-              <span className="text-[10px] font-semibold text-[#bc1888]">New</span>
+              <span className="text-[10px] font-bold text-[#bc1888]">New</span>
             )}
             <p className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">{a.title}</p>
           </div>

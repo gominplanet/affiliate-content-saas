@@ -154,7 +154,7 @@ export default function PlanCancelCard({ onPlan }: { onPlan?: (hasPlan: boolean)
       <div className="rounded-2xl border border-[#e5e5ea] dark:border-[#3a3a3c] bg-white dark:bg-[#1c1c1e] p-5">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-[#7C3AED]/10 text-[#7C3AED] flex items-center justify-center font-semibold flex-shrink-0">{plan.kind === 'pro' ? 'P' : 'T'}</div>
+            <div className="w-10 h-10 rounded-xl bg-[#7C3AED]/10 text-[#7C3AED] flex items-center justify-center font-extrabold flex-shrink-0">{plan.kind === 'pro' ? 'P' : 'T'}</div>
             <h2 className="text-[17px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">{planName(plan.kind)}</h2>
           </div>
           <span className={`rounded-full px-3 py-1 text-[12px] font-semibold flex-shrink-0 ${toneClass}`}>{chip.words}</span>
@@ -163,7 +163,7 @@ export default function PlanCancelCard({ onPlan }: { onPlan?: (hasPlan: boolean)
 
         {kept && !plan.cancelAtPeriodEnd && (
           <div className="mt-4 rounded-xl border border-[#7C3AED]/35 bg-[#7C3AED]/[0.05] p-3">
-            <p className="text-[13px] font-semibold text-[#7C3AED] flex items-center gap-1.5"><Lock size={13} /> Your price is kept</p>
+            <p className="text-[13px] font-bold text-[#7C3AED] flex items-center gap-1.5"><Lock size={13} /> Your price is kept</p>
             <div className="grid grid-cols-2 gap-2 my-2">
               <div className="rounded-lg bg-white dark:bg-[#2c2c2e] border border-[#7C3AED] px-3 py-2 text-[#7C3AED]"><span className="block text-[12px] text-[#6e6e73] dark:text-[#a1a1a6]">Your price</span>{money(kept.yours.amountUsd, kept.yours.interval)}</div>
               <div className="rounded-lg bg-white dark:bg-[#2c2c2e] border border-[#e5e5ea] dark:border-[#3a3a3c] px-3 py-2 text-[#1d1d1f] dark:text-[#f5f5f7]"><span className="block text-[12px] text-[#6e6e73] dark:text-[#a1a1a6]">Today&rsquo;s price</span>{money(kept.today.amountUsd, kept.today.interval)}</div>
@@ -208,11 +208,11 @@ export default function PlanCancelCard({ onPlan }: { onPlan?: (hasPlan: boolean)
 
             {!done ? (
               <div className="px-6 pb-5">
-                <h3 id="cancel-title" className="text-[24px] font-semibold tracking-tight text-[#1d1d1f] dark:text-[#f5f5f7] mt-2">Before you go</h3>
+                <h3 id="cancel-title" className="text-[24px] font-bold tracking-tight text-[#1d1d1f] dark:text-[#f5f5f7] mt-2">Before you go</h3>
                 <p className="text-[14px] text-[#6e6e73] dark:text-[#a1a1a6] mt-1">Here&rsquo;s what changes if you cancel. You can still cancel in one step, right here.</p>
                 <div className="grid sm:grid-cols-2 gap-3 mt-4">
                   <div className="rounded-xl bg-[#f7f7f9] dark:bg-[#2c2c2e] border border-[#e5e5ea] dark:border-[#3a3a3c] p-3.5">
-                    <p className="text-[11px] font-semibold text-[#6e6e73] dark:text-[#a1a1a6] mb-2">You keep</p>
+                    <p className="text-[11px] font-bold text-[#6e6e73] dark:text-[#a1a1a6] mb-2">You keep</p>
                     <ul className="space-y-2">
                       {keepList(plan).map((x) => (
                         <li key={x} className="flex gap-2 text-[13px] leading-snug text-[#1d1d1f] dark:text-[#f5f5f7]"><span className="mt-0.5 w-4 h-4 rounded-full bg-[#e8f6ef] text-[#0f7a4a] flex items-center justify-center flex-shrink-0"><Check size={10} strokeWidth={3} /></span>{x}</li>
@@ -220,7 +220,7 @@ export default function PlanCancelCard({ onPlan }: { onPlan?: (hasPlan: boolean)
                     </ul>
                   </div>
                   <div className="rounded-xl border border-[#e5e5ea] dark:border-[#3a3a3c] p-3.5">
-                    <p className="text-[11px] font-semibold text-[#6e6e73] dark:text-[#a1a1a6] mb-2">Ends with your plan</p>
+                    <p className="text-[11px] font-bold text-[#6e6e73] dark:text-[#a1a1a6] mb-2">Ends with your plan</p>
                     <ul className="space-y-2">
                       {endsList(plan).map((x) => (
                         <li key={x} className="flex gap-2 text-[13px] leading-snug text-[#1d1d1f] dark:text-[#f5f5f7]"><span className="mt-0.5 w-4 h-4 rounded-full bg-[#f0f0f3] dark:bg-[#3a3a3c] text-[#6e6e73] flex items-center justify-center flex-shrink-0"><X size={10} strokeWidth={3} /></span>{x}</li>
@@ -230,8 +230,8 @@ export default function PlanCancelCard({ onPlan }: { onPlan?: (hasPlan: boolean)
                 </div>
 
                 <div className="flex items-center gap-2 mt-5">
-                  <p className="text-[15px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">What&rsquo;s the main reason?</p>
-                  <span className="text-[11px] font-semibold tracking-wider rounded-full px-2 py-0.5 bg-[#f0f0f3] dark:bg-[#3a3a3c] text-[#6e6e73] dark:text-[#a1a1a6]">OPTIONAL</span>
+                  <p className="text-[15px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">What&rsquo;s the main reason?</p>
+                  <span className="text-[11px] font-bold tracking-wider rounded-full px-2 py-0.5 bg-[#f0f0f3] dark:bg-[#3a3a3c] text-[#6e6e73] dark:text-[#a1a1a6]">OPTIONAL</span>
                 </div>
                 <div role="radiogroup" className="mt-2 rounded-xl border border-[#e5e5ea] dark:border-[#3a3a3c] overflow-hidden divide-y divide-[#e5e5ea] dark:divide-[#3a3a3c]">
                   {reasonsFor(plan.kind).map((r) => {
@@ -263,17 +263,17 @@ export default function PlanCancelCard({ onPlan }: { onPlan?: (hasPlan: boolean)
                 )}
                 {err && <p className="mt-3 text-[13px] text-[#b42318] dark:text-[#fca5a5]" role="alert">{err}</p>}
                 <div className="flex gap-2.5 mt-4 pt-4 border-t border-[#e5e5ea] dark:border-[#3a3a3c]">
-                  <button type="button" disabled={!!busy} onClick={() => (reason ? act('stay') : closeModal())} className="flex-1 rounded-xl py-3 text-[14px] font-semibold text-white bg-[#7C3AED] disabled:opacity-60 inline-flex items-center justify-center gap-1.5">
+                  <button type="button" disabled={!!busy} onClick={() => (reason ? act('stay') : closeModal())} className="flex-1 rounded-xl py-3 text-[14px] font-bold text-white bg-[#7C3AED] disabled:opacity-60 inline-flex items-center justify-center gap-1.5">
                     {busy === 'stay' && <Loader2 size={14} className="animate-spin" />}Keep my plan
                   </button>
-                  <button type="button" disabled={!!busy} onClick={() => act('cancel')} className="flex-1 rounded-xl py-3 text-[14px] font-semibold border border-[#d2d2d7] dark:border-[#3a3a3c] text-[#1d1d1f] dark:text-[#f5f5f7] disabled:opacity-60 inline-flex items-center justify-center gap-1.5">
+                  <button type="button" disabled={!!busy} onClick={() => act('cancel')} className="flex-1 rounded-xl py-3 text-[14px] font-bold border border-[#d2d2d7] dark:border-[#3a3a3c] text-[#1d1d1f] dark:text-[#f5f5f7] disabled:opacity-60 inline-flex items-center justify-center gap-1.5">
                     {busy === 'cancel' && <Loader2 size={14} className="animate-spin" />}Cancel anyway
                   </button>
                 </div>
               </div>
             ) : (
               <div className="px-6 pb-5">
-                <h3 id="cancel-title" className="text-[24px] font-semibold tracking-tight text-[#1d1d1f] dark:text-[#f5f5f7] mt-2">{done.kind === 'cancelled' ? 'Your plan is cancelled' : `Moving to ${TRYBE_PLAN_NAME}`}</h3>
+                <h3 id="cancel-title" className="text-[24px] font-bold tracking-tight text-[#1d1d1f] dark:text-[#f5f5f7] mt-2">{done.kind === 'cancelled' ? 'Your plan is cancelled' : `Moving to ${TRYBE_PLAN_NAME}`}</h3>
                 <p className="text-[14px] leading-relaxed text-[#1d1d1f] dark:text-[#f5f5f7] mt-2">{done.kind === 'cancelled' ? cancelledWords(done.plan) : switchedWords(done.plan)}</p>
                 <div className="mt-3 rounded-xl bg-[#7C3AED]/[0.07] px-3.5 py-3 text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7]">
                   {done.kind === 'cancelled' ? 'Changed your mind before then? Press Keep my plan and nothing changes.' : 'Changed your mind before then? Press Stay on Pro and Pro carries on as before.'}
@@ -282,10 +282,10 @@ export default function PlanCancelCard({ onPlan }: { onPlan?: (hasPlan: boolean)
                 {isAdmin && done.reasonSaved === false && <p className="mt-2 text-[12px] text-[#b45309]">The reason was not saved in MVP (the plan_cancellations table is missing; it is on Stripe&rsquo;s cancel details instead).</p>}
                 {err && <p className="mt-3 text-[13px] text-[#b42318] dark:text-[#fca5a5]" role="alert">{err}</p>}
                 <div className="flex gap-2.5 mt-4 pt-4 border-t border-[#e5e5ea] dark:border-[#3a3a3c]">
-                  <button type="button" disabled={!!busy} onClick={() => act(done.kind === 'cancelled' ? 'keep' : 'undo_switch')} className="flex-1 rounded-xl py-3 text-[14px] font-semibold border border-[#d2d2d7] dark:border-[#3a3a3c] text-[#1d1d1f] dark:text-[#f5f5f7] disabled:opacity-60 inline-flex items-center justify-center gap-1.5">
+                  <button type="button" disabled={!!busy} onClick={() => act(done.kind === 'cancelled' ? 'keep' : 'undo_switch')} className="flex-1 rounded-xl py-3 text-[14px] font-bold border border-[#d2d2d7] dark:border-[#3a3a3c] text-[#1d1d1f] dark:text-[#f5f5f7] disabled:opacity-60 inline-flex items-center justify-center gap-1.5">
                     {(busy === 'keep' || busy === 'undo_switch') && <Loader2 size={14} className="animate-spin" />}{done.kind === 'cancelled' ? 'Keep my plan after all' : 'Stay on Pro'}
                   </button>
-                  <button type="button" disabled={!!busy} onClick={closeModal} className="flex-1 rounded-xl py-3 text-[14px] font-semibold text-white bg-[#7C3AED] disabled:opacity-60">Done</button>
+                  <button type="button" disabled={!!busy} onClick={closeModal} className="flex-1 rounded-xl py-3 text-[14px] font-bold text-white bg-[#7C3AED] disabled:opacity-60">Done</button>
                 </div>
               </div>
             )}

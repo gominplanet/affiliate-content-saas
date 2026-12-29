@@ -641,7 +641,7 @@ function ScriptOutput({
                 className="w-full flex items-center gap-2.5 p-3 bg-[#f5f5f7]/50 dark:bg-white/5 hover:bg-[#f5f5f7] dark:hover:bg-white/10 text-left"
                 aria-expanded={!isCollapsed}
               >
-                <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-[#1d1d1f] text-white text-[11px] font-semibold flex-shrink-0">{idx + 1}</span>
+                <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-[#1d1d1f] text-white text-[11px] font-bold flex-shrink-0">{idx + 1}</span>
                 <div className="flex-1 min-w-0 flex items-center gap-2 flex-wrap">
                   <p className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">{sec.label}</p>
                   {isScripted || isHook

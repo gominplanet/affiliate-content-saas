@@ -396,7 +396,7 @@ function Stat({ icon, label, value, sub, accent, truncate }: { icon: React.React
   return (
     <div className="card p-4">
       <div className="flex items-center gap-2 mb-1.5" style={{ color: accent }}>{icon}<span className="text-[11px] font-semibold" style={{ color: 'var(--text-faint)' }}>{label}</span></div>
-      <p className={`text-[18px] font-semibold ${truncate ? 'truncate' : ''}`} style={{ color: 'var(--text)' }} title={truncate ? value : undefined}>{value}</p>
+      <p className={`text-[18px] font-extrabold ${truncate ? 'truncate' : ''}`} style={{ color: 'var(--text)' }} title={truncate ? value : undefined}>{value}</p>
       {sub ? <p className="text-[11px] mt-0.5" style={{ color: 'var(--text-faint)' }}>{sub}</p> : null}
     </div>
   )

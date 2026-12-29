@@ -160,8 +160,8 @@ export default function ProductDeepDiveModal({ asin, title, imageUrl, onClose }:
               {/* Price + verdict */}
               <div className="rounded-xl border p-3.5" style={{ borderColor: 'var(--border-2)' }}>
                 <div className="flex items-baseline gap-2 mb-1">
-                  {money(data.priceNow) && <span className="text-[22px] font-semibold" style={{ color: '#16a34a' }}>{money(data.priceNow)}</span>}
-                  {data.discountPct != null && data.discountPct > 0 && <span className="text-[13px] font-semibold" style={{ color: '#e11d48' }}>{data.discountPct}% off</span>}
+                  {money(data.priceNow) && <span className="text-[22px] font-extrabold" style={{ color: '#16a34a' }}>{money(data.priceNow)}</span>}
+                  {data.discountPct != null && data.discountPct > 0 && <span className="text-[13px] font-bold" style={{ color: '#e11d48' }}>{data.discountPct}% off</span>}
                 </div>
                 {data.quality && <VerdictBadge quality={data.quality} label={data.label} />}
                 {pos != null && (
@@ -322,7 +322,7 @@ export default function ProductDeepDiveModal({ asin, title, imageUrl, onClose }:
 function Cell({ label, value, sub, divider }: { label: string; value: string; sub?: string; divider?: boolean }) {
   return (
     <div className="px-1.5 py-2 text-center min-w-0" style={divider ? { borderLeft: '1px solid var(--border-2)' } : undefined}>
-      <div className="text-[14px] font-semibold leading-tight truncate" style={{ color: 'var(--text)' }}>{value}</div>
+      <div className="text-[14px] font-bold leading-tight truncate" style={{ color: 'var(--text)' }}>{value}</div>
       {sub ? <div className="text-[9px] leading-tight truncate" style={{ color: 'var(--text-faint)' }}>{sub}</div> : null}
       <div className="text-[9px] mt-0.5 truncate" style={{ color: 'var(--text-faint)' }}>{label}</div>
     </div>

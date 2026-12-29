@@ -395,7 +395,7 @@ function InstagramDm({ team }: { team: boolean }) {
               <ul className="flex flex-col">
                 {recent.map((r, i) => (
                   <li key={i} className="flex items-start gap-2 py-2 border-b last:border-0 text-[13px]" style={{ borderColor: 'var(--border)' }}>
-                    <span className="flex-shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-full mt-0.5"
+                    <span className="flex-shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-full mt-0.5"
                       style={{ background: TONE[r.tone].bg, color: TONE[r.tone].fg }}>{r.title}</span>
                     <span className="min-w-0 flex-1" style={{ color: 'var(--text-soft)' }}>
                       <span className="break-words">{r.detail}</span>
@@ -506,7 +506,7 @@ function InstagramDm({ team }: { team: boolean }) {
                   <div className="min-w-0">
                     <p className="text-sm font-medium truncate" style={{ color: 'var(--text)' }}>
                       {c.product_name || 'Post'}
-                      <span className="ml-2 text-[10px] font-semibold px-1.5 py-0.5 rounded-full"
+                      <span className="ml-2 text-[10px] font-bold px-1.5 py-0.5 rounded-full"
                         style={c.status === 'active'
                           ? { background: 'rgba(34,197,94,0.14)', color: '#16a34a' }
                           : { background: 'var(--surface-2)', color: 'var(--text-faint)' }}>

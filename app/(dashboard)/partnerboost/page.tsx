@@ -201,7 +201,7 @@ export default function WalmartPBPage() {
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
       {/* Affiliate-network identity pill */}
       <div className="mb-2">
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold "
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold "
           style={{ background: 'rgba(34,211,238,0.14)', color: '#0E7490' }}>
           <Store size={11} /> Affiliate network
         </span>
@@ -431,7 +431,7 @@ export default function WalmartPBPage() {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 flex-wrap">
                     <p className="text-[14px] font-semibold truncate" style={{ color: 'var(--text)' }}>{b.merchant_name || '—'}</p>
-                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold "
+                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold "
                       style={{ background: rs.bg, color: rs.fg }}>
                       {rs.icon} {b.relationship || 'Unknown'}
                     </span>

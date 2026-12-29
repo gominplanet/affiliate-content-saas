@@ -413,7 +413,7 @@ function PlatformCard({
               <ol className="flex flex-col gap-2.5">
                 {spec.steps.map((s, i) => (
                   <li key={i} className="flex gap-2.5">
-                    <span className="grid place-items-center w-5 h-5 rounded-full text-[11px] font-semibold flex-shrink-0 text-white" style={{ background: 'var(--accent)' }}>{i + 1}</span>
+                    <span className="grid place-items-center w-5 h-5 rounded-full text-[11px] font-bold flex-shrink-0 text-white" style={{ background: 'var(--accent)' }}>{i + 1}</span>
                     <div className="min-w-0">
                       <p className="text-[12px] font-semibold" style={{ color: 'var(--text)' }}>{s.title}</p>
                       <p className="text-[11px] leading-relaxed mt-0.5" style={{ color: 'var(--text-soft)' }}>{s.detail}</p>

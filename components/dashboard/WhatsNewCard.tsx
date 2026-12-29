@@ -31,7 +31,7 @@ export default function WhatsNewCard({ tier }: { tier: string }) {
       <Sparkles size={12} />
       What&apos;s new
       {count > 0 && (
-        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-white/25">
+        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-white/25">
           {count}
         </span>
       )}

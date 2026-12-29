@@ -77,7 +77,7 @@ export default function ReconnectBrands() {
   return (
     <div className="max-w-3xl mx-auto p-4 sm:p-6 space-y-4">
       <div>
-        <h1 className="text-xl font-semibold">Reconnect with brands</h1>
+        <h1 className="text-xl font-bold">Reconnect with brands</h1>
         <p className="text-sm mt-1" style={soft}>One message to each brand you choose, sent by SCOUT in your own Amazon account, spread out across a window you pick. At most {RECONNECT_MAX_PER_DAY.toLocaleString()} brands a day.</p>
       </div>
       {live ? <RunPanel st={st} reload={load} /> : <Setup st={st} reload={load} />}
@@ -436,7 +436,7 @@ function Setup({ st, reload }: { st: State; reload: () => Promise<void> }) {
       <Guidance />
       {err && <p className="text-[13px]" style={{ color: '#e11d48' }}>{err}</p>}
       <button type="button" onClick={start} disabled={starting || !count || !segs.length || problems.length > 0}
-        className="rounded-xl px-4 py-2.5 text-[14px] font-semibold text-white inline-flex items-center gap-2 disabled:opacity-50" style={{ background: PINK }}>
+        className="rounded-xl px-4 py-2.5 text-[14px] font-bold text-white inline-flex items-center gap-2 disabled:opacity-50" style={{ background: PINK }}>
         {starting ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />} Start reconnecting with {count.toLocaleString()} brands
       </button>
     </div>
@@ -553,11 +553,11 @@ function RunPanel({ st, reload }: { st: State; reload: () => Promise<void> }) {
       <section className="rounded-xl p-4 space-y-3" style={{ border: '1px solid var(--border)' }}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold text-[15px]">{AUDIENCE_WORDS[run.audience].name}</h2>
-          <span className="text-[12px] font-semibold rounded-full px-2.5 py-1" style={{ background: run.status === 'running' ? 'rgba(34,197,94,.15)' : 'rgba(234,179,8,.15)' }}>{run.status === 'running' ? 'On' : 'Paused'}</span>
+          <span className="text-[12px] font-bold rounded-full px-2.5 py-1" style={{ background: run.status === 'running' ? 'rgba(34,197,94,.15)' : 'rgba(234,179,8,.15)' }}>{run.status === 'running' ? 'On' : 'Paused'}</span>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
           {[['Sent', c.sent], ['In line', c.queued + c.sending], ['Did not go', c.failed], ['Skipped', c.skipped]].map(([k, v]) => (
-            <div key={String(k)} className="rounded-lg p-2" style={{ background: 'var(--surface-2, rgba(0,0,0,.03))' }}><div className="text-lg font-semibold tabular-nums">{Number(v).toLocaleString()}</div><div className="text-[12px]" style={soft}>{k}</div></div>
+            <div key={String(k)} className="rounded-lg p-2" style={{ background: 'var(--surface-2, rgba(0,0,0,.03))' }}><div className="text-lg font-bold tabular-nums">{Number(v).toLocaleString()}</div><div className="text-[12px]" style={soft}>{k}</div></div>
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-2 text-[13px]">

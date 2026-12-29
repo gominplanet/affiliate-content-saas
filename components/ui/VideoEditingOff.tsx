@@ -34,7 +34,7 @@ export default function VideoEditingOff({ feature, kept, team = false }: {
         <Scissors size={17} />
       </span>
       <div className="min-w-0">
-        <h2 className="text-[17px] font-semibold" style={{ color: 'var(--text)' }}>{VIDEO_EDITING_OFF_TITLE}</h2>
+        <h2 className="text-[17px] font-extrabold" style={{ color: 'var(--text)' }}>{VIDEO_EDITING_OFF_TITLE}</h2>
         <p className="mt-1 text-[14px] leading-relaxed max-w-[62ch]" style={{ color: 'var(--text-2)' }}>
           {feature} is part of it. {VIDEO_EDITING_OFF_WORDS}
         </p>

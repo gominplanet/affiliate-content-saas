@@ -48,7 +48,7 @@ function Chip({ on, children, onClick, disabled }: { on: boolean; children: Reac
 function Group({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
     <div>
-      <p className="text-[12px] font-semibold mb-2" style={{ color: 'var(--text-soft)' }}>{title}{hint && <span className="normal-case font-medium ml-1.5" style={{ letterSpacing: 0 }}>{hint}</span>}</p>
+      <p className="text-[12px] font-bold mb-2" style={{ color: 'var(--text-soft)' }}>{title}{hint && <span className="normal-case font-medium ml-1.5" style={{ letterSpacing: 0 }}>{hint}</span>}</p>
       <div className="flex flex-wrap gap-2">{children}</div>
     </div>
   )
@@ -186,13 +186,13 @@ export default function MusicBedMaker({ showEngine = false, defaultSeconds = 30 
       {loadErr && <p className="text-[13px] inline-flex items-start gap-1.5" style={{ color: RED }}><AlertTriangle size={14} className="mt-0.5 shrink-0" /> Your tracks did not load: {loadErr}</p>}
       {latest && (
         <section className="flex flex-col gap-2">
-          <h2 className="text-[16px] font-semibold" style={{ color: 'var(--text)' }}>Your preview</h2>
+          <h2 className="text-[16px] font-bold" style={{ color: 'var(--text)' }}>Your preview</h2>
           <BedCard bed={latest} busy={busy === latest.id} onAct={act} showPrompt={showEngine} />
         </section>
       )}
       {accepted.length > 0 && (
         <section className="flex flex-col gap-2">
-          <h2 className="text-[16px] font-semibold" style={{ color: 'var(--text)' }}>Accepted</h2>
+          <h2 className="text-[16px] font-bold" style={{ color: 'var(--text)' }}>Accepted</h2>
           {accepted.map((b) => <BedCard key={b.id} bed={b} busy={busy === b.id} onAct={act} showPrompt={showEngine} onShare={(id, on) => void share(id, on)} />)}
         </section>
       )}

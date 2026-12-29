@@ -76,7 +76,7 @@ export default function LinkStyleTiles({
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <span className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">{name}</span>
                   {key === 'passport' && (
-                    <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full"
+                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full"
                       style={{ background: 'rgba(52,199,89,0.18)', color: '#1f7a4d' }}>
                       Best free pick
                     </span>

@@ -197,7 +197,7 @@ export default function MvpNews({ tier }: { tier: string }) {
             <Sparkles size={18} className="text-white" />
           </div>
           <div className="min-w-0 flex-1">
-            <h3 id="mvp-news-title" className="text-[17px] font-semibold leading-snug" style={{ color: 'var(--text)' }}>What&apos;s new in MVP</h3>
+            <h3 id="mvp-news-title" className="text-[17px] font-bold leading-snug" style={{ color: 'var(--text)' }}>What&apos;s new in MVP</h3>
             <p className="text-[12px] mt-0.5 leading-relaxed" style={{ color: 'var(--text-2)' }}>{sub}</p>
           </div>
           <button onClick={later} className="w-8 h-8 -mr-1 rounded-lg flex items-center justify-center transition-colors hover:bg-black/5 dark:hover:bg-white/10" style={{ color: 'var(--text-3)' }} aria-label="Close for now">
@@ -219,7 +219,7 @@ export default function MvpNews({ tier }: { tier: string }) {
                     say for another computer. */}
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="w-6 h-6 rounded-lg flex items-center justify-center" style={{ background: `linear-gradient(135deg, ${SCOUT} 0%, #E8590C 100%)` }}><Telescope size={13} className="text-white" /></span>
-                  <p className={`text-[12px] font-semibold ${EYEBROW}`}>{scoutWords.title}</p>
+                  <p className={`text-[12px] font-bold ${EYEBROW}`}>{scoutWords.title}</p>
                   <a href={SCOUT_STORE_LISTING_URL} target="_blank" rel="noopener noreferrer" onClick={gotIt} className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-semibold text-white" style={{ background: SCOUT_BUTTON }}>
                     Get SCOUT <ExternalLink size={12} />
                   </a>
@@ -239,7 +239,7 @@ export default function MvpNews({ tier }: { tier: string }) {
               const inner = (
                 <div className="rounded-xl border px-3 py-2.5 bg-black/[0.015] dark:bg-white/[0.035] transition-colors hover:bg-black/[0.035] dark:hover:bg-white/[0.06]" style={{ borderColor: `${u.tone}33` }}>
                   <div className="flex items-center gap-2 mb-1">
-                    <span className="text-[9px] font-semibold px-2 py-0.5 rounded-full" style={{ color: u.tone, backgroundColor: `${u.tone}1f` }}>{u.badge}</span>
+                    <span className="text-[9px] font-bold px-2 py-0.5 rounded-full" style={{ color: u.tone, backgroundColor: `${u.tone}1f` }}>{u.badge}</span>
                     <span className="text-[11px]" style={{ color: 'var(--text-3)' }}>{dayOf(u.date)}</span>
                   </div>
                   <p className="text-[13px] font-semibold leading-snug" style={{ color: 'var(--text)' }}>{u.title}</p>
@@ -303,7 +303,7 @@ export default function MvpNews({ tier }: { tier: string }) {
                         <span className="relative block w-full overflow-hidden rounded-md bg-black" style={{ aspectRatio: '16 / 9' }}>
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img src={`https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`} alt="" onError={hideBroken} className="absolute inset-0 w-full h-full object-cover" />
-                          {i === pick && playing && <span className="absolute left-1 bottom-1 rounded px-1 py-px text-[9px] font-semibold text-white" style={{ background: ACCENT }}>Playing</span>}
+                          {i === pick && playing && <span className="absolute left-1 bottom-1 rounded px-1 py-px text-[9px] font-bold text-white" style={{ background: ACCENT }}>Playing</span>}
                         </span>
                         <span className="block mt-1 text-[11px] leading-snug line-clamp-2" style={{ color: 'var(--text)' }}>{v.title}</span>
                         {when(v.published) && <span className="block text-[10px]" style={{ color: 'var(--text-3)' }}>{when(v.published)}</span>}

@@ -222,7 +222,7 @@ export default function PostComposer({ network, presetProduct }: { network: Netw
           <Send size={16} style={{ color: cfg.accent }} />
         </span>
         <div>
-          <h2 className="text-base font-semibold" style={{ color: 'var(--text)' }}>Create a {cfg.label} post</h2>
+          <h2 className="text-base font-bold" style={{ color: 'var(--text)' }}>Create a {cfg.label} post</h2>
           <p className="text-[11px]" style={{ color: 'var(--text-soft)' }}>Design → AI caption → affiliate link → publish or schedule</p>
         </div>
       </div>

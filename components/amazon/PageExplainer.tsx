@@ -47,7 +47,7 @@ export default function PageExplainer({
       <p className="text-[11px] font-semibold mb-1.5" style={{ color: '#d97706' }}>
         {eyebrow}
       </p>
-      <h2 className="text-lg font-semibold tracking-tight mb-1.5" style={{ color: 'var(--text)' }}>
+      <h2 className="text-lg font-bold tracking-tight mb-1.5" style={{ color: 'var(--text)' }}>
         {heading}
       </h2>
       {intro && (
@@ -64,7 +64,7 @@ export default function PageExplainer({
           >
             <div className="flex items-center gap-2 mb-1.5">
               <span
-                className="w-6 h-6 rounded-full grid place-items-center text-[12px] font-semibold text-white flex-shrink-0"
+                className="w-6 h-6 rounded-full grid place-items-center text-[12px] font-bold text-white flex-shrink-0"
                 style={{ backgroundColor: '#C2410C' }}
               >
                 {i + 1}

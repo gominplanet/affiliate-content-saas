@@ -267,7 +267,7 @@ export default function IdeaListsPage() {
         <>
           {/* How it works — explainer */}
           <div className="rounded-xl border border-[#7C3AED]/25 bg-[#7C3AED]/[0.06] p-4 mt-4">
-            <p className="text-[13px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-2">How it works</p>
+            <p className="text-[13px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] mb-2">How it works</p>
             <p className="text-[12px] text-[#4b4b4f] dark:text-[#b0b0b5] mb-3">
               Turn any Amazon idea list into a ready-to-publish <strong>shopping guide</strong> on your blog. MVP reads the products, checks each one, ranks them and writes the whole post for you.
             </p>
@@ -342,7 +342,7 @@ export default function IdeaListsPage() {
                   <HeadlineStyleToggle question={question} onChange={setQuestion} disabled={generating || syncing} />
                 </div>
               </div>
-              <button onClick={generate} disabled={generating || syncing} className="shrink-0 inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-[14px] font-semibold text-white disabled:opacity-60" style={{ backgroundColor: PURPLE }}>
+              <button onClick={generate} disabled={generating || syncing} className="shrink-0 inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-[14px] font-bold text-white disabled:opacity-60" style={{ backgroundColor: PURPLE }}>
                 {(generating || syncing) ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
                 {syncing ? 'Syncing products from Amazon…' : generating ? 'Writing your guide…' : 'Create shopping guide'}
               </button>
@@ -351,7 +351,7 @@ export default function IdeaListsPage() {
             <div className="rounded-xl border border-[#7C3AED]/25 bg-[#7C3AED]/5 p-4">
               <div className="flex items-center justify-between mb-2">
                 <p className="text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Tick the products you want <span className="font-normal text-[#86868b]">: ranked by MVP to help you choose</span></p>
-                <p className="text-[12px] font-semibold text-[#7C3AED]">{selected.size} selected</p>
+                <p className="text-[12px] font-bold text-[#7C3AED]">{selected.size} selected</p>
               </div>
               {ranking ? (
                 <div className="flex items-center gap-2 text-[13px] text-[#86868b] py-6"><Loader2 size={14} className="animate-spin" /> Loading this list&apos;s products and ranking them… (if an Amazon tab opens, leave it until this finishes)</div>
@@ -368,14 +368,14 @@ export default function IdeaListsPage() {
                       return (
                         <label key={p.asin} className="flex items-center gap-2.5 p-2 cursor-pointer hover:bg-black/[0.02] dark:hover:bg-white/[0.03]">
                           <input type="checkbox" checked={on} onChange={() => toggleSelect(p.asin)} className="accent-[#7C3AED] w-4 h-4 shrink-0" />
-                          <span className="text-[10px] font-semibold text-[#86868b] w-6 text-center shrink-0">#{p.rank}</span>
+                          <span className="text-[10px] font-bold text-[#86868b] w-6 text-center shrink-0">#{p.rank}</span>
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           {p.image ? <img src={p.image} alt="" className="w-9 h-9 rounded object-cover bg-black/5 shrink-0" /> : <span className="w-9 h-9 rounded bg-black/5 dark:bg-white/5 shrink-0" />}
                           <span className="flex-1 min-w-0">
                             <span className="block text-[12px] text-[#1d1d1f] dark:text-[#f5f5f7] line-clamp-1">{p.title}</span>
                             <span className="block text-[11px] text-[#86868b] line-clamp-1">{meta || 'No price/rating data'}</span>
                           </span>
-                          {p.hasCampaign && <span className="shrink-0 text-[9px] font-semibold text-white bg-[#7C3AED] rounded px-1.5 py-0.5">CC</span>}
+                          {p.hasCampaign && <span className="shrink-0 text-[9px] font-bold text-white bg-[#7C3AED] rounded px-1.5 py-0.5">CC</span>}
                         </label>
                       )
                     })}
@@ -385,7 +385,7 @@ export default function IdeaListsPage() {
                       <button onClick={() => setSelected(new Set(ranked.slice(0, 10).map(p => p.asin)))} className="text-[#7C3AED] hover:underline font-medium">MVP&apos;s top 10</button>
                       <button onClick={() => setSelected(new Set())} className="text-[#86868b] hover:underline">Clear</button>
                     </div>
-                    <button onClick={generate} disabled={generating || selected.size < 3} className="shrink-0 inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-[14px] font-semibold text-white disabled:opacity-60" style={{ backgroundColor: PURPLE }}>
+                    <button onClick={generate} disabled={generating || selected.size < 3} className="shrink-0 inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-[14px] font-bold text-white disabled:opacity-60" style={{ backgroundColor: PURPLE }}>
                       {generating ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
                       {generating ? 'Writing your guide…' : `Create guide (${selected.size})`}
                     </button>

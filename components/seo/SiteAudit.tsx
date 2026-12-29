@@ -118,7 +118,7 @@ export default function SiteAudit({ onGetFound, onChanged }: Props) {
       <div className="flex flex-wrap items-start gap-3">
         <span className="w-10 h-10 shrink-0 rounded-xl inline-flex items-center justify-center" style={{ background: 'rgb(var(--brand-rgb) / 0.12)', color: PURPLE }}><ScanSearch size={19} /></span>
         <div className="min-w-[14rem] flex-1">
-          <h2 className="text-[17px] font-semibold leading-tight" style={{ color: 'var(--text)' }}>Audit my site</h2>
+          <h2 className="text-[17px] font-bold leading-tight" style={{ color: 'var(--text)' }}>Audit my site</h2>
           <p className="text-[13px] mt-0.5" style={soft}>
             {audit && !running
               ? <>Last audit {ago(audit.at)}{audit.siteUrl ? <> of {audit.siteUrl.replace(/^https?:\/\//, '')}</> : null}.</>
@@ -196,7 +196,7 @@ function Step({ n, s, busy, anyBusy, outcome, onAct }: { n: number; s: AuditStep
   return (
     <li className="rounded-xl border" style={{ borderColor: 'var(--border)' }}>
       <button onClick={() => setOpen((v) => !v)} className="w-full flex items-start gap-3 px-3.5 py-3 text-left" aria-expanded={open}>
-        <span className="w-6 h-6 shrink-0 rounded-full inline-flex items-center justify-center text-[12px] font-semibold text-white tabular-nums" style={{ background: outcome?.ok ? GREEN : colour }}>{outcome?.ok ? <CheckCircle2 size={13} /> : n}</span>
+        <span className="w-6 h-6 shrink-0 rounded-full inline-flex items-center justify-center text-[12px] font-bold text-white tabular-nums" style={{ background: outcome?.ok ? GREEN : colour }}>{outcome?.ok ? <CheckCircle2 size={13} /> : n}</span>
         <span className="flex-1 min-w-0">
           <span className="block text-[14px] font-semibold" style={{ color: 'var(--text)' }}>{s.title}</span>
           <span className="mt-0.5 inline-flex items-center gap-1 text-[12px]" style={{ color: 'var(--text-soft)' }}>

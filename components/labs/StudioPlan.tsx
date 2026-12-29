@@ -64,7 +64,7 @@ export default function StudioPlan({ project, onProject }: { project: BuilderPro
     <div className="rounded-2xl border p-4 space-y-3" style={{ borderColor: 'var(--border)' }} aria-label="The videos to make">
       <div className="flex flex-wrap items-start gap-3">
         <div className="flex-1 min-w-[16rem]">
-          <p className="text-[14px] font-semibold inline-flex items-center gap-1.5"><ListChecks size={15} style={{ color: ACCENT }} /> The videos to make</p>
+          <p className="text-[14px] font-bold inline-flex items-center gap-1.5"><ListChecks size={15} style={{ color: ACCENT }} /> The videos to make</p>
           <p className="text-[13px]" style={soft}>Before anything is made, MVP reads every hook followed by every body as one script, the way a viewer hears it. A hook that promises information has to be answered in words right after it, and a pair that never pays it off is not made.</p>
         </div>
         {!check
@@ -79,7 +79,7 @@ export default function StudioPlan({ project, onProject }: { project: BuilderPro
           <div className="grid sm:grid-cols-2 gap-2">
             {check.hooks.map((h) => (
               <div key={h.id} className="rounded-xl border p-2.5" style={{ borderColor: 'var(--border)' }}>
-                <p className="text-[12px] font-semibold"><span style={{ color: ACCENT }}>{h.id}</span> <span className="rounded-full px-2 py-0.5 text-[11px]" style={{ background: h.kind === 'promises' ? 'rgba(180,83,9,0.12)' : 'rgb(var(--brand-rgb) / 0.10)', color: h.kind === 'promises' ? AMBER : ACCENT }}>{KIND[h.kind].label}</span></p>
+                <p className="text-[12px] font-bold"><span style={{ color: ACCENT }}>{h.id}</span> <span className="rounded-full px-2 py-0.5 text-[11px]" style={{ background: h.kind === 'promises' ? 'rgba(180,83,9,0.12)' : 'rgb(var(--brand-rgb) / 0.10)', color: h.kind === 'promises' ? AMBER : ACCENT }}>{KIND[h.kind].label}</span></p>
                 <p className="text-[13px] mt-0.5">&ldquo;{say(h.id)}&rdquo;</p>
                 <p className="text-[12px] mt-0.5" style={soft}>{h.why || KIND[h.kind].says}</p>
               </div>
@@ -88,11 +88,11 @@ export default function StudioPlan({ project, onProject }: { project: BuilderPro
 
           <div className="overflow-x-auto">
             <table className="text-[13px] border-collapse">
-              <thead><tr><th className="p-1.5" />{s.bodies.map((b) => <th key={b.id} className="p-1.5 text-left font-semibold" style={{ color: ACCENT }}>{b.id}</th>)}</tr></thead>
+              <thead><tr><th className="p-1.5" />{s.bodies.map((b) => <th key={b.id} className="p-1.5 text-left font-bold" style={{ color: ACCENT }}>{b.id}</th>)}</tr></thead>
               <tbody>
                 {s.hooks.map((h) => (
                   <tr key={h.id}>
-                    <th className="p-1.5 text-left font-semibold" style={{ color: ACCENT }}>{h.id}</th>
+                    <th className="p-1.5 text-left font-bold" style={{ color: ACCENT }}>{h.id}</th>
                     {s.bodies.map((b) => {
                       const p = check.pairs.find((x) => x.hook === h.id && x.body === b.id)
                       return (

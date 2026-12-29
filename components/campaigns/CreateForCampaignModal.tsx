@@ -114,7 +114,7 @@ export default function CreateForCampaignModal({ row, onClose, onWrite, writing 
             ? <img src={row.imageUrl} alt="" className="w-14 h-14 rounded-lg object-contain flex-shrink-0" style={{ background: 'var(--surface-2)' }} />
             : <div className="w-14 h-14 rounded-lg flex-shrink-0" style={{ background: 'var(--surface-2)' }} />}
           <div className="min-w-0 flex-1">
-            <h2 className="text-[15px] font-semibold leading-snug" style={{ color: 'var(--text)' }}>{name}</h2>
+            <h2 className="text-[15px] font-bold leading-snug" style={{ color: 'var(--text)' }}>{name}</h2>
             <p className="text-[12px] mt-0.5" style={{ color: 'var(--text-faint)' }}>
               {row.brand ? `${row.brand} · ` : ''}
               {row.commissionPct != null ? `${row.commissionPct}%` : 'commission unknown'}
@@ -133,7 +133,7 @@ export default function CreateForCampaignModal({ row, onClose, onWrite, writing 
           {/* ── Which product ─────────────────────────────────────────────── */}
           <div className="rounded-xl border p-3.5" style={{ borderColor: 'var(--border)' }}>
             <div className="flex items-baseline justify-between gap-3">
-              <p className="text-[13px] font-semibold" style={{ color: 'var(--text)' }}>
+              <p className="text-[13px] font-bold" style={{ color: 'var(--text)' }}>
                 Making it about <span style={{ color: 'var(--accent)' }}>{chosenName}</span>
               </p>
               {others.length > 0 && (
@@ -247,7 +247,7 @@ export default function CreateForCampaignModal({ row, onClose, onWrite, writing 
             </div>
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-[13px] font-semibold" style={{ color: 'var(--text)' }}>Blog post</p>
+                <p className="text-[13px] font-bold" style={{ color: 'var(--text)' }}>Blog post</p>
                 <p className="text-[12px] mt-0.5 leading-relaxed" style={{ color: blogViable === false ? '#b45309' : 'var(--text-soft)' }}>
                   {row.runway.blog.note}
                 </p>
@@ -280,7 +280,7 @@ export default function CreateForCampaignModal({ row, onClose, onWrite, writing 
           {/* ── Socials ───────────────────────────────────────────────────── */}
           <div>
             <div className="flex items-baseline justify-between mb-1.5">
-              <p className="text-[13px] font-semibold" style={{ color: 'var(--text)' }}>Social posts</p>
+              <p className="text-[13px] font-bold" style={{ color: 'var(--text)' }}>Social posts</p>
               <p className="text-[12px]" style={{ color: 'var(--text-soft)' }}>
                 {videoViable === true ? 'Also worth a video: the sample usually lands in a few days' : 'Reaches people the same day'}
               </p>

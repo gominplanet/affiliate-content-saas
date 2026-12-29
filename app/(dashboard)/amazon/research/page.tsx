@@ -57,7 +57,7 @@ export default function AmazonResearchPage() {
               Amazon Influencer · Research
             </span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight mb-2" style={{ color: 'var(--text)' }}>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight mb-2" style={{ color: 'var(--text)' }}>
             Find what to review next
           </h1>
           <p className="text-sm max-w-2xl" style={{ color: 'var(--text-soft)' }}>
@@ -97,7 +97,7 @@ export default function AmazonResearchPage() {
                 <ArrowRight size={16} className="text-[#86868b] group-hover:text-[color:var(--hub)] group-hover:translate-x-0.5 transition" />
               </div>
               <div>
-                <h2 className="text-base font-semibold mb-1" style={{ color: 'var(--text)' }}>{t.title}</h2>
+                <h2 className="text-base font-bold mb-1" style={{ color: 'var(--text)' }}>{t.title}</h2>
                 <p className="text-[13px] leading-relaxed" style={{ color: 'var(--text-soft)' }}>{t.desc}</p>
               </div>
             </Link>

@@ -180,7 +180,7 @@ export default function StudioLines({ project, brand, settings, trybeLeft, nameP
   return (
     <section className="rounded-2xl border p-4 space-y-3" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }} aria-label="One recording, the planned videos">
       <div>
-        <p className="text-[15px] font-semibold inline-flex items-center gap-1.5"><Wand2 size={15} style={{ color: ACCENT }} /> One recording, the {plan.length} planned {plan.length === 1 ? 'video' : 'videos'}</p>
+        <p className="text-[15px] font-bold inline-flex items-center gap-1.5"><Wand2 size={15} style={{ color: ACCENT }} /> One recording, the {plan.length} planned {plan.length === 1 ? 'video' : 'videos'}</p>
         <p className="text-[13px]" style={soft}>{talking
           ? 'Film every line of the sheet once, on camera, vertical, in order. Retakes are fine. MVP finds every line and its good takes, measures where each starts and stops on the sound, joins each planned video line by line with your face on the hook, and lays your B-roll where the sheet\u2019s Film notes ask for it.'
           : 'Read every line of the sheet once, in order. Retakes are fine, and the screen can be black. MVP finds every line and its good takes, measures where each starts and stops on the sound, and joins each planned video\u2019s voice line by line, leveled, over your B-roll.'}</p>
@@ -201,10 +201,10 @@ export default function StudioLines({ project, brand, settings, trybeLeft, nameP
           <div className="grid lg:grid-cols-3 gap-2">
             {kinds.map(([k, title]) => (
               <div key={k} className="rounded-xl border p-2.5 space-y-1" style={{ borderColor: 'var(--border)' }}>
-                <p className="text-[12px] font-semibold " style={{ ...soft }}>{title}</p>
+                <p className="text-[12px] font-bold " style={{ ...soft }}>{title}</p>
                 {table.lines.filter((l) => l.kind === k).map((l) => (
                   <div key={l.id} className="text-[13px]">
-                    <span className="font-semibold" style={{ color: l.takes.length ? ACCENT : RED }}>{l.id}</span>{' '}
+                    <span className="font-bold" style={{ color: l.takes.length ? ACCENT : RED }}>{l.id}</span>{' '}
                     {l.takes.length
                       ? <span>{l.takes.length > 1 ? `${l.takes.length} takes` : '1 take'}{l.takes.some((t) => t.edges !== 'waveform') ? ', edges from the words' : ''}{l.differs ? <span style={{ color: AMBER }}>, said: &ldquo;{l.takes[l.pick].said}&rdquo;</span> : ''}</span>
                       : <span style={{ color: RED }}>not heard</span>}
@@ -230,7 +230,7 @@ export default function StudioLines({ project, brand, settings, trybeLeft, nameP
                 {catalog.clips.map((c) => (
                   <li key={c.path} className="text-[13px] rounded-lg p-2" style={{ background: 'rgb(var(--brand-rgb) / 0.05)' }}>
                     <div className="flex items-start gap-2">
-                      <span className="font-semibold" style={{ color: ACCENT }}>R{c.n}</span>
+                      <span className="font-bold" style={{ color: ACCENT }}>R{c.n}</span>
                       <span className="flex-1"><b>{c.name}</b> <span style={soft}>{c.seconds}s{c.looked ? `, looked at in ${c.looked} stills` : ', not looked at yet'}{c.shaky.length ? `, camera moves at ${c.shaky.map(([a, b]) => `${a} to ${b}s`).join(', ')}` : ''}</span></span>
                       <button onClick={() => void removeClip(c.path)} disabled={!!busy} aria-label={`Remove ${c.name}`}><X size={13} /></button>
                     </div>

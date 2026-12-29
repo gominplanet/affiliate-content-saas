@@ -56,7 +56,7 @@ export default function StepCard({
         className="w-full flex items-center gap-3 px-4 py-3.5 text-left"
       >
         <span
-          className="shrink-0 inline-flex items-center justify-center rounded-full text-[12px] font-semibold"
+          className="shrink-0 inline-flex items-center justify-center rounded-full text-[12px] font-bold"
           style={{
             width: 26, height: 26,
             background: done ? accent : current ? accent : 'var(--surface-hover)',

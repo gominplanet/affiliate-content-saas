@@ -204,7 +204,7 @@ export default function AmazonThumbnailsPage() {
               Make videos · Thumbnails
             </span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight mb-2" style={{ color: 'var(--text)' }}>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight mb-2" style={{ color: 'var(--text)' }}>
             MVP Art Director
           </h1>
           <p className="text-sm max-w-2xl" style={{ color: 'var(--text-soft)' }}>
@@ -371,7 +371,7 @@ export default function AmazonThumbnailsPage() {
           onClick={generate}
           disabled={busy}
           className={teal
-            ? 'flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-[color:var(--accent)] hover:bg-[rgb(var(--brand-strong-rgb))] text-white font-semibold text-[15px] transition disabled:opacity-60'
+            ? 'flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-[color:var(--accent)] hover:bg-[rgb(var(--brand-strong-rgb))] text-white font-extrabold text-[15px] transition disabled:opacity-60'
             : 'flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[color:var(--hub)] hover:bg-[color:var(--hub-strong)] text-white font-semibold text-sm transition disabled:opacity-60'}
         >
           {busy ? <><Loader2 size={16} className="animate-spin" /> {status || 'Working…'}</> : <><Wand2 size={16} /> Generate thumbnail</>}

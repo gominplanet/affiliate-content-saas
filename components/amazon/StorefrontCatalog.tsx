@@ -147,7 +147,7 @@ export default function StorefrontCatalog() {
       <div className="px-4 sm:px-5 py-4 border-b" style={{ borderColor: 'var(--border)' }}>
         <div className="flex items-center gap-2 mb-1">
           <Store size={16} style={{ color: ACCENT }} />
-          <p className="font-semibold text-[14px]" style={{ color: 'var(--text)' }}>Your full storefront</p>
+          <p className="font-bold text-[14px]" style={{ color: 'var(--text)' }}>Your full storefront</p>
           {data?.hasData && (
             <span className="text-[12px]" style={{ color: 'var(--text-soft)' }}>
               {int(data.total ?? 0)} products{typeof data.withEarnings === 'number' ? `, ${int(data.withEarnings)} earning` : ''}{typeof data.withVideo === 'number' ? `, ${int(data.withVideo)} with video` : ''}

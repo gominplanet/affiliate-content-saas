@@ -109,7 +109,7 @@ export default function TutorialsPage() {
           </p>
         </div>
         <span
-          className="inline-flex items-center justify-center gap-2 self-start sm:self-center px-5 py-2.5 rounded-xl text-[13px] font-semibold text-white flex-shrink-0 whitespace-nowrap"
+          className="inline-flex items-center justify-center gap-2 self-start sm:self-center px-5 py-2.5 rounded-xl text-[13px] font-bold text-white flex-shrink-0 whitespace-nowrap"
           style={{ background: '#FF0000' }}
         >
           <Youtube size={16} /> Subscribe
@@ -135,7 +135,7 @@ export default function TutorialsPage() {
         </div>
         <div className="p-5 sm:p-6 flex flex-col gap-2 justify-center min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full" style={{ background: 'rgba(220,38,38,0.12)', color: '#DC2626' }}>Latest video</span>
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: 'rgba(220,38,38,0.12)', color: '#DC2626' }}>Latest video</span>
             <span className="text-[11px] font-semibold" style={{ color: 'var(--text-soft)' }}>{LATEST_VIDEO.kind}, {new Date(LATEST_VIDEO.published).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}</span>
           </div>
           <h2 className="text-[18px] font-semibold leading-snug" style={{ color: 'var(--text)', textWrap: 'balance' }}>{LATEST_VIDEO.title}</h2>
@@ -204,7 +204,7 @@ export default function TutorialsPage() {
             {/* Meta */}
             <div className="px-4 py-3 flex flex-col gap-1">
               <span
-                className="text-[9px] font-semibold "
+                className="text-[9px] font-bold "
                 style={{ color: t.accent }}
               >
                 {t.category}

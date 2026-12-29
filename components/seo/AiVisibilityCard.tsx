@@ -58,7 +58,7 @@ export default function AiVisibilityCard() {
               <Bot size={17} style={{ color: allGood ? '#059669' : '#d97706' }} />
             </div>
             <div>
-              <p className="text-[14px] font-semibold" style={{ color: 'var(--text)' }}>AI search visibility</p>
+              <p className="text-[14px] font-bold" style={{ color: 'var(--text)' }}>AI search visibility</p>
               <p className="text-[13px] mt-0.5 leading-relaxed" style={{ color: 'var(--text-soft)' }}>
                 {allGood
                   ? 'ChatGPT, Perplexity, Google and Claude are all allowed to read your blog, so your posts can be quoted when someone asks one of them for a recommendation. Nothing to do here.'

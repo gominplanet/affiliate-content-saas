@@ -925,7 +925,7 @@ export function TikTokDirectModal({
               // scroll back to it. Put the choice RIGHT HERE, above the button,
               // as big tap targets so there's nothing to hunt for.
               <div className="mx-5 mt-3 rounded-xl border-2 border-[#ff0050]/40 bg-[#ff0050]/5 px-4 py-3">
-                <p className="text-[13px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-0.5">One more step. Who can see this video?</p>
+                <p className="text-[13px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] mb-0.5">One more step. Who can see this video?</p>
                 <p className="text-[11px] text-[#86868b] mb-2.5">TikTok requires you to choose. Tap one to turn on the Post button.</p>
                 <div className="flex flex-wrap gap-2">
                   {info.privacyLevelOptions.map(opt => {

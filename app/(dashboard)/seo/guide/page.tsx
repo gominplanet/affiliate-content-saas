@@ -45,7 +45,7 @@ const FAQ: Array<{ q: string; a: string }> = [
   { q: 'Can I pay or do something to make Google index faster?', a: 'No one can force Google. What you control: every post in your sitemap, links between your posts, posts that are clearly better than what Google already has, shares that bring first readers, and links from other sites (earn them; never buy them).' },
 ]
 
-const h2 = 'text-[19px] font-semibold mb-2 scroll-mt-24'
+const h2 = 'text-[19px] font-bold mb-2 scroll-mt-24'
 const p = 'text-[14px] leading-relaxed max-w-[68ch]'
 const box = 'rounded-xl border px-4 py-3.5'
 

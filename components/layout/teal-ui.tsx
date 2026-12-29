@@ -43,8 +43,8 @@ export function TealHeader({ eyebrow, color, tint, title, line, actions, chips, 
     <header className="relative rounded-[22px] border p-6 sm:p-8 mb-5 flex flex-wrap items-center gap-6" style={{ background: 'var(--surface)', borderColor: 'var(--border-2)' }}>
       {guide && <div className="absolute top-4 right-4 z-10">{guide}</div>}
       <div className="flex-[1_1_380px] min-w-0 flex flex-col gap-3">
-        {eyebrow && <p className="text-[13px] font-semibold " style={{ color: color ?? 'var(--text-3)' }}>{eyebrow}</p>}
-        <h1 className="text-[30px] sm:text-[40px] font-semibold leading-[1.06]">{title}</h1>
+        {eyebrow && <p className="text-[13px] font-bold " style={{ color: color ?? 'var(--text-3)' }}>{eyebrow}</p>}
+        <h1 className="text-[30px] sm:text-[40px] font-extrabold leading-[1.06]">{title}</h1>
         {line && <div className="text-[15px] leading-relaxed max-w-[620px]" style={{ color: 'var(--text-2)' }}>{line}</div>}
         {actions && <div className="mt-1 flex flex-wrap items-center gap-2.5">{actions}</div>}
         {chips && <div className="flex flex-wrap items-center gap-2">{chips}</div>}
@@ -81,9 +81,9 @@ export function TealArt({ tint, color, icon, banner }: { tint?: string; color?: 
 }
 
 /** The main button of a page in the new look: round, teal, bold. */
-export const tealMain = 'inline-flex items-center gap-2 rounded-full px-5 py-3 text-[15px] font-semibold text-white transition-colors bg-[color:var(--accent)] hover:bg-[rgb(var(--brand-strong-rgb))] disabled:opacity-60 disabled:cursor-not-allowed'
+export const tealMain = 'inline-flex items-center gap-2 rounded-full px-5 py-3 text-[15px] font-extrabold text-white transition-colors bg-[color:var(--accent)] hover:bg-[rgb(var(--brand-strong-rgb))] disabled:opacity-60 disabled:cursor-not-allowed'
 /** A second button beside it: round, outlined. */
-export const tealLine = 'inline-flex items-center gap-2 rounded-full border-[1.5px] px-5 py-3 text-[15px] font-semibold transition-colors hover:border-[color:var(--accent)] disabled:opacity-60 disabled:cursor-not-allowed'
+export const tealLine = 'inline-flex items-center gap-2 rounded-full border-[1.5px] px-5 py-3 text-[15px] font-bold transition-colors hover:border-[color:var(--accent)] disabled:opacity-60 disabled:cursor-not-allowed'
 export const tealLineStyle = { borderColor: 'var(--border-2)', color: 'var(--text)', background: 'var(--surface)' } as const
 
 /** A small fact under the header buttons. `tone` brand for a count worth a
@@ -93,7 +93,7 @@ export function TealChip({ children, tone = 'plain', title }: { children: ReactN
     : tone === 'good' ? { background: 'var(--earn-bg)', color: 'var(--earn)' }
       : tone === 'bad' ? { background: 'var(--fix-bg)', color: 'var(--fix)' }
         : { background: 'var(--surface-2)', color: 'var(--text-2)' }
-  return <span title={title} className="rounded-full px-3 py-1 text-[13px] font-semibold" style={style}>{children}</span>
+  return <span title={title} className="rounded-full px-3 py-1 text-[13px] font-bold" style={style}>{children}</span>
 }
 
 /** The steps of a job, numbered because they happen in that order. */
@@ -102,8 +102,8 @@ export function TealSteps({ steps, className = 'mb-5' }: { steps: Array<[string,
     <section aria-label="How it works" className={`grid gap-3 ${steps.length === 4 ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-3'} ${className}`}>
       {steps.map(([t, d], i) => (
         <div key={t} className="flex items-start gap-3 rounded-2xl border p-4" style={{ background: 'var(--surface)', borderColor: 'var(--border-2)' }}>
-          <span className="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-white font-semibold" style={{ background: 'var(--accent)', ...sora }}>{i + 1}</span>
-          <span><span className="block font-semibold">{t}</span><span className="block text-[13px]" style={{ color: 'var(--text-3)' }}>{d}</span></span>
+          <span className="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-white font-extrabold" style={{ background: 'var(--accent)', ...sora }}>{i + 1}</span>
+          <span><span className="block font-extrabold">{t}</span><span className="block text-[13px]" style={{ color: 'var(--text-3)' }}>{d}</span></span>
         </div>
       ))}
     </section>
@@ -133,7 +133,7 @@ export function TealTabs<K extends string>({ tabs, value, onChange, label, class
     <div role="tablist" aria-label={label} className={`flex flex-wrap items-center gap-2 ${className}`}>
       {tabs.map((t) => {
         const on = value === t.key
-        const cls = 'inline-flex items-center gap-1.5 rounded-full border-[1.5px] px-4 py-2 text-[14px] font-semibold transition-colors hover:border-[color:var(--accent)] whitespace-nowrap'
+        const cls = 'inline-flex items-center gap-1.5 rounded-full border-[1.5px] px-4 py-2 text-[14px] font-bold transition-colors hover:border-[color:var(--accent)] whitespace-nowrap'
         const style = on ? { background: 'var(--accent)', borderColor: 'var(--accent)', color: '#fff' } : { borderColor: 'var(--border-2)', background: 'var(--surface)', color: 'var(--text)' }
         const inner = <>{t.icon}{t.label}{typeof t.count === 'number' && <span className="tabular-nums" style={{ opacity: on ? 0.9 : 0.6 }}>{t.count}</span>}</>
         return t.href
@@ -149,7 +149,7 @@ export function TealH2({ children, note, right }: { children: ReactNode; note?: 
   return (
     <div className="flex flex-wrap items-end justify-between gap-2 mb-3">
       <div>
-        <h2 className="text-[20px] font-semibold">{children}</h2>
+        <h2 className="text-[20px] font-extrabold">{children}</h2>
         {note && <p className="text-[13px]" style={{ color: 'var(--text-3)' }}>{note}</p>}
       </div>
       {right}

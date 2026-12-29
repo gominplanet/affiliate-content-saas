@@ -42,7 +42,7 @@ export default function SectionPage() {
   if (!area) {
     return (
       <div className="rounded-2xl border p-6 max-w-xl" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
-        <p className="text-[16px] font-semibold">This part of MVP is not in your menu</p>
+        <p className="text-[16px] font-bold">This part of MVP is not in your menu</p>
         <p className="text-[14px] mt-1" style={{ color: 'var(--text-soft)' }}>The address may be old, or your plan does not include it. <Link href="/dashboard" className="font-semibold underline">Go to your Dashboard</Link>.</p>
       </div>
     )
@@ -56,7 +56,7 @@ export default function SectionPage() {
       <header className="flex items-center gap-3">
         <span className="w-11 h-11 rounded-2xl inline-flex items-center justify-center" style={{ background: area.tint, color: area.color }} aria-hidden="true">{area.icon}</span>
         <div>
-          <h1 className="text-[26px] font-semibold leading-tight">{area.label}</h1>
+          <h1 className="text-[26px] font-extrabold leading-tight">{area.label}</h1>
           <p className="text-[14px]" style={{ color: 'var(--text-soft)' }}>
             {`${area.items.length} tool${area.items.length === 1 ? '' : 's'}${lockedCount ? `, ${lockedCount} of them with Pro` : ''}. Each says what it does; pin the ones you use most to your Dashboard.`}
           </p>
@@ -77,14 +77,14 @@ export default function SectionPage() {
                 <Link href={f.href} className="flex items-start gap-3 px-4 py-4 pr-12 h-full focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[color:var(--accent)]">
                   <span className="shrink-0 w-10 h-10 rounded-xl inline-flex items-center justify-center" style={{ background: area.tint, color: area.color }} aria-hidden="true">{f.icon}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-2 text-[15px] font-semibold" style={{ color: 'var(--text)' }}>
+                    <span className="flex items-center gap-2 text-[15px] font-extrabold" style={{ color: 'var(--text)' }}>
                       {f.label}
-                      {f.locked && <span className="inline-flex items-center gap-1 rounded-md px-1.5 py-[2px] text-[10px] font-semibold " style={{ background: 'var(--surface-bright)', color: 'var(--text-soft)' }}><Lock size={10} aria-hidden="true" />Pro</span>}
-                      {!f.locked && typeof f.badge === 'number' && f.badge > 0 && <span className="rounded-full px-1.5 min-w-[18px] text-center text-[11px] font-semibold text-white" style={{ background: '#E5484D' }}>{f.badge > 99 ? '99+' : f.badge}</span>}
-                      {!f.locked && typeof f.badge === 'string' && f.badge && <span className="rounded-md px-1.5 py-[2px] text-[10px] font-semibold " style={{ background: 'var(--new-bg)', color: 'var(--new-text)' }}>{f.badge}</span>}
+                      {f.locked && <span className="inline-flex items-center gap-1 rounded-md px-1.5 py-[2px] text-[10px] font-bold " style={{ background: 'var(--surface-bright)', color: 'var(--text-soft)' }}><Lock size={10} aria-hidden="true" />Pro</span>}
+                      {!f.locked && typeof f.badge === 'number' && f.badge > 0 && <span className="rounded-full px-1.5 min-w-[18px] text-center text-[11px] font-bold text-white" style={{ background: '#E5484D' }}>{f.badge > 99 ? '99+' : f.badge}</span>}
+                      {!f.locked && typeof f.badge === 'string' && f.badge && <span className="rounded-md px-1.5 py-[2px] text-[10px] font-bold " style={{ background: 'var(--new-bg)', color: 'var(--new-text)' }}>{f.badge}</span>}
                     </span>
                     {line && <span className="block text-[13px] leading-snug mt-1" style={{ color: 'var(--text-faint)' }}>{line}</span>}
-                    <span className="mt-2 inline-flex items-center gap-0.5 text-[13px] font-semibold" style={{ color: area.color }}>{f.locked ? 'Get it with Pro' : 'Open'} <ChevronRight size={13} /></span>
+                    <span className="mt-2 inline-flex items-center gap-0.5 text-[13px] font-bold" style={{ color: area.color }}>{f.locked ? 'Get it with Pro' : 'Open'} <ChevronRight size={13} /></span>
                   </span>
                 </Link>
                 {!f.locked && <button type="button" onClick={() => pin(f)} aria-pressed={on} aria-label={on ? `Unpin ${f.label}` : `Pin ${f.label} to the top of your Dashboard`}

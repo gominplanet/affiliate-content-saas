@@ -540,7 +540,7 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
   if (phase === 'setup' || (phase === 'starting' && !stream.current)) {
     const choice = (on: boolean, pick: () => void, head: string, body: string) => (
       <button type="button" onClick={pick} className="w-full text-left rounded-2xl p-4 border-2 transition-colors" style={{ borderColor: on ? TEAL : 'rgba(255,255,255,.14)', background: on ? 'rgba(45,212,191,.10)' : 'rgba(255,255,255,.04)' }} aria-pressed={on}>
-        <span className="flex items-center gap-2 text-[17px] font-semibold">{on ? <Check size={18} style={{ color: TEAL }} /> : <span className="w-[18px] h-[18px] rounded-full border-2" style={{ borderColor: 'rgba(255,255,255,.4)' }} />} {head}</span>
+        <span className="flex items-center gap-2 text-[17px] font-bold">{on ? <Check size={18} style={{ color: TEAL }} /> : <span className="w-[18px] h-[18px] rounded-full border-2" style={{ borderColor: 'rgba(255,255,255,.4)' }} />} {head}</span>
         <span className="block text-[14px] mt-1 opacity-75">{body}</span>
       </button>
     )
@@ -551,7 +551,7 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
             <button type="button" onClick={close} className={roundBtn} style={{ background: 'rgba(255,255,255,.08)' }} aria-label="Close the teleprompter"><X size={20} /></button>
             <span className="text-[13px] font-semibold opacity-70">Teleprompter</span>
           </div>
-          <h1 className="text-[26px] font-semibold leading-tight mt-5" style={{ textWrap: 'balance', color: '#fff' }}>{title}</h1>
+          <h1 className="text-[26px] font-extrabold leading-tight mt-5" style={{ textWrap: 'balance', color: '#fff' }}>{title}</h1>
           <p className="text-[15px] mt-1 opacity-75 inline-flex items-center gap-1.5">{camera ? <Video size={15} /> : <Mic size={15} />} {subtitle || (camera ? 'Talking to camera' : 'Voiceover')}</p>
           <p className="text-[14px] mt-3 rounded-xl px-3 py-2.5" style={{ background: 'rgba(255,255,255,.06)' }}>
             {scripted
@@ -568,7 +568,7 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
               : 'Hold the phone a hand’s width from your mouth, in a quiet room. Soft things around you (curtains, a closet of clothes) take the echo away.'}
           </p>
           {err && <p className="text-[14px] mt-4 flex items-start gap-1.5" style={{ color: '#FCA5A5' }}><AlertTriangle size={16} className="mt-0.5 shrink-0" /> {err}</p>}
-          <button type="button" onClick={() => void open()} disabled={phase === 'starting'} className="mt-5 w-full rounded-2xl min-h-[58px] text-[18px] font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-60" style={{ background: RED, color: '#fff' }}>
+          <button type="button" onClick={() => void open()} disabled={phase === 'starting'} className="mt-5 w-full rounded-2xl min-h-[58px] text-[18px] font-extrabold inline-flex items-center justify-center gap-2 disabled:opacity-60" style={{ background: RED, color: '#fff' }}>
             {phase === 'starting' ? <Loader2 size={20} className="animate-spin" /> : camera ? <Video size={20} /> : <Mic size={20} />}
             {phase === 'starting' ? (camera ? 'Allow the camera and microphone' : 'Allow the microphone') : camera ? 'Open the camera' : 'Turn on the microphone'}
           </button>
@@ -584,7 +584,7 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
         const on = p.label === current, done = keptSet.has(p.label)
         return (
           <button key={p.label} role="listitem" type="button" disabled={recording || phase === 'countdown' || busy} onClick={() => { setCurrent(p.label); setTake(null); setPhase('ready') }}
-            className="shrink-0 rounded-full px-3 min-h-[36px] text-[13px] font-semibold inline-flex items-center gap-1 border" aria-current={on ? 'step' : undefined}
+            className="shrink-0 rounded-full px-3 min-h-[36px] text-[13px] font-bold inline-flex items-center gap-1 border" aria-current={on ? 'step' : undefined}
             style={{ borderColor: on ? '#fff' : 'rgba(255,255,255,.18)', background: done ? 'rgba(45,212,191,.22)' : on ? 'rgba(255,255,255,.14)' : 'rgba(0,0,0,.35)', color: '#fff' }}>
             {done && <Check size={14} style={{ color: TEAL }} />} {p.label}
           </button>
@@ -616,7 +616,7 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
         <div ref={content} className={camera ? '' : 'max-w-3xl mx-auto'}>
           {shown.map((p, i) => (
             <div key={p.label} className="pb-[1.2em]">
-              {(!oneByOne || p.cue) && <p className="text-[13px] font-semibold mb-1.5" style={{ color: TEAL, lineHeight: 1.2 }}>{p.title}{p.cue ? ' · say it your way' : ''}</p>}
+              {(!oneByOne || p.cue) && <p className="text-[13px] font-bold mb-1.5" style={{ color: TEAL, lineHeight: 1.2 }}>{p.title}{p.cue ? ' · say it your way' : ''}</p>}
               {p.text.split('\n').map((line, j) => <p key={j} className={`font-semibold ${p.cue ? 'opacity-80 italic' : ''}`} style={{ textWrap: 'pretty', marginTop: j ? '0.45em' : 0 }}>{line}</p>)}
               {!oneByOne && i < shown.length - 1 && <p className="text-[14px] font-semibold mt-[0.9em] opacity-50" style={{ lineHeight: 1.2 }}>Breathe. Next: {shown[i + 1].title}</p>}
             </div>
@@ -630,7 +630,7 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
   const speed = (
     <div className="inline-flex shrink-0 items-center rounded-full p-1" style={glass}>
       <button type="button" onClick={() => set({ wpm: settings.wpm - WPM_STEP })} className="w-8 h-9 rounded-full inline-flex items-center justify-center" aria-label="Slower"><Minus size={16} /></button>
-      <span className="text-[13px] font-semibold tabular-nums w-[46px] text-center leading-tight">{settings.wpm}<span className="block text-[10px] font-semibold opacity-70">words/min</span></span>
+      <span className="text-[13px] font-bold tabular-nums w-[46px] text-center leading-tight">{settings.wpm}<span className="block text-[10px] font-semibold opacity-70">words/min</span></span>
       <button type="button" onClick={() => set({ wpm: settings.wpm + WPM_STEP })} className="w-8 h-9 rounded-full inline-flex items-center justify-center" aria-label="Faster"><Plus size={16} /></button>
     </div>
   )
@@ -641,7 +641,7 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
   const unusable = wide || stopsEarly
   const review = take && (phase === 'review') && (
     <div className="rounded-2xl p-3.5 grid gap-2.5" style={{ background: 'rgba(11,18,18,.92)', border: '1px solid rgba(255,255,255,.12)' }}>
-      <p className="text-[14px] font-semibold">{take.title ?? 'Every part'} · {clockWords(take.seconds)}</p>
+      <p className="text-[14px] font-bold">{take.title ?? 'Every part'} · {clockWords(take.seconds)}</p>
       {camera && !wide && cutWords(src?.w ?? null, src?.h ?? null) && <p className="text-[13px] rounded-xl px-3 py-2" style={{ background: 'rgba(255,255,255,.08)' }}>{cutWords(src?.w ?? null, src?.h ?? null)}</p>}
       {wide && <p className="text-[13px] font-semibold rounded-xl px-3 py-2 flex items-start gap-1.5" style={{ background: 'rgba(180,83,9,.85)' }}><AlertTriangle size={15} className="mt-0.5 shrink-0" /> This take came out sideways ({take.width} by {take.height}). The Video Builder takes upright video only, so it cannot be used. Hold the phone upright and take it again.</p>}
       {stopsEarly && <p className="text-[13px] font-semibold rounded-xl px-3 py-2 flex items-start gap-1.5" style={{ background: 'rgba(185,28,28,.9)' }}><AlertTriangle size={15} className="mt-0.5 shrink-0" /> {pictureStopsWords(take.pictureEnd as number, take.seconds)}</p>}
@@ -650,15 +650,15 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
         : <audio src={take.url} controls className="w-full" />}
       {take.label ? (
         <div className="grid grid-cols-2 gap-2">
-          <button type="button" onClick={retake} className="rounded-xl min-h-[50px] text-[16px] font-semibold inline-flex items-center justify-center gap-1.5 border" style={{ borderColor: 'rgba(255,255,255,.25)' }}><RotateCcw size={17} /> Take again</button>
-          <button type="button" onClick={keepTake} disabled={unusable} className="rounded-xl min-h-[50px] text-[16px] font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-40" style={{ background: TEAL, color: INK }}><Check size={18} /> Keep {take.label}</button>
+          <button type="button" onClick={retake} className="rounded-xl min-h-[50px] text-[16px] font-bold inline-flex items-center justify-center gap-1.5 border" style={{ borderColor: 'rgba(255,255,255,.25)' }}><RotateCcw size={17} /> Take again</button>
+          <button type="button" onClick={keepTake} disabled={unusable} className="rounded-xl min-h-[50px] text-[16px] font-extrabold inline-flex items-center justify-center gap-1.5 disabled:opacity-40" style={{ background: TEAL, color: INK }}><Check size={18} /> Keep {take.label}</button>
         </div>
       ) : (
         <>
-          <button type="button" onClick={handAll} disabled={unusable} className="rounded-xl min-h-[52px] text-[17px] font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-40" style={{ background: TEAL, color: INK }}>{keep ? <><Download size={18} /> Save to this device</> : <><Send size={18} /> Send to MVP</>}</button>
+          <button type="button" onClick={handAll} disabled={unusable} className="rounded-xl min-h-[52px] text-[17px] font-extrabold inline-flex items-center justify-center gap-1.5 disabled:opacity-40" style={{ background: TEAL, color: INK }}>{keep ? <><Download size={18} /> Save to this device</> : <><Send size={18} /> Send to MVP</>}</button>
           <div className={keep ? 'grid' : 'grid grid-cols-2 gap-2'}>
-            <button type="button" onClick={retake} className="rounded-xl min-h-[46px] text-[15px] font-semibold inline-flex items-center justify-center gap-1.5 border" style={{ borderColor: 'rgba(255,255,255,.25)' }}><RotateCcw size={16} /> Record again</button>
-            {!keep && <a href={take.url} download={take.file.name} className="rounded-xl min-h-[46px] text-[15px] font-semibold inline-flex items-center justify-center gap-1.5 border" style={{ borderColor: 'rgba(255,255,255,.25)' }}><Download size={16} /> Keep a copy</a>}
+            <button type="button" onClick={retake} className="rounded-xl min-h-[46px] text-[15px] font-bold inline-flex items-center justify-center gap-1.5 border" style={{ borderColor: 'rgba(255,255,255,.25)' }}><RotateCcw size={16} /> Record again</button>
+            {!keep && <a href={take.url} download={take.file.name} className="rounded-xl min-h-[46px] text-[15px] font-bold inline-flex items-center justify-center gap-1.5 border" style={{ borderColor: 'rgba(255,255,255,.25)' }}><Download size={16} /> Keep a copy</a>}
           </div>
         </>
       )}
@@ -677,7 +677,7 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
         <>
           {chips}
           {oneByOne && kept.size > 0 && phase === 'ready' && (
-            <button type="button" onClick={() => void sendParts()} className="rounded-xl min-h-[48px] text-[16px] font-semibold inline-flex items-center justify-center gap-1.5" style={allKept ? { background: TEAL, color: INK } : { ...glass, border: `1px solid ${TEAL}`, color: '#fff' }}>
+            <button type="button" onClick={() => void sendParts()} className="rounded-xl min-h-[48px] text-[16px] font-extrabold inline-flex items-center justify-center gap-1.5" style={allKept ? { background: TEAL, color: INK } : { ...glass, border: `1px solid ${TEAL}`, color: '#fff' }}>
               {keep ? <Download size={17} /> : <Send size={17} />} {keep ? `Save ${allKept ? 'all ' : ''}${kept.size} part${kept.size === 1 ? '' : 's'} to this device` : allKept ? `Send all ${kept.size} parts to MVP` : `Send ${kept.size} part${kept.size === 1 ? '' : 's'} to MVP`}
             </button>
           )}
@@ -687,8 +687,8 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
               ? <button type="button" onClick={stop} disabled={phase === 'countdown'} className="shrink-0 w-[78px] h-[78px] rounded-full inline-flex items-center justify-center border-4 disabled:opacity-60" style={{ borderColor: '#fff', background: RED }} aria-label="Stop recording"><Square size={28} fill="#fff" /></button>
               : <button type="button" onClick={start} disabled={busy || (oneByOne && !part)} className="shrink-0 w-[78px] h-[78px] rounded-full inline-flex items-center justify-center border-4 disabled:opacity-50" style={{ borderColor: '#fff', background: 'transparent' }} aria-label={oneByOne && part ? `Record ${part.title}` : 'Record every part'}><span className="w-[60px] h-[60px] rounded-full" style={{ background: RED }} /></button>}
             {recording || phase === 'countdown'
-              ? <button type="button" onClick={restart} className="shrink-0 rounded-full px-3 min-h-[44px] min-w-[44px] text-[14px] font-semibold inline-flex items-center justify-center gap-1.5" style={glass} aria-label="Restart the take"><RotateCcw size={16} /> <span className="max-[369px]:hidden">Restart</span></button>
-              : <button type="button" onClick={() => { setRehearsing((r) => !r); setPaused(false); if (!rehearsing) offset.current = 0 }} className="shrink-0 rounded-full px-3 min-h-[44px] min-w-[44px] text-[14px] font-semibold inline-flex items-center justify-center gap-1.5" style={glass} aria-pressed={rehearsing} aria-label={rehearsing ? 'Stop practising' : 'Practise without recording'}>{rehearsing ? <Pause size={16} /> : <Play size={16} />} <span className="max-[369px]:hidden">{rehearsing ? 'Stop' : 'Practise'}</span></button>}
+              ? <button type="button" onClick={restart} className="shrink-0 rounded-full px-3 min-h-[44px] min-w-[44px] text-[14px] font-bold inline-flex items-center justify-center gap-1.5" style={glass} aria-label="Restart the take"><RotateCcw size={16} /> <span className="max-[369px]:hidden">Restart</span></button>
+              : <button type="button" onClick={() => { setRehearsing((r) => !r); setPaused(false); if (!rehearsing) offset.current = 0 }} className="shrink-0 rounded-full px-3 min-h-[44px] min-w-[44px] text-[14px] font-bold inline-flex items-center justify-center gap-1.5" style={glass} aria-pressed={rehearsing} aria-label={rehearsing ? 'Stop practising' : 'Practise without recording'}>{rehearsing ? <Pause size={16} /> : <Play size={16} />} <span className="max-[369px]:hidden">{rehearsing ? 'Stop' : 'Practise'}</span></button>}
           </div>
           {!recording && phase === 'ready' && <p className="text-[13px] text-center opacity-70">{oneByOne && part ? `${part.title}: ${lengthWords(readSeconds(part.words, settings.wpm))}` : `Every part: ${lengthWords(readSeconds(words, settings.wpm))}`} at {settings.wpm} words a minute. Tap the text to pause it, drag it to move it.</p>}
         </>
@@ -700,11 +700,11 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
     <div className="flex items-center gap-2 px-3" style={{ paddingTop: 'max(10px, env(safe-area-inset-top))' }}>
       <button type="button" onClick={close} className={roundBtn} style={glass} aria-label="Close the teleprompter"><X size={20} /></button>
       <div className="min-w-0 flex-1">
-        <p className="text-[14px] font-semibold truncate">{title}</p>
+        <p className="text-[14px] font-bold truncate">{title}</p>
         <p className="text-[12px] opacity-75 truncate">{oneByOne ? (part ? `${part.title} · ${keptWords(parts, keptSet)}` : keptWords(parts, keptSet)) : 'All in one go'}</p>
       </div>
-      {recording && <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[14px] font-semibold tabular-nums" style={{ background: RED }}><span className="w-2 h-2 rounded-full bg-white animate-pulse" /> {clockWords(seconds)}</span>}
-      {recording && paused && <span className="rounded-full px-2.5 py-1 text-[13px] font-semibold" style={glass}>Paused</span>}
+      {recording && <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[14px] font-bold tabular-nums" style={{ background: RED }}><span className="w-2 h-2 rounded-full bg-white animate-pulse" /> {clockWords(seconds)}</span>}
+      {recording && paused && <span className="rounded-full px-2.5 py-1 text-[13px] font-bold" style={glass}>Paused</span>}
       {camera && !recording && <button type="button" onClick={() => { const f = facing === 'user' ? 'environment' : 'user'; setFacing(f); void open(f) }} disabled={busy} className={roundBtn} style={glass} aria-label="Switch camera"><SwitchCamera size={19} /></button>}
       <button type="button" onClick={() => setShowSettings(true)} disabled={recording} className={roundBtn} style={glass} aria-label="Teleprompter settings"><Settings2 size={19} /></button>
     </div>
@@ -717,17 +717,17 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
   const sheet = showSettings && (
     <div className="fixed inset-0 z-[1110] flex items-end sm:items-center justify-center" style={{ background: 'rgba(0,0,0,.55)' }} onClick={() => setShowSettings(false)}>
       <div className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 grid gap-4" style={{ background: '#121B1B', color: '#fff', paddingBottom: 'max(20px, env(safe-area-inset-bottom))' }} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Teleprompter settings">
-        <div className="flex items-center justify-between"><p className="text-[18px] font-semibold">Teleprompter</p><button type="button" onClick={() => setShowSettings(false)} className={roundBtn} style={{ background: 'rgba(255,255,255,.08)' }} aria-label="Close settings"><X size={18} /></button></div>
+        <div className="flex items-center justify-between"><p className="text-[18px] font-extrabold">Teleprompter</p><button type="button" onClick={() => setShowSettings(false)} className={roundBtn} style={{ background: 'rgba(255,255,255,.08)' }} aria-label="Close settings"><X size={18} /></button></div>
         <label className="grid gap-1.5">
-          <span className="text-[14px] font-semibold">Pace: {paceWords(settings.wpm)}</span>
+          <span className="text-[14px] font-bold">Pace: {paceWords(settings.wpm)}</span>
           <input type="range" min={WPM_MIN} max={WPM_MAX} step={5} value={settings.wpm} onChange={(e) => set({ wpm: Number(e.target.value) })} className="w-full" style={{ accentColor: TEAL }} />
           <span className="text-[13px] opacity-70">Most people speak at 130 to 160 on camera. The text moves at this pace while you record; tap it to pause.</span>
         </label>
         <div className="grid gap-1.5">
-          <span className="text-[14px] font-semibold">Text size</span>
+          <span className="text-[14px] font-bold">Text size</span>
           <div className="grid grid-cols-4 gap-1.5">
             {(['s', 'm', 'l', 'xl'] as TextSize[]).map((sz) => (
-              <button key={sz} type="button" onClick={() => set({ size: sz })} className="rounded-xl min-h-[44px] font-semibold border" style={{ fontSize: 11 + ['s', 'm', 'l', 'xl'].indexOf(sz) * 3, borderColor: settings.size === sz ? TEAL : 'rgba(255,255,255,.18)', background: settings.size === sz ? 'rgba(45,212,191,.15)' : 'transparent' }} aria-pressed={settings.size === sz}>Aa</button>
+              <button key={sz} type="button" onClick={() => set({ size: sz })} className="rounded-xl min-h-[44px] font-bold border" style={{ fontSize: 11 + ['s', 'm', 'l', 'xl'].indexOf(sz) * 3, borderColor: settings.size === sz ? TEAL : 'rgba(255,255,255,.18)', background: settings.size === sz ? 'rgba(45,212,191,.15)' : 'transparent' }} aria-pressed={settings.size === sz}>Aa</button>
             ))}
           </div>
         </div>
@@ -738,13 +738,13 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
           ['noiseCut', 'Reduce background noise', 'Only in a noisy room. Off gives the cleanest voice: the phone\u2019s noise cutting can make it sound choppy.'],
         ] as Array<[keyof PromptSettings, string, string]>).map(([k, label, hint]) => (
           <label key={k} className="flex items-center gap-3 cursor-pointer">
-            <span className="flex-1"><span className="block text-[14px] font-semibold">{label}</span><span className="block text-[13px] opacity-70">{hint}</span></span>
+            <span className="flex-1"><span className="block text-[14px] font-bold">{label}</span><span className="block text-[13px] opacity-70">{hint}</span></span>
             <input type="checkbox" checked={!!settings[k]} onChange={(e) => { set({ [k]: e.target.checked } as Partial<PromptSettings>); if (k === 'noiseCut' && phase === 'ready') void open(facing, micId, e.target.checked) }} className="w-5 h-5" style={{ accentColor: TEAL }} />
           </label>
         ))}
         {mics.length > 1 && (
           <label className="grid gap-1.5">
-            <span className="text-[14px] font-semibold">Microphone</span>
+            <span className="text-[14px] font-bold">Microphone</span>
             <select value={micId} onChange={(e) => { setMicId(e.target.value); void open(facing, e.target.value) }} className="rounded-xl px-3 min-h-[44px] text-[14px]" style={{ background: 'rgba(255,255,255,.08)', color: '#fff' }}>
               <option value="">The default microphone</option>
               {mics.map((m, i) => <option key={m.deviceId} value={m.deviceId}>{m.label || `Microphone ${i + 1}`}</option>)}
@@ -757,7 +757,7 @@ function Studio({ title, subtitle, parts: firstParts, camera, onAll, onParts, on
 
   const countdownView = phase === 'countdown' && (
     <div className="absolute inset-0 flex items-center justify-center pointer-events-none" aria-live="assertive">
-      <span key={count} className="text-[140px] font-semibold tabular-nums" style={{ textShadow: '0 4px 30px rgba(0,0,0,.6)', animation: 'mvp-count 1s ease-out' }}>{count}</span>
+      <span key={count} className="text-[140px] font-black tabular-nums" style={{ textShadow: '0 4px 30px rgba(0,0,0,.6)', animation: 'mvp-count 1s ease-out' }}>{count}</span>
       <style>{'@keyframes mvp-count{from{transform:scale(1.4);opacity:0}25%{opacity:1}to{transform:scale(1);opacity:.85}}@media (prefers-reduced-motion: reduce){@keyframes mvp-count{from{opacity:1}to{opacity:1}}}'}</style>
     </div>
   )

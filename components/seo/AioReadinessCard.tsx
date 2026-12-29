@@ -50,7 +50,7 @@ export default function AioReadinessCard() {
       <div className="rounded-2xl border p-4 mb-5 flex items-start gap-2.5" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
         <div className="w-8 h-8 rounded-lg grid place-items-center flex-shrink-0" style={{ background: 'rgb(var(--brand-rgb) / 0.12)' }}><Bot size={17} style={{ color: AIO }} /></div>
         <div>
-          <p className="text-[14px] font-semibold" style={{ color: 'var(--text)' }}>AI-answer readiness</p>
+          <p className="text-[14px] font-bold" style={{ color: 'var(--text)' }}>AI-answer readiness</p>
           <p className="text-[13px] mt-0.5" style={{ color: 'var(--text-soft)' }}>{data?.failed
             ? `The scores did not load: ${data.failed}. Reload the page to try again.`
             : 'Your next generated post gets an AIO score here: how likely ChatGPT, Perplexity, and Google AI Overviews are to quote it.'}</p>
@@ -66,11 +66,11 @@ export default function AioReadinessCard() {
     <div className="rounded-2xl border mb-5 overflow-hidden" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
       <button onClick={() => setOpen(o => !o)} className="w-full px-4 sm:px-5 py-4 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl grid place-items-center flex-shrink-0 font-semibold text-[17px]" style={{ background: `${scoreColor(avgScore)}1a`, color: scoreColor(avgScore) }}>
+          <div className="w-11 h-11 rounded-xl grid place-items-center flex-shrink-0 font-bold text-[17px]" style={{ background: `${scoreColor(avgScore)}1a`, color: scoreColor(avgScore) }}>
             {avgScore}
           </div>
           <div className="text-left">
-            <p className="text-[14px] font-semibold" style={{ color: 'var(--text)' }}>How quotable your posts are</p>
+            <p className="text-[14px] font-bold" style={{ color: 'var(--text)' }}>How quotable your posts are</p>
             <p className="text-[12px]" style={{ color: 'var(--text-soft)' }}>
               {avgScore} out of 100, across your {scored} scored post{scored === 1 ? '' : 's'}. {reading(avgScore)}
             </p>
@@ -113,7 +113,7 @@ export default function AioReadinessCard() {
               <div className="rounded-lg border divide-y" style={{ borderColor: 'var(--border-2, var(--border))' }}>
                 {worst.map(w => (
                   <div key={w.id} className="flex items-center gap-2.5 px-3 py-2">
-                    <span className="text-[11px] font-semibold rounded-md px-1.5 py-0.5 flex-shrink-0" style={{ background: `${scoreColor(w.score)}1a`, color: scoreColor(w.score) }}>{w.score}</span>
+                    <span className="text-[11px] font-bold rounded-md px-1.5 py-0.5 flex-shrink-0" style={{ background: `${scoreColor(w.score)}1a`, color: scoreColor(w.score) }}>{w.score}</span>
                     <span className="text-[13px] flex-1 min-w-0 truncate" style={{ color: 'var(--text)' }}>{w.title || 'Untitled post'}</span>
                     {w.url && <a href={w.url} target="_blank" rel="noopener noreferrer" className="flex-shrink-0" style={{ color: 'var(--text-faint)' }} title="View post"><ExternalLink size={13} /></a>}
                   </div>

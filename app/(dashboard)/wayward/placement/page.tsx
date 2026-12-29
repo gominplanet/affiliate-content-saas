@@ -170,7 +170,7 @@ export default function PlacementBuilderPage() {
       <Link href="/wayward" className="inline-flex items-center gap-1 text-[12px] text-[#86868b] hover:underline mb-3"><ArrowLeft size={13} /> MVP x Wayward</Link>
       <div className="flex items-center gap-2 mb-1">
         <ClipboardList size={20} style={{ color: PURPLE }} />
-        <h1 className="text-xl font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Placement Offer Builder</h1>
+        <h1 className="text-xl font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">Placement Offer Builder</h1>
       </div>
       <p className="text-sm text-[#6e6e73] dark:text-[#a1a1a6] mb-4">
         Answer a few tick-box questions and MVP writes your whole Wayward &quot;Post a placement&quot; listing for you. Wayward has no API to post it, so you copy each finished field into their form.
@@ -186,7 +186,7 @@ export default function PlacementBuilderPage() {
             ['3', 'You accept & publish', 'Approve the ones you like, add the link, publish. You’re paid per inclusion through Wayward.'],
           ].map(([n, t, d]) => (
             <li key={n} className="rounded-lg border border-black/5 dark:border-white/10 p-3 bg-white/60 dark:bg-white/[0.03]">
-              <span className="inline-flex h-5 w-5 items-center justify-center rounded-full text-white text-[11px] font-semibold mb-1" style={{ backgroundColor: PURPLE }}>{n}</span>
+              <span className="inline-flex h-5 w-5 items-center justify-center rounded-full text-white text-[11px] font-bold mb-1" style={{ backgroundColor: PURPLE }}>{n}</span>
               <p className="font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">{t}</p>
               <p className="text-[#86868b] mt-0.5 leading-snug">{d}</p>
             </li>
@@ -305,7 +305,7 @@ export default function PlacementBuilderPage() {
       {result && (
         <div id="placement-result" className="flex flex-col gap-3 mt-8">
           <div className="flex items-center gap-2">
-            <h2 className="text-lg font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Copy these into Wayward</h2>
+            <h2 className="text-lg font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">Copy these into Wayward</h2>
           </div>
           <p className="text-[12px] text-[#86868b] -mt-1">Open Wayward → Sponsorship Offers → Post a placement, then paste each field below into the matching step.</p>
 
@@ -325,7 +325,7 @@ export default function PlacementBuilderPage() {
                 </button>
               )}
             </div>
-            {result.suggestedRate != null && <p className="text-2xl font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mt-1">${result.suggestedRate.toLocaleString()} <span className="text-[12px] font-normal text-[#86868b]">per inclusion</span></p>}
+            {result.suggestedRate != null && <p className="text-2xl font-bold text-[#1d1d1f] dark:text-[#f5f5f7] mt-1">${result.suggestedRate.toLocaleString()} <span className="text-[12px] font-normal text-[#86868b]">per inclusion</span></p>}
             {result.rateRationale && <p className="text-[12px] text-[#86868b] mt-1">{result.rateRationale}</p>}
             <p className="text-[12px] text-[#86868b] mt-2">Ends on: <strong className="text-[#1d1d1f] dark:text-[#f5f5f7]">{result.endsOn}</strong></p>
           </div>

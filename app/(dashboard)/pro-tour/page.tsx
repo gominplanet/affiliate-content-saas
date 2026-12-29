@@ -29,7 +29,7 @@ export default function ProTourPage() {
               Capabilities tour
             </span>
           </div>
-          <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight mb-4" style={{ color: 'var(--text)' }}>
+          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight mb-4" style={{ color: 'var(--text)' }}>
             Everything Pro unlocks on MVP Affiliate today
           </h1>
           <p className="text-[15px] leading-relaxed max-w-3xl" style={{ color: 'var(--text-soft)' }}>

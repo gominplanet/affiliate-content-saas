@@ -151,7 +151,7 @@ export default function ScheduledQueue() {
 
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="text-[10px] font-semibold " style={{ color: p.color }}>{p.name}</span>
+                    <span className="text-[10px] font-bold " style={{ color: p.color }}>{p.name}</span>
                     <span className="inline-flex items-center gap-1 text-[12px] font-semibold" style={{ color: o.color }}>
                       {o.icon} {o.label}
                     </span>

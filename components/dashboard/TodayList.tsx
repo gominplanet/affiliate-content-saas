@@ -79,7 +79,7 @@ export default function TodayList() {
         <ul>
           {shown.map((it, i) => (
             <li key={`${it.kind}-${i}`} className="flex items-start gap-3 px-5 py-3 border-b last:border-b-0" style={{ borderColor: 'var(--border)' }}>
-              <span className="mt-0.5 flex-shrink-0 text-[10px] font-semibold rounded px-1.5 py-0.5"
+              <span className="mt-0.5 flex-shrink-0 text-[10px] font-bold rounded px-1.5 py-0.5"
                 style={{ color: TONE[it.tone].color, background: `${TONE[it.tone].color}1a` }}>{TONE[it.tone].label}</span>
               <div className="flex-1 min-w-0">
                 <p className="text-[13px] font-semibold leading-snug" style={{ color: 'var(--text)' }}>{it.title}</p>

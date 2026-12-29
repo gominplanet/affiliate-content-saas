@@ -382,7 +382,7 @@ function ProductCard({ p, canAct, saved, onToggleSave, onDeepDive }: {
         <BarChart3 size={10} /> Data
       </button>
       {p.mvpApproved && (
-        <span className="absolute top-2 left-2 z-10 inline-flex items-center gap-1 text-[10px] font-semibold rounded-full px-2 py-1 text-white" style={{ background: 'var(--accent)' }}>
+        <span className="absolute top-2 left-2 z-10 inline-flex items-center gap-1 text-[10px] font-bold rounded-full px-2 py-1 text-white" style={{ background: 'var(--accent)' }}>
           <Sparkles size={10} /> MVP pick
         </span>
       )}
