@@ -124,7 +124,7 @@ export default function PlanCancelCard({ onPlan }: { onPlan?: (hasPlan: boolean)
     if (preview) { setErr(null); return }
     setPortalBusy(true)
     try {
-      const r = await fetch('/api/stripe/portal', { method: 'POST', signal: AbortSignal.timeout(20_000) })
+      const r = await fetch('/api/stripe/portal', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cancelInMvp: true }), signal: AbortSignal.timeout(20_000) })
       const d = await r.json().catch(() => ({} as { url?: string; error?: string }))
       if (d.url) { window.location.href = d.url; return }
       setLoadError(d.error || 'The billing portal did not open. Try again.')
