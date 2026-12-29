@@ -6,7 +6,7 @@
  * the page sells the workflow, not a pile of bullets. Server Component.
  *
  * Look: the Creator-Lens-style system shared with /landing-preview. Warm cream
- * background with warm tonal bands, a teal accent (#008080), big bold headlines
+ * background with warm tonal bands, a teal accent (#0B7A6E), big bold headlines
  * in Plus Jakarta Sans (loaded as --font-jakarta), light eyebrow pills, pill
  * buttons with a soft glow, and soft white rounded cards.
  *
@@ -40,10 +40,10 @@ const C = {
   bg: '#FBF7F2', band: '#F6EDE4', card: '#FFFFFF',
   text: '#1C1917', muted: '#57534E', soft: '#78716C', faint: '#A8A29E',
   border: 'rgba(28,25,23,0.10)', borderSoft: 'rgba(28,25,23,0.07)',
-  accent: '#008080', accentText: '#0C6E6B', accentSoft: 'rgba(0,128,128,0.10)',
-  grad: 'linear-gradient(135deg, #2DD4BF 0%, #008080 100%)',
+  accent: '#0B7A6E', accentText: '#0C6E6B', accentSoft: 'rgba(11,122,110,0.10)',
+  grad: 'linear-gradient(135deg, #2DD4BF 0%, #0B7A6E 100%)',
   cardShadow: '0 1px 3px rgba(28,25,23,0.04), 0 16px 38px -16px rgba(28,25,23,0.20)',
-  glow: '0 10px 28px rgba(0,128,128,0.34)',
+  glow: '0 10px 28px rgba(11,122,110,0.34)',
   ok: '#16A34A',
 } as const
 const DISPLAY = { fontFamily: 'var(--font-jakarta), var(--font-sans), system-ui, sans-serif' } as const

@@ -2,7 +2,7 @@
  * / — public-facing homepage (mvpaffiliate.io).
  *
  * Creator-Lens-style look (2026-10-19): warm cream background, a single teal
- * accent (#008080), soft lifted cards and the Plus Jakarta Sans font, matching
+ * accent (#0B7A6E), soft lifted cards and the Plus Jakarta Sans font, matching
  * /features and /landing-preview. This was a visual retint only; the copy and
  * structure are pinned by the sales-page guards and were left unchanged.
  *
@@ -62,7 +62,7 @@ const DARK_SECTION_VARS: React.CSSProperties = {
   ['--text-subtle' as string]: 'rgba(255,255,255,0.55)',
   ['--text-faint' as string]: 'rgba(255,255,255,0.42)',
   ['--card-shadow' as string]: 'inset 0 1px 0 rgba(255,255,255,0.08), 0 8px 30px rgba(0,0,0,0.35)',
-  ['--accent-soft' as string]: 'rgba(0,128,128,0.18)',
+  ['--accent-soft' as string]: 'rgba(11,122,110,0.18)',
   ['--accent-text' as string]: '#7FD4D0',
 }
 
@@ -110,10 +110,10 @@ const LIGHT_VARS: React.CSSProperties = {
   ['--text-faint' as string]: 'rgba(0,0,0,0.40)',
   ['--card-shadow' as string]: '0 1px 3px rgba(28,25,23,0.04), 0 16px 38px -16px rgba(28,25,23,0.18)',
   ['--hero-opacity' as string]: '0.22',
-  ['--line-color' as string]: 'rgba(0,128,128,0.55)',
-  ['--line-glow' as string]: 'rgba(0,128,128,0.18)',
-  ['--center-bg' as string]: 'linear-gradient(135deg, #008080, #2DD4BF)',
-  ['--accent-soft' as string]: 'rgba(0,128,128,0.12)',
+  ['--line-color' as string]: 'rgba(11,122,110,0.55)',
+  ['--line-glow' as string]: 'rgba(11,122,110,0.18)',
+  ['--center-bg' as string]: 'linear-gradient(135deg, #0B7A6E, #2DD4BF)',
+  ['--accent-soft' as string]: 'rgba(11,122,110,0.12)',
   ['--accent-text' as string]: '#0C6E6B',
 }
 
@@ -171,7 +171,7 @@ export default function LandingPreview() {
         <TrybeHabits showPlus={TRYBE_PLAN_LIVE} sectionClass="px-6 lg:px-8 pt-4 pb-16 sm:pb-20 relative" palette={{
           text: 'var(--text)', muted: 'var(--text-soft)', soft: 'var(--text-soft)', card: 'var(--surface)', cardShadow: 'var(--card-shadow)',
           border: 'var(--border)', borderSoft: 'var(--border)', accentText: 'var(--accent-text)', accentSoft: 'var(--accent-soft)',
-          grad: 'linear-gradient(135deg, #2DD4BF 0%, #008080 100%)',
+          grad: 'linear-gradient(135deg, #2DD4BF 0%, #0B7A6E 100%)',
         }} />
       )}
       <OldWayNewWay />
@@ -221,7 +221,7 @@ function AmazonRouter({ variant }: { variant: 'strip' | 'callout' }) {
       <section className="px-6 lg:px-8 pb-16 sm:pb-20 relative">
         <p className="max-w-3xl mx-auto text-center text-[14px]" style={{ color: 'var(--text-soft)' }}>
           Not building a blog? The{' '}
-          <a href="/amazon-influencer" className="font-bold" style={{ color: '#008080' }}>Amazon storefront plan</a>{' '}
+          <a href="/amazon-influencer" className="font-bold" style={{ color: '#0B7A6E' }}>Amazon storefront plan</a>{' '}
           covers thumbnails, designs, review videos, storefront and brand deals, from ${TIERS.amazon.price}/mo.
         </p>
       </section>
@@ -232,7 +232,7 @@ function AmazonRouter({ variant }: { variant: 'strip' | 'callout' }) {
       <div className="max-w-6xl mx-auto px-6 lg:px-8 py-3.5 flex items-center justify-center gap-x-4 gap-y-1.5 flex-wrap text-center text-[13.5px]">
         <b style={{ color: 'var(--text)' }}>Not building a blog?</b>
         <span style={{ color: 'var(--text-soft)' }}>MVP has an Amazon storefront plan: thumbnails, designs, storefront and brand deals, from ${TIERS.amazon.price}/mo.</span>
-        <a href="/amazon-influencer" className="font-bold whitespace-nowrap inline-flex items-center gap-1" style={{ color: '#008080' }}>
+        <a href="/amazon-influencer" className="font-bold whitespace-nowrap inline-flex items-center gap-1" style={{ color: '#0B7A6E' }}>
           See the Amazon plan <ArrowRight size={13} />
         </a>
       </div>
@@ -254,7 +254,7 @@ function HowItWorks() {
     <section id="how-it-works" className="px-6 lg:px-8 pt-16 sm:pt-24 pb-8 relative">
       <div className="max-w-6xl mx-auto">
         <div className="text-center max-w-2xl mx-auto">
-          <span className="text-[11px] font-bold uppercase tracking-[0.16em]" style={{ color: '#008080' }}>The MVP Loop</span>
+          <span className="text-[11px] font-bold uppercase tracking-[0.16em]" style={{ color: '#0B7A6E' }}>The MVP Loop</span>
           <h2 className="text-[32px] sm:text-[44px] font-extrabold tracking-[-0.03em] leading-[1.03] mt-3" style={{ color: 'var(--text)' }}>
             Find. Create. Publish. Earn.
           </h2>
@@ -266,7 +266,7 @@ function HowItWorks() {
           {LOOP_STEPS.map((s, i) => (
             <div key={s.n} className="rounded-2xl border p-6" style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}>
               <div className="flex items-center gap-2.5 mb-3">
-                <div className="w-8 h-8 rounded-lg grid place-items-center text-white font-extrabold text-[15px]" style={{ background: 'linear-gradient(135deg,#008080,#2DD4BF)' }}>{i + 1}</div>
+                <div className="w-8 h-8 rounded-lg grid place-items-center text-white font-extrabold text-[15px]" style={{ background: 'linear-gradient(135deg,#0B7A6E,#2DD4BF)' }}>{i + 1}</div>
                 <h3 className="text-[18px] font-extrabold tracking-tight" style={{ color: 'var(--text)' }}>{s.n}</h3>
               </div>
               <p className="text-[14px] leading-relaxed" style={{ color: 'var(--text-soft)' }}>{s.d}</p>
@@ -299,7 +299,7 @@ function FeaturesGridCondensed() {
     <section id="features" className="px-6 lg:px-8 pt-12 pb-16 sm:pb-24 relative">
       <div className="max-w-6xl mx-auto">
         <div className="text-center max-w-2xl mx-auto">
-          <span className="text-[11px] font-bold uppercase tracking-[0.16em]" style={{ color: '#008080' }}>Everything in one place</span>
+          <span className="text-[11px] font-bold uppercase tracking-[0.16em]" style={{ color: '#0B7A6E' }}>Everything in one place</span>
           <h2 className="text-[32px] sm:text-[44px] font-extrabold tracking-[-0.03em] leading-[1.03] mt-3" style={{ color: 'var(--text)' }}>
             One subscription replaces your whole stack
           </h2>
@@ -311,22 +311,22 @@ function FeaturesGridCondensed() {
           {CONDENSED_FEATURES.map(f => (
             <div key={f.title} className="rounded-2xl border p-5 transition-all hover:-translate-y-0.5" style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}>
               {f.banner ? (
-                <div className="rounded-xl overflow-hidden mb-4" style={{ background: 'linear-gradient(135deg, rgba(0,128,128,0.08), rgba(45,212,191,0.06))' }}>
+                <div className="rounded-xl overflow-hidden mb-4" style={{ background: 'linear-gradient(135deg, rgba(11,122,110,0.08), rgba(45,212,191,0.06))' }}>
                   <NextImage src={`/banners/${f.banner}.webp`} alt="" width={760} height={526} loading="lazy" className="w-full h-auto" />
                 </div>
               ) : (
-                <div className="w-10 h-10 rounded-xl grid place-items-center mb-3.5" style={{ background: 'rgba(0,128,128,0.1)', color: '#008080' }}>{f.icon}</div>
+                <div className="w-10 h-10 rounded-xl grid place-items-center mb-3.5" style={{ background: 'rgba(11,122,110,0.1)', color: '#0B7A6E' }}>{f.icon}</div>
               )}
               <h3 className="text-[16.5px] font-bold mb-1.5 flex items-center gap-2 flex-wrap" style={{ color: 'var(--text)' }}>
                 {f.title}
-                {f.isNew && <span className="text-[9px] font-extrabold uppercase tracking-[0.12em] text-white px-1.5 py-0.5 rounded-full" style={{ background: 'linear-gradient(135deg,#008080,#2DD4BF)' }}>New</span>}
+                {f.isNew && <span className="text-[9px] font-extrabold uppercase tracking-[0.12em] text-white px-1.5 py-0.5 rounded-full" style={{ background: 'linear-gradient(135deg,#0B7A6E,#2DD4BF)' }}>New</span>}
               </h3>
               <p className="text-[13.5px] leading-relaxed" style={{ color: 'var(--text-soft)' }}>{f.desc}</p>
             </div>
           ))}
         </div>
         <div className="text-center mt-9">
-          <a href="/features" className="inline-flex items-center gap-1.5 text-[14px] font-semibold" style={{ color: '#008080' }}>
+          <a href="/features" className="inline-flex items-center gap-1.5 text-[14px] font-semibold" style={{ color: '#0B7A6E' }}>
             See every feature, by the MVP Loop <ArrowRight size={15} />
           </a>
         </div>
@@ -432,16 +432,16 @@ function TrybeFreeBand() {
     <section id="trybe" className="px-6 lg:px-8 py-10 sm:py-14">
       <div
         className="max-w-6xl mx-auto rounded-3xl border px-6 sm:px-10 py-9 sm:py-12 relative overflow-hidden"
-        style={{ background: 'linear-gradient(135deg, rgba(0,128,128,0.14), rgba(45,212,191,0.10))', borderColor: 'rgba(0,128,128,0.35)' }}
+        style={{ background: 'linear-gradient(135deg, rgba(11,122,110,0.14), rgba(45,212,191,0.10))', borderColor: 'rgba(11,122,110,0.35)' }}
       >
         <div className="grid lg:grid-cols-[1.15fr_0.85fr] gap-9 lg:gap-10 items-center">
           <div className="min-w-0">
-            <span className="inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-white" style={{ background: 'linear-gradient(135deg,#008080,#2DD4BF)' }}>
+            <span className="inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-white" style={{ background: 'linear-gradient(135deg,#0B7A6E,#2DD4BF)' }}>
               <span className="w-1.5 h-1.5 rounded-full bg-white" /> TRYBE on MVP · Free to start
             </span>
             <h2 className="text-[31px] sm:text-[42px] font-extrabold tracking-[-0.035em] leading-[1.04] mt-4" style={{ color: 'var(--text)' }}>
               Land brand deals on TRYBE.{' '}
-              <span style={{ background: 'linear-gradient(120deg,#008080,#2DD4BF)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>{TRYBE_PLAN_LIVE ? (VIDEO_EDITING_OFF ? 'Then let MVP write the scripts.' : 'Then let MVP make the videos.') : 'Free, only on MVP.'}</span>
+              <span style={{ background: 'linear-gradient(120deg,#0B7A6E,#2DD4BF)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>{TRYBE_PLAN_LIVE ? (VIDEO_EDITING_OFF ? 'Then let MVP write the scripts.' : 'Then let MVP make the videos.') : 'Free, only on MVP.'}</span>
             </h2>
             <p className="mt-3.5 text-[15.5px] sm:text-[16.5px] leading-relaxed max-w-2xl" style={{ color: 'var(--text-soft)' }}>
               <b style={{ color: 'var(--text)' }}>MVP Affiliate&apos;s TRYBE feature</b> scores every brand, sends your requests in your own words ({FREE_DAILY_SENDS} a day), attaches your intro video and tracks every dollar, free.
@@ -449,24 +449,24 @@ function TrybeFreeBand() {
                 : TRYBE_PLAN_LIVE ? ` ${TRYBE_PLAN_NAME} adds the Video Builder: MVP reads the brand\u2019s brief, writes your scripts, cuts one take into every hook, body and CTA, and sends the finished videos to the brand.` : ` Write ${FREE_BRAND_SCRIPTS} brand scripts a month, all free.`}
             </p>
             <div className={`grid gap-3 mt-6 ${TRYBE_PLAN_LIVE ? 'sm:grid-cols-2' : ''}`}>
-              <div className="rounded-2xl p-5 flex flex-col gap-2" style={{ background: 'var(--surface)', border: '1.5px solid rgba(0,128,128,0.22)' }}>
-                <span className="text-[11px] font-extrabold uppercase tracking-[0.12em]" style={{ color: '#008080' }}>TRYBE MVP Free</span>
+              <div className="rounded-2xl p-5 flex flex-col gap-2" style={{ background: 'var(--surface)', border: '1.5px solid rgba(11,122,110,0.22)' }}>
+                <span className="text-[11px] font-extrabold uppercase tracking-[0.12em]" style={{ color: '#0B7A6E' }}>TRYBE MVP Free</span>
                 <span className="text-[26px] font-extrabold leading-none" style={{ color: 'var(--text)' }}>Free</span>
                 <span className="text-[13px]" style={{ color: 'var(--text-soft)' }}>No card. Find brands, {FREE_DAILY_SENDS} requests a day, one inbox, earnings.</span>
-                <a href={TRYBE_FREE_SIGNUP} className="mt-1 inline-flex items-center justify-center gap-1.5 rounded-full px-5 py-2.5 text-[14px] font-extrabold text-white" style={{ background: 'linear-gradient(135deg,#008080,#2DD4BF)', boxShadow: '0 10px 24px -10px rgba(0,128,128,0.55)' }}>
+                <a href={TRYBE_FREE_SIGNUP} className="mt-1 inline-flex items-center justify-center gap-1.5 rounded-full px-5 py-2.5 text-[14px] font-extrabold text-white" style={{ background: 'linear-gradient(135deg,#0B7A6E,#2DD4BF)', boxShadow: '0 10px 24px -10px rgba(11,122,110,0.55)' }}>
                   Start free on MVP <ArrowRight size={15} />
                 </a>
               </div>
               {TRYBE_PLAN_LIVE && (
-                <div className="rounded-2xl p-5 flex flex-col gap-2" style={{ background: 'var(--surface)', border: '2px solid #008080' }}>
-                  <span className="text-[11px] font-extrabold uppercase tracking-[0.12em]" style={{ color: '#008080' }}>{TRYBE_PLAN_NAME}</span>
+                <div className="rounded-2xl p-5 flex flex-col gap-2" style={{ background: 'var(--surface)', border: '2px solid #0B7A6E' }}>
+                  <span className="text-[11px] font-extrabold uppercase tracking-[0.12em]" style={{ color: '#0B7A6E' }}>{TRYBE_PLAN_NAME}</span>
                   <span className="leading-none" style={{ color: 'var(--text)' }}><span className="text-[26px] font-extrabold">${TRYBE_PLAN_PRICE.month}</span><span className="text-[14px] font-bold" style={{ color: 'var(--text-soft)' }}> a month</span></span>
                   {/* The 3-day trial with card (lib/trybe-plan TRYBE_TRIAL, Seb 2026-12-03). */}
                   <span className="text-[13px] font-bold" style={{ color: 'var(--accent-text)' }}>{TRYBE_TRIAL_SHORT}. Nothing is charged until day {TRYBE_TRIAL_DAYS + 1}.</span>
                   <span className="text-[13px]" style={{ color: 'var(--text-soft)' }}>{VIDEO_EDITING_OFF
                     ? <>{PAID_BRAND_SCRIPTS} brand scripts a month, {PAID_BRIEF_READS_MONTHLY} brief reads, {PAID_REPLIES_MONTHLY} suggested replies and {PAID_DAILY_SENDS} requests a day.</>
                     : <>The Video Builder: {PAID_VIDEOS_MONTHLY} videos a month with a script for every one, plus {PAID_BRAND_SCRIPTS} brand scripts for ideas and {PAID_DAILY_SENDS} requests a day.</>}</span>
-                  <a href="/trybe-free#trybe-mvp" className="mt-1 inline-flex items-center justify-center gap-1.5 rounded-full px-5 py-2.5 text-[14px] font-extrabold" style={{ border: '1.5px solid #008080', color: 'var(--accent-text)' }}>
+                  <a href="/trybe-free#trybe-mvp" className="mt-1 inline-flex items-center justify-center gap-1.5 rounded-full px-5 py-2.5 text-[14px] font-extrabold" style={{ border: '1.5px solid #0B7A6E', color: 'var(--accent-text)' }}>
                     See the {TRYBE_PLAN_NAME} plan <ArrowRight size={15} />
                   </a>
                 </div>
@@ -476,7 +476,7 @@ function TrybeFreeBand() {
           </div>
           {/* The tour (scripts/trybe-tour): click to play, nothing loads until then. */}
           <figure aria-label="A tour of TRYBE on MVP" className="m-0">
-            <div className="mx-auto max-w-[380px] sm:max-w-none rounded-[24px] overflow-hidden" style={{ border: '1px solid rgba(0,128,128,0.25)', boxShadow: '0 28px 56px -26px rgba(0,80,80,0.45)', background: 'var(--surface)' }}>
+            <div className="mx-auto max-w-[380px] sm:max-w-none rounded-[24px] overflow-hidden" style={{ border: '1px solid rgba(11,122,110,0.25)', boxShadow: '0 28px 56px -26px rgba(0,80,80,0.45)', background: 'var(--surface)' }}>
               <video className="hidden sm:block w-full h-auto" controls playsInline preload="none" poster={`${tour}-wide.jpg`} width={1920} height={1080} aria-label="A tour of TRYBE on MVP">
                 <source src={`${tour}-wide.mp4`} type="video/mp4" />
               </video>
@@ -498,7 +498,7 @@ function RolesSection() {
     <section id="roles" className="px-6 lg:px-8 pt-4 pb-16 sm:pb-24 relative">
       <div className="max-w-6xl mx-auto">
         <div className="text-center max-w-2xl mx-auto">
-          <span className="text-[11px] font-bold uppercase tracking-[0.16em]" style={{ color: '#008080' }}>Every job, covered</span>
+          <span className="text-[11px] font-bold uppercase tracking-[0.16em]" style={{ color: '#0B7A6E' }}>Every job, covered</span>
           <h2 className="text-[32px] sm:text-[44px] font-extrabold tracking-[-0.03em] leading-[1.03] mt-3" style={{ color: 'var(--text)' }}>
             The team you would otherwise hire
           </h2>
@@ -512,10 +512,10 @@ function RolesSection() {
             return (
               <article key={r.role} id={r.id} className="rounded-2xl border p-6 sm:p-7 flex flex-col scroll-mt-24" style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}>
                 <div className="flex items-center gap-3 flex-wrap">
-                  <div className="w-10 h-10 rounded-xl grid place-items-center text-white flex-shrink-0" style={{ background: 'linear-gradient(135deg,#008080,#2DD4BF)' }}>{r.icon}</div>
+                  <div className="w-10 h-10 rounded-xl grid place-items-center text-white flex-shrink-0" style={{ background: 'linear-gradient(135deg,#0B7A6E,#2DD4BF)' }}>{r.icon}</div>
                   <span className="text-[11px] font-bold uppercase tracking-[0.14em]" style={{ color: 'var(--text-soft)' }}>{r.role}</span>
                   {r.gate !== null && (live
-                    ? <span className="text-[9px] font-extrabold uppercase tracking-[0.12em] text-white px-1.5 py-0.5 rounded-full" style={{ background: 'linear-gradient(135deg,#008080,#2DD4BF)' }}>New</span>
+                    ? <span className="text-[9px] font-extrabold uppercase tracking-[0.12em] text-white px-1.5 py-0.5 rounded-full" style={{ background: 'linear-gradient(135deg,#0B7A6E,#2DD4BF)' }}>New</span>
                     : <span className="text-[9px] font-extrabold uppercase tracking-[0.12em] px-1.5 py-0.5 rounded-full border" style={{ borderColor: 'var(--border)', color: 'var(--text-soft)' }}>Coming soon</span>)}
                 </div>
                 <h3 className="text-[21px] sm:text-[23px] font-extrabold tracking-tight leading-tight mt-4" style={{ color: 'var(--text)' }}>{r.title}</h3>
@@ -523,7 +523,7 @@ function RolesSection() {
                 <ul className="mt-4 flex flex-col gap-2.5">
                   {r.points.map((pt) => (
                     <li key={pt} className="flex gap-2.5 text-[14px] leading-snug" style={{ color: 'var(--text)' }}>
-                      <Check size={16} className="mt-0.5 flex-shrink-0" style={{ color: '#008080' }} />
+                      <Check size={16} className="mt-0.5 flex-shrink-0" style={{ color: '#0B7A6E' }} />
                       <span>{pt}</span>
                     </li>
                   ))}
@@ -532,7 +532,7 @@ function RolesSection() {
                   {live ? r.note : `Coming soon to every member. ${r.note}`}
                 </p>
                 {r.free && TRYBE_FREE_LIVE && (
-                  <div className="mt-4 rounded-xl border p-4" style={{ background: 'linear-gradient(135deg, rgba(0,128,128,0.08), rgba(45,212,191,0.08))', borderColor: 'rgba(0,128,128,0.3)' }}>
+                  <div className="mt-4 rounded-xl border p-4" style={{ background: 'linear-gradient(135deg, rgba(11,122,110,0.08), rgba(45,212,191,0.08))', borderColor: 'rgba(11,122,110,0.3)' }}>
                     <p className="text-[14px] font-bold" style={{ color: 'var(--text)' }}>TRYBE is free. No credit card needed.</p>
                     <p className="mt-1 text-[13px] leading-snug" style={{ color: 'var(--text-soft)' }}>
                       Find TRYBE brands, request them with your own message ({FREE_DAILY_SENDS} a day), upload your videos, track your earnings, browse the Top 100 and write {FREE_BRAND_SCRIPTS} brand scripts a month. Pro adds the per-brand messages, the daily finds, reply suggestions and more.
@@ -540,7 +540,7 @@ function RolesSection() {
                     <a
                       href={TRYBE_FREE_SIGNUP}
                       className="mt-3 inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-bold text-white transition-transform hover:-translate-y-0.5"
-                      style={{ background: 'linear-gradient(135deg,#008080,#2DD4BF)' }}
+                      style={{ background: 'linear-gradient(135deg,#0B7A6E,#2DD4BF)' }}
                     >
                       Start TRYBE free
                       <ArrowRight size={14} />
@@ -602,13 +602,13 @@ function FeatureSpotlights() {
         {SPOTLIGHTS.map((s, i) => (
           <div key={s.title} className={`grid lg:grid-cols-2 gap-8 lg:gap-12 items-center ${i % 2 ? 'lg:[&>*:first-child]:order-2' : ''}`}>
             <div>
-              <span className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-white px-2 py-0.5 rounded-full" style={{ background: 'linear-gradient(135deg,#008080,#2DD4BF)' }}>{s.eyebrow}</span>
+              <span className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-white px-2 py-0.5 rounded-full" style={{ background: 'linear-gradient(135deg,#0B7A6E,#2DD4BF)' }}>{s.eyebrow}</span>
               <h3 className="text-[28px] sm:text-[36px] font-extrabold tracking-[-0.03em] leading-[1.05] mt-4" style={{ color: 'var(--text)' }}>{s.title}</h3>
               <p className="mt-4 text-[15.5px] leading-relaxed max-w-xl" style={{ color: 'var(--text-soft)' }}>{s.desc}</p>
             </div>
             {s.bare ? (
               <div className="relative">
-                <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(58% 58% at 50% 45%, rgba(0,128,128,0.18), transparent 70%)', filter: 'blur(30px)' }} />
+                <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(58% 58% at 50% 45%, rgba(11,122,110,0.18), transparent 70%)', filter: 'blur(30px)' }} />
                 <NextImage src={s.img} alt={s.title} width={760} height={526} loading="lazy" className="relative w-full h-auto" />
               </div>
             ) : (
@@ -630,7 +630,7 @@ function PricingSection() {
       <div
         aria-hidden
         className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[900px] h-[560px] rounded-full blur-[120px] opacity-[0.5]"
-        style={{ background: 'radial-gradient(circle, rgba(0,128,128,0.22) 0%, rgba(45,212,191,0.10) 45%, transparent 70%)' }}
+        style={{ background: 'radial-gradient(circle, rgba(11,122,110,0.22) 0%, rgba(45,212,191,0.10) 45%, transparent 70%)' }}
       />
       <div className="max-w-6xl mx-auto relative">
         {/* The lock and countdown, only while a price rise is ahead (none since 2026-12-16). */}
@@ -639,9 +639,9 @@ function PricingSection() {
           <span
             className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] font-medium uppercase tracking-[0.18em] mb-5"
             style={{
-              backgroundColor: 'rgba(0,128,128,0.12)',
+              backgroundColor: 'rgba(11,122,110,0.12)',
               color: '#0C6E6B',
-              border: '1px solid rgba(0,128,128,0.25)',
+              border: '1px solid rgba(11,122,110,0.25)',
             }}
           >
             <Sparkles size={10} />
@@ -654,7 +654,7 @@ function PricingSection() {
             One plan.{' '}
             <span
               style={{
-                background: 'linear-gradient(135deg, #008080 0%, #2DD4BF 100%)',
+                background: 'linear-gradient(135deg, #0B7A6E 0%, #2DD4BF 100%)',
                 WebkitBackgroundClip: 'text',
                 WebkitTextFillColor: 'transparent',
                 backgroundClip: 'text',
@@ -788,10 +788,10 @@ const PRICING_TIERS: PricingTier[] = [
     icon: <Rocket size={16} />,
     logo: '/png/mvp-affiliate-pro.png',
     accent: {
-      grad: 'linear-gradient(135deg, #008080 0%, #008080 100%)',
-      solid: '#008080',
-      tint: 'rgba(0,128,128,0.12)',
-      ring: 'rgba(0,128,128,0.35)',
+      grad: 'linear-gradient(135deg, #0B7A6E 0%, #0B7A6E 100%)',
+      solid: '#0B7A6E',
+      tint: 'rgba(11,122,110,0.12)',
+      ring: 'rgba(11,122,110,0.35)',
     },
     features: [
       `📝 Your blog: ${TIERS.pro.postsPerMonth} posts / month on your own WordPress, written in your real voice`,
@@ -972,7 +972,7 @@ function FounderSection() {
     <section id="founder" className="px-6 lg:px-8 pt-12 pb-8 relative">
       <div className="max-w-5xl mx-auto">
         <div className="rounded-3xl border p-6 sm:p-10 grid md:grid-cols-[minmax(0,300px)_1fr] gap-8 items-center"
-          style={{ background: 'linear-gradient(135deg, rgba(0,128,128,0.05), rgba(45,212,191,0.04))', borderColor: 'var(--border)' }}>
+          style={{ background: 'linear-gradient(135deg, rgba(11,122,110,0.05), rgba(45,212,191,0.04))', borderColor: 'var(--border)' }}>
           <NextImage
             src="/png/sebmichelle.webp"
             alt="Seb and Michelle, the founders of MVP Affiliate"
@@ -983,7 +983,7 @@ function FounderSection() {
             style={{ borderColor: 'var(--border)', boxShadow: 'var(--card-shadow)' }}
           />
           <div>
-            <span className="text-[11px] font-bold uppercase tracking-[0.16em]" style={{ color: '#008080' }}>Built by creators, not a software company</span>
+            <span className="text-[11px] font-bold uppercase tracking-[0.16em]" style={{ color: '#0B7A6E' }}>Built by creators, not a software company</span>
             <h2 className="text-[28px] sm:text-[38px] font-extrabold tracking-[-0.03em] leading-[1.05] mt-3" style={{ color: 'var(--text)' }}>
               We built MVP to run our own business.
             </h2>
@@ -1064,7 +1064,7 @@ function OldWayNewWay() {
     <section id="old-new" className="px-6 lg:px-8 pt-16 sm:pt-20 pb-8 relative">
       <div className="max-w-5xl mx-auto">
         <div className="text-center max-w-2xl mx-auto">
-          <span className="text-[11px] font-bold uppercase tracking-[0.16em]" style={{ color: '#008080' }}>The difference</span>
+          <span className="text-[11px] font-bold uppercase tracking-[0.16em]" style={{ color: '#0B7A6E' }}>The difference</span>
           <h2 className="text-[32px] sm:text-[44px] font-extrabold tracking-[-0.03em] leading-[1.03] mt-3" style={{ color: 'var(--text)' }}>
             Same videos. Completely different business.
           </h2>
@@ -1087,8 +1087,8 @@ function OldWayNewWay() {
             </ul>
           </div>
           {/* New way */}
-          <div className="rounded-2xl border p-5 sm:p-6" style={{ background: 'linear-gradient(135deg, rgba(0,128,128,0.06), rgba(45,212,191,0.04))', borderColor: 'rgba(0,128,128,0.25)' }}>
-            <p className="text-[11px] font-bold uppercase tracking-[0.14em] mb-4" style={{ color: '#008080' }}>With MVP</p>
+          <div className="rounded-2xl border p-5 sm:p-6" style={{ background: 'linear-gradient(135deg, rgba(11,122,110,0.06), rgba(45,212,191,0.04))', borderColor: 'rgba(11,122,110,0.25)' }}>
+            <p className="text-[11px] font-bold uppercase tracking-[0.14em] mb-4" style={{ color: '#0B7A6E' }}>With MVP</p>
             <ul className="flex flex-col gap-3.5">
               {ROWS.map((r, i) => (
                 <li key={i} className="flex gap-2.5 text-[14px] leading-relaxed" style={{ color: 'var(--text)' }}>
@@ -1112,7 +1112,7 @@ function TestimonialsSection() {
     <section id="testimonials" className="px-6 lg:px-8 pt-16 sm:pt-20 pb-8 relative">
       <div className="max-w-6xl mx-auto">
         <div className="text-center max-w-2xl mx-auto">
-          <span className="text-[11px] font-bold uppercase tracking-[0.16em]" style={{ color: '#008080' }}>Loved by creators</span>
+          <span className="text-[11px] font-bold uppercase tracking-[0.16em]" style={{ color: '#0B7A6E' }}>Loved by creators</span>
           <h2 className="text-[32px] sm:text-[44px] font-extrabold tracking-[-0.03em] leading-[1.03] mt-3" style={{ color: 'var(--text)' }}>
             What creators say
           </h2>
@@ -1178,9 +1178,9 @@ function PassportSpotlight() {
   return (
     <section id="passport" className="px-6 lg:px-8 pt-12 pb-8 relative">
       <div className="max-w-5xl mx-auto rounded-3xl border p-6 sm:p-10"
-        style={{ background: 'linear-gradient(135deg, rgba(0,128,128,0.06), rgba(52,199,89,0.05))', borderColor: 'rgba(0,128,128,0.25)' }}>
+        style={{ background: 'linear-gradient(135deg, rgba(11,122,110,0.06), rgba(52,199,89,0.05))', borderColor: 'rgba(11,122,110,0.25)' }}>
         <div className="max-w-2xl">
-          <span className="inline-flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-[0.14em] text-white px-2.5 py-1 rounded-full" style={{ background: 'linear-gradient(135deg,#008080,#2DD4BF)' }}>
+          <span className="inline-flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-[0.14em] text-white px-2.5 py-1 rounded-full" style={{ background: 'linear-gradient(135deg,#0B7A6E,#2DD4BF)' }}>
             <Globe size={12} /> A first of its kind
           </span>
           <h2 className="text-[28px] sm:text-[38px] font-extrabold tracking-[-0.03em] leading-[1.05] mt-4" style={{ color: 'var(--text)' }}>
@@ -1196,8 +1196,8 @@ function PassportSpotlight() {
             <p className="text-[15px] font-semibold mt-2" style={{ color: 'var(--text)' }}>Monthly fee, then charged by the click.</p>
             <p className="text-[13px] mt-1.5" style={{ color: 'var(--text-soft)' }}>Your cost grows with your traffic. The more you scale, the more you pay.</p>
           </div>
-          <div className="rounded-2xl border p-5" style={{ borderColor: 'rgba(0,128,128,0.4)', background: 'linear-gradient(135deg, rgba(0,128,128,0.1), rgba(52,199,89,0.06))' }}>
-            <p className="text-[11px] font-bold uppercase tracking-[0.12em]" style={{ color: '#008080' }}>Passport Links</p>
+          <div className="rounded-2xl border p-5" style={{ borderColor: 'rgba(11,122,110,0.4)', background: 'linear-gradient(135deg, rgba(11,122,110,0.1), rgba(52,199,89,0.06))' }}>
+            <p className="text-[11px] font-bold uppercase tracking-[0.12em]" style={{ color: '#0B7A6E' }}>Passport Links</p>
             <p className="text-[15px] font-semibold mt-2" style={{ color: 'var(--text)' }}>Free on your plan. Unlimited links and clicks.</p>
             <p className="text-[13px] mt-1.5" style={{ color: 'var(--text-soft)' }}>No per-click fees, no overage. The more you scale, the more you keep.</p>
           </div>
@@ -1219,7 +1219,7 @@ function CommunitySection() {
     <section id="community" className="px-6 lg:px-8 pt-12 pb-8 relative">
       <div className="max-w-6xl mx-auto">
         <div className="text-center max-w-2xl mx-auto">
-          <span className="text-[11px] font-bold uppercase tracking-[0.16em]" style={{ color: '#008080' }}>You are not doing this alone</span>
+          <span className="text-[11px] font-bold uppercase tracking-[0.16em]" style={{ color: '#0B7A6E' }}>You are not doing this alone</span>
           <h2 className="text-[32px] sm:text-[44px] font-extrabold tracking-[-0.03em] leading-[1.03] mt-3" style={{ color: 'var(--text)' }}>
             Support and a community behind you
           </h2>
@@ -1231,11 +1231,11 @@ function CommunitySection() {
           {COMMUNITY.map(({ Icon, title, desc, href, cta }) => {
             const inner = (
               <>
-                <div className="w-11 h-11 rounded-xl grid place-items-center mx-auto mb-3.5" style={{ background: 'rgba(0,128,128,0.1)', color: '#008080' }}><Icon size={20} /></div>
+                <div className="w-11 h-11 rounded-xl grid place-items-center mx-auto mb-3.5" style={{ background: 'rgba(11,122,110,0.1)', color: '#0B7A6E' }}><Icon size={20} /></div>
                 <h3 className="text-[16.5px] font-bold mb-1.5" style={{ color: 'var(--text)' }}>{title}</h3>
                 <p className="text-[13.5px] leading-relaxed" style={{ color: 'var(--text-soft)' }}>{desc}</p>
                 {href && cta && (
-                  <span className="inline-flex items-center gap-1 text-[12.5px] font-semibold mt-3" style={{ color: '#008080' }}>{cta} <ArrowRight size={12} /></span>
+                  <span className="inline-flex items-center gap-1 text-[12.5px] font-semibold mt-3" style={{ color: '#0B7A6E' }}>{cta} <ArrowRight size={12} /></span>
                 )}
               </>
             )
@@ -1265,9 +1265,9 @@ function ProofSection() {
           <span
             className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] font-medium uppercase tracking-[0.18em] mb-5"
             style={{
-              backgroundColor: 'rgba(0,128,128,0.12)',
+              backgroundColor: 'rgba(11,122,110,0.12)',
               color: '#0C6E6B',
-              border: '1px solid rgba(0,128,128,0.25)',
+              border: '1px solid rgba(11,122,110,0.25)',
             }}
           >
             <TrendingUp size={10} />
@@ -1325,7 +1325,7 @@ function StatCard({ stat }: { stat: Stat }) {
       <p
         className="text-[36px] sm:text-[42px] font-semibold tracking-tight tabular-nums leading-none"
         style={{
-          background: 'linear-gradient(135deg, #008080 0%, #2DD4BF 100%)',
+          background: 'linear-gradient(135deg, #0B7A6E 0%, #2DD4BF 100%)',
           WebkitBackgroundClip: 'text',
           WebkitTextFillColor: 'transparent',
           backgroundClip: 'text',
@@ -1364,7 +1364,7 @@ function FinalCTASection() {
         className="absolute inset-0 pointer-events-none"
         style={{
           background:
-            'radial-gradient(ellipse 70% 60% at 50% 30%, rgba(0,128,128,0.18), transparent 70%)',
+            'radial-gradient(ellipse 70% 60% at 50% 30%, rgba(11,122,110,0.18), transparent 70%)',
         }}
         aria-hidden
       />
@@ -1373,9 +1373,9 @@ function FinalCTASection() {
         <span
           className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] font-medium uppercase tracking-[0.18em] mb-6"
           style={{
-            backgroundColor: 'rgba(0,128,128,0.15)',
+            backgroundColor: 'rgba(11,122,110,0.15)',
             color: '#7FD4D0',
-            border: '1px solid rgba(0,128,128,0.30)',
+            border: '1px solid rgba(11,122,110,0.30)',
           }}
         >
           Ready when you are
@@ -1389,7 +1389,7 @@ function FinalCTASection() {
           One plan. Every platform.{' '}
           <span
             style={{
-              background: 'linear-gradient(135deg, #008080 0%, #2DD4BF 100%)',
+              background: 'linear-gradient(135deg, #0B7A6E 0%, #2DD4BF 100%)',
               WebkitBackgroundClip: 'text',
               WebkitTextFillColor: 'transparent',
               backgroundClip: 'text',
@@ -1411,8 +1411,8 @@ function FinalCTASection() {
             href="/signup?tier=pro"
             className="px-7 py-3.5 rounded-xl text-[15px] font-semibold text-white inline-flex items-center gap-2 transition-all hover:scale-[1.02]"
             style={{
-              background: 'linear-gradient(135deg, #008080 0%, #2DD4BF 100%)',
-              boxShadow: '0 8px 28px rgba(0,128,128,0.40)',
+              background: 'linear-gradient(135deg, #0B7A6E 0%, #2DD4BF 100%)',
+              boxShadow: '0 8px 28px rgba(11,122,110,0.40)',
             }}
           >
             {FREE_WEEK_CTA}
@@ -1519,7 +1519,7 @@ function Nav() {
         {/* Primary CTA, short enough to never crowd the wordmark on a phone. */}
         <a
           href="/signup?tier=pro"
-          className="px-3.5 py-1.5 rounded-lg bg-[#008080] hover:bg-[#00706E] text-[13px] font-medium text-white transition-colors whitespace-nowrap"
+          className="px-3.5 py-1.5 rounded-lg bg-[#0B7A6E] hover:bg-[#00706E] text-[13px] font-medium text-white transition-colors whitespace-nowrap"
         >
           {/* The whole offer from sm up; on a phone the short form keeps the
               wordmark clear. */}
@@ -1576,7 +1576,7 @@ function Hero() {
         style={{
           opacity: 'var(--hero-opacity)',
           background: `
-            radial-gradient(50% 70% at 25% 25%, rgba(0,128,128,0.55), transparent 60%),
+            radial-gradient(50% 70% at 25% 25%, rgba(11,122,110,0.55), transparent 60%),
             radial-gradient(45% 65% at 80% 20%, rgba(45,212,191,0.45), transparent 65%),
             radial-gradient(70% 50% at 60% 100%, rgba(45,212,191,0.28), transparent 70%)
           `,
@@ -1595,7 +1595,7 @@ function Hero() {
               color: 'var(--text-soft)',
             }}
           >
-            <span className="w-1.5 h-1.5 rounded-full bg-[#008080]" />
+            <span className="w-1.5 h-1.5 rounded-full bg-[#0B7A6E]" />
             For Amazon Influencers &amp; UGC creators
           </div>
 
@@ -1626,14 +1626,14 @@ function Hero() {
           >
             <span className="block">Film it once.</span>
             <span className="block pb-[0.12em]" style={{ background: 'linear-gradient(120deg, #2DD4BF 0%, #2DD4BF 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>MVP does</span>
-            <span className="block pb-[0.12em]" style={{ background: 'linear-gradient(120deg, #2DD4BF 0%, #008080 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>everything else.</span>
+            <span className="block pb-[0.12em]" style={{ background: 'linear-gradient(120deg, #2DD4BF 0%, #0B7A6E 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>everything else.</span>
           </h1>
           <p
             className="mt-6 text-[18px] sm:text-[20px] font-semibold tracking-tight leading-snug max-w-2xl [text-wrap:pretty]"
             style={{ color: 'var(--text-muted)' }}
           >
             {/* Video editing switched off (lib/video-editing): the hero sells only what MVP does. */}
-            {VIDEO_EDITING_OFF ? 'Drop in your finished video and MVP turns it into' : <>Drop in your footage and the <span style={{ color: '#008080' }}>automatic video editor</span> cuts your raw footage into a finished review, then MVP turns it into</>} your YouTube upload, your Amazon storefront video, a blog post built to rank, Shorts and Reels, and posts on nine social networks, all in your voice.
+            {VIDEO_EDITING_OFF ? 'Drop in your finished video and MVP turns it into' : <>Drop in your footage and the <span style={{ color: '#0B7A6E' }}>automatic video editor</span> cuts your raw footage into a finished review, then MVP turns it into</>} your YouTube upload, your Amazon storefront video, a blog post built to rank, Shorts and Reels, and posts on nine social networks, all in your voice.
           </p>
 
           {/* Sub */}
@@ -1651,7 +1651,7 @@ function Hero() {
             <div className="flex flex-wrap items-center gap-3">
               <a
                 href="/signup?tier=pro"
-                className="px-5 py-3 rounded-xl bg-[#008080] hover:bg-[#00706E] text-[14px] font-semibold text-white inline-flex items-center gap-2 transition-colors shadow-[0_4px_16px_rgba(0,128,128,0.3)]"
+                className="px-5 py-3 rounded-xl bg-[#0B7A6E] hover:bg-[#00706E] text-[14px] font-semibold text-white inline-flex items-center gap-2 transition-colors shadow-[0_4px_16px_rgba(11,122,110,0.3)]"
               >
                 {FREE_WEEK_CTA}
                 <ArrowRight size={14} />
@@ -1717,12 +1717,12 @@ function Hero() {
             href={TRYBE_FREE_LIVE ? TRYBE_FREE_SIGNUP : '#trybe'}
             className="mt-7 flex items-center gap-2.5 rounded-2xl px-4 py-3 text-[13px] font-medium transition-transform hover:-translate-y-0.5"
             style={{
-              background: 'linear-gradient(135deg, rgba(0,128,128,0.12), rgba(45,212,191,0.12))',
-              border: '1px solid rgba(0,128,128,0.3)',
+              background: 'linear-gradient(135deg, rgba(11,122,110,0.12), rgba(45,212,191,0.12))',
+              border: '1px solid rgba(11,122,110,0.3)',
               color: 'var(--text)',
             }}
           >
-            <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg flex-shrink-0" style={{ background: 'linear-gradient(135deg, #008080, #2DD4BF)', color: '#fff' }}>
+            <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg flex-shrink-0" style={{ background: 'linear-gradient(135deg, #0B7A6E, #2DD4BF)', color: '#fff' }}>
               <Handshake size={14} />
             </span>
             {TRYBE_FREE_LIVE ? (
@@ -1870,7 +1870,7 @@ function ComparisonSection() {
                 {r.label}
               </div>
               <div className="w-[92px] sm:w-[120px] px-2 py-4 flex items-center justify-center" style={{ background: r.highlight ? 'transparent' : 'var(--accent-soft)' }}>
-                <span className="inline-flex items-center justify-center w-7 h-7 rounded-full text-white" style={{ background: 'linear-gradient(135deg, #008080, #2DD4BF)' }}>
+                <span className="inline-flex items-center justify-center w-7 h-7 rounded-full text-white" style={{ background: 'linear-gradient(135deg, #0B7A6E, #2DD4BF)' }}>
                   <Check size={15} strokeWidth={3} />
                 </span>
               </div>
@@ -1967,7 +1967,7 @@ function Footer() {
             <div className="flex items-center gap-2 mb-2">
               <span
                 className="inline-flex items-center justify-center w-7 h-7 rounded-lg"
-                style={{ background: 'linear-gradient(135deg, #008080, #2DD4BF)' }}
+                style={{ background: 'linear-gradient(135deg, #0B7A6E, #2DD4BF)' }}
               >
                 <Sparkles size={14} className="text-white" />
               </span>
@@ -1982,7 +1982,7 @@ function Footer() {
           <a
             href="/signup?tier=pro"
             className="px-4 py-2 rounded-lg text-[13px] font-medium text-white whitespace-nowrap"
-            style={{ background: 'linear-gradient(135deg, #008080, #2DD4BF)' }}
+            style={{ background: 'linear-gradient(135deg, #0B7A6E, #2DD4BF)' }}
           >
             {FREE_WEEK_CTA_SHORT} →
           </a>

@@ -25,12 +25,12 @@ const BG = '#FBF7F2'
 const INK = '#1C1917'
 const MUTED = '#57534E'
 const FAINT = '#A8A29E'
-const TEAL = '#008080'
+const TEAL = '#0B7A6E'
 const TEAL_LT = '#0C9A91'
 
 function Chip({ children }: { children: string }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', background: '#FFFFFF', border: '1.5px solid rgba(0,128,128,0.25)', borderRadius: 999, padding: '12px 22px', fontSize: 23, fontWeight: 700, color: INK }}>
+    <div style={{ display: 'flex', alignItems: 'center', background: '#FFFFFF', border: '1.5px solid rgba(11,122,110,0.25)', borderRadius: 999, padding: '12px 22px', fontSize: 23, fontWeight: 700, color: INK }}>
       {children}
     </div>
   )
@@ -47,7 +47,7 @@ export default function OpengraphImage() {
           flexDirection: 'column',
           justifyContent: 'space-between',
           background: BG,
-          backgroundImage: 'radial-gradient(900px 520px at 92% 2%, rgba(45,212,191,0.30), transparent 62%), radial-gradient(640px 420px at 2% 102%, rgba(0,128,128,0.16), transparent 60%)',
+          backgroundImage: 'radial-gradient(900px 520px at 92% 2%, rgba(45,212,191,0.30), transparent 62%), radial-gradient(640px 420px at 2% 102%, rgba(11,122,110,0.16), transparent 60%)',
           padding: '60px 66px',
           fontFamily: 'sans-serif',
         }}

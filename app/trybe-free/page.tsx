@@ -54,10 +54,10 @@ const C = {
   bg: '#FBF7F2', band: '#F6EDE4', card: '#FFFFFF',
   text: '#1C1917', muted: '#57534E', soft: '#78716C', faint: '#A8A29E',
   border: 'rgba(28,25,23,0.10)', borderSoft: 'rgba(28,25,23,0.07)',
-  accent: '#008080', accentText: '#0C6E6B', accentSoft: 'rgba(0,128,128,0.10)',
-  grad: 'linear-gradient(135deg, #2DD4BF 0%, #008080 100%)',
+  accent: '#0B7A6E', accentText: '#0C6E6B', accentSoft: 'rgba(11,122,110,0.10)',
+  grad: 'linear-gradient(135deg, #2DD4BF 0%, #0B7A6E 100%)',
   cardShadow: '0 1px 3px rgba(28,25,23,0.04), 0 16px 38px -16px rgba(28,25,23,0.20)',
-  glow: '0 10px 28px rgba(0,128,128,0.34)',
+  glow: '0 10px 28px rgba(11,122,110,0.34)',
   ok: '#16A34A',
 } as const
 const DISPLAY = { fontFamily: 'var(--font-jakarta), var(--font-sans), system-ui, sans-serif' } as const
@@ -212,7 +212,7 @@ export default async function TrybeFreePage({ searchParams }: { searchParams: Pr
             <p className="mt-5 text-[14px] inline-flex items-center gap-1.5" style={{ color: C.faint }}><ShieldCheck size={14} /> No card for TRYBE MVP Free.{showPlan ? ` ${TRYBE_PLAN_NAME}: ${TRYBE_TRIAL_THEN}, cancel any time.` : ' Move up to Pro whenever you want.'}</p>
             <div className="flex flex-wrap gap-2 justify-center lg:justify-start mt-7">
               {CHIPS.map(c => (
-                <span key={c.t} className="inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-[13.5px] font-bold" style={{ background: C.card, border: '1px solid rgba(0,128,128,0.22)', color: C.text }}>
+                <span key={c.t} className="inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-[13.5px] font-bold" style={{ background: C.card, border: '1px solid rgba(11,122,110,0.22)', color: C.text }}>
                   <span style={{ color: C.accentText }}>{c.icon}</span>{c.t}
                 </span>
               ))}

@@ -5,7 +5,7 @@
 // anything replaces it. Public via middleware, noindex via the metadata below.
 //
 // Look (matched to getcreatorlens.com from Seb's screenshots): warm cream
-// background with warm tonal bands, a TEAL accent (#008080, Seb's choice), big
+// background with warm tonal bands, a TEAL accent (#0B7A6E, Seb's choice), big
 // bold rounded headlines in Plus Jakarta Sans (already loaded as --font-jakarta),
 // light eyebrow pills, pill-shaped buttons with a soft glow, and soft white
 // rounded cards with lots of air. Scaled up for desktop: wide containers, large
@@ -52,12 +52,12 @@ const C = {
   faint: '#A8A29E',     // light stone
   border: 'rgba(28,25,23,0.10)',
   borderSoft: 'rgba(28,25,23,0.07)',
-  accent: '#008080',    // teal
+  accent: '#0B7A6E',    // teal
   accentText: '#0C6E6B',// deeper teal for small text on cream (contrast)
-  accentSoft: 'rgba(0,128,128,0.10)',
-  grad: 'linear-gradient(135deg, #2DD4BF 0%, #008080 100%)', // aqua to deep teal
+  accentSoft: 'rgba(11,122,110,0.10)',
+  grad: 'linear-gradient(135deg, #2DD4BF 0%, #0B7A6E 100%)', // aqua to deep teal
   cardShadow: '0 1px 3px rgba(28,25,23,0.04), 0 16px 38px -16px rgba(28,25,23,0.20)',
-  glow: '0 10px 28px rgba(0,128,128,0.34)',
+  glow: '0 10px 28px rgba(11,122,110,0.34)',
   ok: '#16A34A',
 } as const
 
