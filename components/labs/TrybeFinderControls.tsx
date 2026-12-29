@@ -593,13 +593,18 @@ export function BrandWhat({ categories, about, max = 3, className = '' }: { cate
   )
 }
 
-export function PayChip({ est, payText }: { est: LivePayEst | null | undefined; payText?: string | null }) {
+/** THE CHIP FOLLOWS THE CARD (Seb, 2026-12-29): green only for a % of sales,
+ *  red for a % of ad spend only, plain otherwise, so green means one thing. */
+const PAY_CHIP_LOOK = {
+  sales: { background: 'rgba(22,163,74,0.12)', color: GREEN },
+  adSpend: { background: 'rgba(220,38,38,0.10)', color: '#DC2626' },
+  plain: { background: 'var(--surface-2)', color: 'var(--text-2)' },
+} as const
+
+export function PayChip({ est, payText, basis }: { est: LivePayEst | null | undefined; payText?: string | null; basis?: string | null }) {
   const [open, setOpen] = useState(false)
-  if (!est) return payText ? <span className="text-[11px] font-semibold rounded-md px-2 py-0.5" style={{ background: 'rgba(22,163,74,0.10)', color: GREEN }}>{payText}</span> : null
-  const known = est.dollars != null
-  const style = known ? { background: 'rgba(22,163,74,0.12)', color: GREEN }
-    : est.basis === 'variable' ? { background: 'rgba(14,116,144,0.10)', color: '#0E7490' }
-      : { background: 'var(--surface-2)', color: 'var(--text-3)' }
+  const style = basis === 'sales' ? PAY_CHIP_LOOK.sales : basis === 'adSpend' ? PAY_CHIP_LOOK.adSpend : PAY_CHIP_LOOK.plain
+  if (!est) return payText ? <span className="text-[11px] font-semibold rounded-md px-2 py-0.5" style={style}>{payText}</span> : null
   return (
     <span className="inline-flex flex-col max-w-full">
       <button onClick={(e) => { e.preventDefault(); e.stopPropagation(); setOpen((o) => !o) }} aria-expanded={open}
@@ -698,8 +703,8 @@ export function RatingChip({ stars, reviews }: { stars: number | null | undefine
   if (stars == null) return null
   const says = `Creators\u2019 rating of this brand on TRYBE: ${stars} of 5 stars${reviews ? `, from ${reviews.toLocaleString()} review${reviews === 1 ? '' : 's'}` : ''}.`
   return (
-    <span className="text-[11px] font-semibold rounded-md px-2 py-0.5 inline-flex items-center gap-0.5 cursor-help" style={stars >= 4.5 ? { background: 'rgba(202,138,4,0.14)', color: '#A16207' } : { background: 'var(--surface-2)', color: 'var(--text-2)' }} title={says}>
-      <Star size={10} />{stars.toFixed(1)}{reviews ? <span className="font-normal">&nbsp;&middot; {reviews.toLocaleString()} review{reviews === 1 ? '' : 's'}</span> : null}<span className="sr-only">: {says}</span>
+    <span className="text-[12px] font-medium inline-flex items-center gap-1 cursor-help tabular-nums" style={{ color: 'var(--text-2)' }} title={says}>
+      <Star size={11} fill="currentColor" style={{ color: stars >= 4.5 ? '#CA8A04' : 'var(--text-3)' }} /><span>{stars.toFixed(1)}{reviews ? ',' : ''}</span>{reviews ? <span className="font-normal" style={{ color: 'var(--text-3)' }}>{reviews.toLocaleString()} review{reviews === 1 ? '' : 's'}</span> : null}<span className="sr-only">: {says}</span>
     </span>
   )
 }

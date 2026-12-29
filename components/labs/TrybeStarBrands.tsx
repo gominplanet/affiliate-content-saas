@@ -238,9 +238,7 @@ export default function TrybeStarBrands({ canCount, cards, scoutVersion, hasCore
       {c && (
         <div data-tour="star-counts" className="rounded-xl border px-4 py-3 text-[13px] space-y-1.5" style={{ borderColor: 'var(--border)' }}>
           <p>
-            <b>{c.total.toLocaleString()} brand{c.total === 1 ? '' : 's'}</b>{minRating ? ` rated ${minRating} stars or more by creators on TRYBE` : ' on TRYBE'}{maxCreators ? ` with ${maxCreators.toLocaleString()} creators or fewer` : ''}
-            {data && data.hiddenMine > 0 ? <span style={soft}> ({data.hiddenMine.toLocaleString()} more you already wrote to, sent or passed on are left out)</span> : null}.
-            {minRating ? <span style={soft}> Only brands creators have reviewed on TRYBE have a rating, about 600 of TRYBE&rsquo;s brands.</span> : null}
+            <b>{c.total.toLocaleString()} brand{c.total === 1 ? '' : 's'}</b>{minRating ? ` rated ${minRating} stars or more by creators on TRYBE` : ' on TRYBE'}{maxCreators ? ` with ${maxCreators.toLocaleString()} creators or fewer` : ''}. Meta ads counted for {c.meta.toLocaleString()} of {c.total.toLocaleString()}.
           </p>
           {/* BRANDS YOU ALREADY WORK WITH (Seb, 2026-12-05): left out, said, and shown on asking. */}
           {working > 0 && (
@@ -250,13 +248,23 @@ export default function TrybeStarBrands({ canCount, cards, scoutVersion, hasCore
               <button type="button" onClick={() => setShowWorking((v) => !v)} className="underline font-medium" style={{ color: 'var(--text)' }}>{showWorking ? 'Leave them out' : 'Show them'}</button>
             </p>
           )}
-          <p style={{ color: c.meta < c.total ? AMBER : GREEN }}>
-            Meta ads counted for {c.meta.toLocaleString()} of {c.total.toLocaleString()}.{c.notOwn ? ` ${c.notOwn.toLocaleString()} of those ${c.notOwn === 1 ? 'is' : 'are'} not the brand\u2019s own (a common-word name), listed after the rest.` : ''}{c.meta < c.total ? ' The ones not counted yet are listed after the rest, best rated first.' : ' Every brand on this list is ranked on its own count.'}
-          </p>
-          {perReview && <p style={soft}>Ranked by Meta ads per creator review. TRYBE does not say how many creators a brand has; its reviews are the closest it gives, since at least that many creators worked with it. Ads per creator takes over once MVP has creator counts.</p>}
-          {c.popularityReady
-            ? <p style={soft}>Website rank read for {c.web.toLocaleString()}, Google searches for {c.google.toLocaleString()}. MVP reads both in the background for all of TRYBE, about 240 brands an hour.</p>
-            : cards && <p style={{ color: AMBER }}>Website rank and Google searches need migration 452 in Supabase (team only sees this).</p>}
+          {(c.meta < c.total || !!c.notOwn) && (
+            <p style={{ color: AMBER }}>
+              {c.notOwn ? `${c.notOwn.toLocaleString()} of the counts ${c.notOwn === 1 ? 'is' : 'are'} not the brand\u2019s own (a common-word name), listed after the rest. ` : ''}{c.meta < c.total ? 'The ones not counted yet are listed after the rest, best rated first.' : ''}
+            </p>
+          )}
+          {!c.popularityReady && cards && <p style={{ color: AMBER }}>Website rank and Google searches need migration 452 in Supabase (team only sees this).</p>}
+          {/* FOLDED (Seb, 2026-12-29): what is left out and how it is read, on a press. */}
+          <details>
+            <summary className="cursor-pointer text-[12px] font-medium" style={soft}>About these counts</summary>
+            <div className="mt-1 space-y-1" style={soft}>
+              {data && data.hiddenMine > 0 && <p>{data.hiddenMine.toLocaleString()} more you already wrote to, sent or passed on are left out.</p>}
+              {minRating ? <p>Only brands creators have reviewed on TRYBE have a rating, about 600 of TRYBE&rsquo;s brands.</p> : null}
+              {c.meta >= c.total && <p>Every brand on this list is ranked on its own count.</p>}
+              {perReview && <p>Ranked by Meta ads per creator review. TRYBE does not say how many creators a brand has; its reviews are the closest it gives, since at least that many creators worked with it. Ads per creator takes over once MVP has creator counts.</p>}
+              {c.popularityReady && <p>Website rank read for {c.web.toLocaleString()}, Google searches for {c.google.toLocaleString()}. MVP reads both in the background for all of TRYBE, about 240 brands an hour.</p>}
+            </div>
+          </details>
           {todo > 0 && (
             <div className="flex flex-wrap items-center gap-2 pt-1">
               {canCount
@@ -358,7 +366,7 @@ export default function TrybeStarBrands({ canCount, cards, scoutVersion, hasCore
                       </span>
                       <span className="flex flex-wrap items-center gap-1.5">
                         <PopularityChips b={{ ...b, meta_trust: null }} />
-                        <PayChip est={b.pay_est} payText={b.pay_text} />
+                        <PayChip est={b.pay_est} payText={b.pay_text} basis={b.pay_basis} />
                       </span>
                       {/* WHERE TO GO, AND HOW SURE (Seb, 2026-10-21: "go to their website
                           directly or to their tribe page directly"): each link names where

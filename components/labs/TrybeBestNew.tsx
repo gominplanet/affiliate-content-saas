@@ -124,7 +124,7 @@ export default function TrybeBestNew({ scoutOpens, onSeeAll, actions, today = fa
                 <BrandName id={b.brand_id} name={b.name} className="text-[13px] font-semibold" />
                 <VerdictChip score={b.pick} read={b.pick_read} untouched={b.standing === 'untouched'} notFit={!!actions?.mineOf(b.brand_id)?.notFit} isNew />
                 <RoomPayChip roomPay={b.room_pay} crowd={b.crowd} />
-                <PayChip est={b.pay_est} payText={b.pay_text} />
+                <PayChip est={b.pay_est} payText={b.pay_text} basis={b.pay_basis} />
                 <TrybeLink brandId={b.brand_id} name={b.name} scout={scoutOpens} />
                 <button onClick={() => setOpen(open === b.brand_id ? null : b.brand_id)} aria-expanded={open === b.brand_id} className="inline-flex items-center gap-0.5 text-[13px] font-semibold" style={{ color: PURPLE }}>
                   {open === b.brand_id ? 'Hide' : actions ? 'Details and message' : 'Details'} <ChevronDown size={13} className={open === b.brand_id ? 'rotate-180' : ''} />

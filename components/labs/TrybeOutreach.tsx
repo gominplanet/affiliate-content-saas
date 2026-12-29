@@ -4226,7 +4226,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                         <NewChip on={b.is_new} />
                         {sortBy !== 'picks' && <VerdictChip score={b.pick} read={b.pick_read} untouched={b.standing === 'untouched'} notFit={notFitIds.has(b.brand_id)} isNew={!!b.is_new} />}
                         <RoomPayChip roomPay={b.room_pay} crowd={b.crowd} windowDays={live?.crowdDays} />
-                        <PayChip est={b.pay_est} payText={b.pay_text} />
+                        <PayChip est={b.pay_est} payText={b.pay_text} basis={b.pay_basis} />
                         <SpendChip spend={b.spend} />
                         {b.stats?.paidOut == null && <PaidOutChip bucket={b.earnings_bucket} up={b.tier_up} />}
                         <TikTokShopChip on={b.tiktok_shop} />

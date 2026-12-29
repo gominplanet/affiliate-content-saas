@@ -138,7 +138,7 @@ export default function TrybeBrandPeek({ brandId, name, actions }: { brandId: st
         <NewChip on={brand.is_new} />
         <VerdictChip score={brand.pick} read={brand.pick_read} untouched={brand.standing === 'untouched'} notFit={!!actions?.mineOf(brand.brand_id)?.notFit} isNew={!!brand.is_new} />
         <RoomPayChip roomPay={brand.room_pay} crowd={brand.crowd} />
-        <PayChip est={brand.pay_est} payText={brand.pay_text} />
+        <PayChip est={brand.pay_est} payText={brand.pay_text} basis={brand.pay_basis} />
         <ReviewChip review={brand.review} />
         <StaticsChip on={brand.statics} />
         <SellsChip sells={brand.sells} />
