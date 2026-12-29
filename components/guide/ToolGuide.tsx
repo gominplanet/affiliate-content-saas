@@ -17,13 +17,16 @@ export interface GuideSection {
   body: ReactNode
 }
 
+// Every guide wears the app's one accent. Each used to bring its own colour
+// (violet, lime, pink), so the link and the Got it button changed from page to page.
+const INK = 'var(--accent)'
+
 export default function ToolGuide({
   guideKey,
   title,
   subtitle,
   icon,
   sections,
-  accent = '#7C3AED',
   footerNote,
   ctaLabel = 'Got it',
   buttonLabel = 'Full guide',
@@ -64,7 +67,7 @@ export default function ToolGuide({
       <button
         onClick={() => setOpen(true)}
         className="inline-flex items-center gap-1 text-xs font-semibold underline whitespace-nowrap"
-        style={{ color: accent }}
+        style={{ color: INK }}
       >
         <HelpCircle size={13} /> {buttonLabel}
       </button>
@@ -76,7 +79,7 @@ export default function ToolGuide({
             {/* Header */}
             <div className="flex items-center justify-between gap-3 px-5 py-4 border-b shrink-0">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl shrink-0" style={{ background: `${accent}1f`, color: accent }}>{icon}</div>
+                <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl shrink-0" style={{ background: 'color-mix(in srgb, var(--accent) 12%, transparent)', color: INK }}>{icon}</div>
                 <div className="min-w-0">
                   <div className="text-base font-bold leading-tight truncate">{title}</div>
                   <div className="text-xs text-muted-foreground">{subtitle}</div>
@@ -104,7 +107,7 @@ export default function ToolGuide({
             {/* Footer */}
             <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-t shrink-0">
               <span className="text-xs text-muted-foreground">Reopen anytime from <span className="font-medium text-foreground">{buttonLabel}</span>.</span>
-              <button onClick={close} className="inline-flex items-center rounded-lg px-3.5 py-2 text-sm font-semibold text-white" style={{ background: accent }}>{ctaLabel}</button>
+              <button onClick={close} className="inline-flex items-center rounded-lg px-3.5 py-2 text-sm font-semibold text-white" style={{ background: INK }}>{ctaLabel}</button>
             </div>
           </div>
         </div>

@@ -28,10 +28,11 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        // The blue→violet brand gradient. Use sparingly — one per view.
+        // The brand colour, solid, so it follows the look (teal for members).
+        // It was a gradient ending in a violet no look could change. One per view.
         primary:
-          'bg-gradient-to-br from-[#7C3AED] to-[#7b61ff] text-white shadow-sm ' +
-          'hover:shadow-md hover:brightness-110 active:brightness-95',
+          'bg-[#7C3AED] text-white shadow-sm ' +
+          'hover:bg-[#6D28D9] hover:shadow-md active:brightness-95',
         // Default action button — neutral surface with border. The dashboard
         // default for "do the thing" when there's already a primary above.
         secondary:

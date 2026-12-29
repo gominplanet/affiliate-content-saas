@@ -47,7 +47,7 @@ import { effectiveTier } from '@/lib/view-as'
 import { metaEnabled } from '@/lib/feature-flags'
 import {
   Youtube, Wand2, ExternalLink, CheckCircle, AlertCircle,
-  RefreshCw, Loader2, ChevronRight, Sparkles, X, Facebook, Pin, MessageCircle, Save, Upload, Search, Calendar, Handshake, ImagePlus, Link2, Tags, Wrench, Pencil, Rocket, Send, FileText,
+  RefreshCw, Loader2, ChevronRight, X, Facebook, Pin, MessageCircle, Save, Upload, Search, Calendar, Handshake, ImagePlus, Link2, Tags, Wrench, Pencil, Rocket, Send, FileText,
 } from 'lucide-react'
 import { useLook, useSection } from '@/components/layout/shell-nav-context'
 import type { PinPreviewData } from '@/components/PinterestPreviewModal'
@@ -1405,7 +1405,7 @@ const VideoCard = memo(function VideoCardImpl({
                 variant="primary"
                 size="sm"
                 onClick={() => setGenPanelOpen(true)}
-                leftIcon={<Sparkles size={12} />}
+                leftIcon={<FileText size={12} />}
                 title="Set your options, then generate the blog post now"
               >
                 Generate now
@@ -1477,7 +1477,7 @@ const VideoCard = memo(function VideoCardImpl({
                   variant="primary"
                   size="sm"
                   onClick={() => { setPaDisabled(new Set()); setPublishAllOptionsOpen(true) }}
-                  leftIcon={<Sparkles size={12} />}
+                  leftIcon={<FileText size={12} />}
                   title={post ? 'Post to all connected platforms that haven\'t been posted yet' : 'Generate blog post and publish to all connected platforms'}
                 >
                   {post ? 'Publish to all' : 'Generate + publish all'}
@@ -1486,9 +1486,9 @@ const VideoCard = memo(function VideoCardImpl({
                 <Link
                   href="/pricing"
                   title="Publish All is a Pro feature. Click to upgrade"
-                  className="inline-flex items-center gap-2 h-8 px-3 text-xs font-medium rounded-lg text-white whitespace-nowrap bg-gradient-to-br from-[#7C3AED] to-[#7b61ff] opacity-90 hover:opacity-100 hover:shadow-md transition-all"
+                  className="inline-flex items-center gap-2 h-8 px-3 text-xs font-medium rounded-lg text-white whitespace-nowrap bg-[#7C3AED] hover:bg-[#6D28D9] hover:shadow-md transition-all"
                 >
-                  <Sparkles size={12} />
+                  <FileText size={12} />
                   {post ? 'Publish to all' : 'Generate + publish all'}
                   <span className="ml-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-yellow-300 text-[#1d1d1f]">Pro</span>
                 </Link>
@@ -4547,7 +4547,7 @@ export default function ContentPage() {
                     </button>
                     <button type="button" onClick={() => setFromLinkOpen(true)} title="No video? Create a post from a product link or ASIN. MVP researches, writes and publishes it."
                       className="inline-flex items-center gap-2 rounded-full border-[1.5px] px-5 py-3 text-[15px] font-bold transition-colors hover:border-[color:var(--accent)]" style={{ borderColor: 'var(--border-2)', color: 'var(--text)' }}>
-                      <Sparkles size={16} /> New post from a link
+                      <FileText size={16} /> New post from a link
                     </button>
                   </>
                 )}
@@ -4647,7 +4647,7 @@ export default function ContentPage() {
           (blue/violet), data (green). */}
       {teal && <h2 className="text-[20px] font-extrabold mb-3">Tools and settings</h2>}
       <div data-tour="ct-tools" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-6">
-        <ToolButton tint="violet" icon={<Sparkles size={18} />} label="New post from a link" desc="Product link or ASIN → live post"
+        <ToolButton tint="violet" icon={<FileText size={18} />} label="New post from a link" desc="Product link or ASIN → live post"
           onClick={() => setFromLinkOpen(true)}
           title="No video? Create a post from a product link or ASIN. MVP researches, writes and publishes it." />
 
@@ -4787,10 +4787,10 @@ export default function ContentPage() {
           when the user clicks the summary. No persisted/remembered open state. */}
       {activeTab === 'horizontal' && (
         <details
-          className="group mb-4 rounded-xl border border-[#7C3AED]/20 bg-[#7C3AED]/5 px-4 py-3"
+          className="group mb-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3"
         >
           <summary className="flex items-center gap-2 cursor-pointer list-none text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] select-none">
-            <Sparkles size={14} className="text-[#7C3AED]" />
+            <FileText size={14} style={{ color: 'var(--text-3)' }} />
             How a blog post gets made
             <ChevronRight size={15} className="ml-auto text-[#86868b] transition-transform group-open:rotate-90" />
           </summary>
@@ -5285,7 +5285,7 @@ export default function ContentPage() {
 
           <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
             <div className="flex items-center gap-2 text-sm">
-              <Sparkles size={14} className="text-[#7C3AED]" />
+              <FileText size={14} style={{ color: 'var(--text-3)' }} />
               <span className="text-[#6e6e73] dark:text-[#ebebf0]">
                 {filtersActive
                   ? `Showing ${displayVideos.length} of ${currentTabVideos.length} videos`
@@ -5351,7 +5351,7 @@ export default function ContentPage() {
                       >
                         {bulkGenerating
                           ? <><Loader2 size={11} className="animate-spin" /> Generating {bulkGenerateProgress?.done ?? 0}/{bulkGenerateProgress?.total ?? 0}…</>
-                          : <><Sparkles size={11} /> Generate {ungenerated.length} ungenerated</>
+                          : <><FileText size={11} /> Generate {ungenerated.length} ungenerated</>
                         }
                       </button>
                     )}
