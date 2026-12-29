@@ -4274,7 +4274,7 @@ export default function TrybeOutreach({ preview = false, free = false, v2 = fals
                     {!taken && !preview && (
                       <button onClick={e => { e.preventDefault(); e.stopPropagation(); void draftPicked([b.brand_id]) }} disabled={busy}
                         className="self-start shrink-0 inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-[12px] font-semibold disabled:opacity-50"
-                        style={{ border: `1px solid ${PURPLE}`, color: PURPLE }} title={busy ? `Busy: ${finding?.stage || 'sending'}. This unlocks when it finishes.` : 'Write this brand a message now'}>
+                        style={{ border: '1px solid var(--border-2)', color: 'var(--text)' }} title={busy ? `Busy: ${finding?.stage || 'sending'}. This unlocks when it finishes.` : 'Write this brand a message now'}>
                         <MessageCircle size={12} /> Message
                       </button>
                     )}
