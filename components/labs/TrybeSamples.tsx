@@ -15,13 +15,14 @@
 // their hand in reality").
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AlertTriangle, Check, ChevronDown, ChevronUp, Loader2, MessageSquare, Package, Plus, Search, UploadCloud, Video, Wand2 } from 'lucide-react'
+import { AlertTriangle, Check, ChevronDown, ChevronUp, Loader2, MessageSquare, Package, PackageX, Plus, Search, UploadCloud, Video, Wand2 } from 'lucide-react'
 import TrybeVideoIdeas, { type SavedPlan } from '@/components/labs/TrybeVideoIdeas'
 import { requestTrybeApi } from '@/lib/extension-frame'
 import { readSampleRequests, sampleStage } from '@/lib/trybe-brand-page'
 import { dueState, dueWords, moreTimeNote, readSampleDeadlines } from '@/lib/trybe-sample-deadlines'
 import { stageOf } from '@/lib/trybe-week'
 import { chaseNote, daysSince, deliveredChaseNote, isLate, isStale, mailList, matchesSearch, missingThoughDelivered, nowStep, requestPages, sampleCounts, stepsList, stepsOf, toCheck, trybeSays, STALE_DAYS, type PageSample, type StepKey } from '@/lib/trybe-samples-page'
+import { neverCameNote, forgottenWords, FORGET_WORDS } from '@/lib/trybe-sample-never'
 
 type Row = PageSample & { ideas: SavedPlan }
 
@@ -89,11 +90,17 @@ export default function TrybeSamples({ canRead, isAdmin = false, onUpload, onAsk
   const [addBusy, setAddBusy] = useState(false)
   const [addErr, setAddErr] = useState<string | null>(null)
 
+  // NEVER CAME (lib/trybe-sample-never): forgotten on MVP, with a way back.
+  const [never, setNever] = useState<Row[]>([])
+  const [askNever, setAskNever] = useState<string | null>(null)
+  const [neverSaid, setNeverSaid] = useState<{ text: string; back?: string } | null>(null)
+
   const load = useCallback(async () => {
     setLoadErr(null)
     try {
       const d = await call()
       setRows(((d.samples || []) as Row[]))
+      setNever(Array.isArray(d.never) ? d.never as Row[] : [])
     } catch (e) {
       setLoadErr(e instanceof Error ? e.message : 'MVP did not answer.')
     }
@@ -154,6 +161,8 @@ export default function TrybeSamples({ canRead, isAdmin = false, onUpload, onAsk
             // Added as on the way, whatever TRYBE says: the member ticks it.
             if (!cur) {
               const d = await call({ action: 'add', brandName: q.brand, brandId: q.brandId, product: q.product, requestedAt: q.at })
+              // Forgotten as never came: TRYBE's list does not bring it back.
+              if (d.never) continue
               if (!d.sample) { notSaved++; continue }
               const row = d.sample as Row
               setRows((xs) => [row, ...(xs || []).filter((x) => x.id !== row.id)])
@@ -236,6 +245,29 @@ export default function TrybeSamples({ canRead, isAdmin = false, onUpload, onAsk
       if (d.notKept) setRowErr((m) => ({ ...m, [r.id]: d.notKept }))
     } catch (e) {
       setRowErr((m) => ({ ...m, [r.id]: e instanceof Error ? e.message : 'MVP did not answer.' }))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  // IT NEVER CAME, FORGET IT: off every list on MVP, kept so TRYBE's list
+  // cannot bring it back; Bring it back undoes it.
+  async function setNeverCame(r: Row, on: boolean) {
+    setBusy(`${r.id}:never`)
+    setRowErr((m) => { const n = { ...m }; delete n[r.id]; return n })
+    try {
+      const d = await call({ action: 'never', id: r.id, on })
+      const row = (d.sample || r) as Row
+      if (on) {
+        setRows((xs) => (xs || []).filter((x) => x.id !== r.id)); setNever((xs) => [row, ...xs.filter((x) => x.id !== r.id)])
+        setAskNever(null); setNeverSaid({ text: forgottenWords(r.brand_name, r.product), back: r.id })
+      } else {
+        setNever((xs) => xs.filter((x) => x.id !== r.id)); setRows((xs) => [row, ...(xs || []).filter((x) => x.id !== r.id)])
+        setNeverSaid({ text: `${r.product} from ${r.brand_name} is back on your lists.` })
+      }
+    } catch (e) {
+      const why = e instanceof Error ? e.message : 'MVP did not answer.'
+      if (on) setRowErr((m) => ({ ...m, [r.id]: why })); else setNeverSaid({ text: `Not brought back: ${why}` })
     } finally {
       setBusy(null)
     }
@@ -368,6 +400,27 @@ export default function TrybeSamples({ canRead, isAdmin = false, onUpload, onAsk
             <p className="text-[13px] mt-1" style={synced && !synced.ok ? { color: AMBER } : soft}>
               {syncing ? 'Reading your sample requests on TRYBE...' : synced ? synced.text : canRead ? '' : 'Open TRYBE on your computer with SCOUT and your TRYBE sample requests come in here by themselves.'}
             </p>
+            {neverSaid && (
+              <p className="text-[13px] mt-1 flex flex-wrap items-center gap-2">
+                <span>{neverSaid.text}</span>
+                {neverSaid.back && never.some((x) => x.id === neverSaid.back) && <button onClick={() => { const r = never.find((x) => x.id === neverSaid.back); if (r) void setNeverCame(r, false) }} disabled={!!busy} className="font-semibold underline">Bring it back</button>}
+              </p>
+            )}
+            {never.length > 0 && (
+              <details className="mt-2 rounded-xl border px-3 py-2" style={{ borderColor: 'var(--border)' }}>
+                <summary className="text-[13px] font-semibold cursor-pointer">Never came ({never.length})</summary>
+                <p className="text-[12px] mt-1" style={soft}>You told MVP these never reached you, so they are off your lists here. TRYBE still counts each one until the brand cancels it.</p>
+                <ul className="mt-1 divide-y" style={{ borderColor: 'var(--border)' }}>
+                  {never.map((r) => (
+                    <li key={r.id} className="py-2 flex flex-wrap items-center gap-2 text-[13px]" style={{ borderColor: 'var(--border)' }}>
+                      <span className="min-w-0 flex-1"><span className="font-semibold">{r.brand_name}</span> <span style={soft}>{r.product}</span></span>
+                      {onAsk && <button onClick={() => onAsk({ brandId: r.brand_id, brand: r.brand_name, note: neverCameNote(r.brand_name, r.product) })} className="underline" style={soft}>Remind {r.brand_name}</button>}
+                      <button onClick={() => void setNeverCame(r, false)} disabled={!!busy} className="underline font-semibold">{busy === `${r.id}:never` ? 'Saving...' : 'Bring it back'}</button>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
           </div>
         </div>
         <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2.5" data-tour="smp-counts">
@@ -498,6 +551,22 @@ export default function TrybeSamples({ canRead, isAdmin = false, onUpload, onAsk
                       <MessageSquare size={13} /> Ask {r.brand_name} for more time</button>
                   )}
                   {(onWay || late) && onAsk && <p className="text-[12px] mt-1" style={soft}>Opens your chat with {r.brand_name} with a note written. You read it and press Send yourself.</p>}
+                  {/* It never came: remind the brand, or have MVP forget it. */}
+                  {!r.filmed_at && !r.submitted_at && (
+                    <button onClick={() => setAskNever((k) => (k === r.id ? null : r.id))} aria-expanded={askNever === r.id} className={`${btn} mt-2`} style={{ border: '1px solid var(--border)', color: 'var(--text-2)' }}>
+                      <PackageX size={13} /> Never got it</button>
+                  )}
+                  {askNever === r.id && (
+                    <div className="rounded-xl border p-3 mt-2" style={{ borderColor: 'var(--border)', background: 'var(--surface-2)' }}>
+                      <p className="text-[13px] font-semibold">The {r.product} sample never reached you?</p>
+                      <p className="text-[12px] mt-0.5" style={soft}>{FORGET_WORDS}</p>
+                      <div className="flex flex-wrap gap-1.5 mt-2">
+                        {onAsk && <button onClick={() => onAsk({ brandId: r.brand_id, brand: r.brand_name, note: neverCameNote(r.brand_name, r.product) })} className={btn} style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}><MessageSquare size={13} /> Remind {r.brand_name}</button>}
+                        <button onClick={() => void setNeverCame(r, true)} disabled={!!busy} className={btn} style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>{busy === `${r.id}:never` ? <Loader2 size={13} className="animate-spin" /> : <PackageX size={13} />} Forget it</button>
+                        <button onClick={() => setAskNever(null)} className="text-[13px] underline px-2" style={soft}>Close</button>
+                      </div>
+                    </div>
+                  )}
                   {rowErr[r.id] && <p className="text-[12px] mt-1" style={{ color: AMBER }}>{rowErr[r.id]}</p>}
                   {scriptsFor === r.id && (
                     <div className="mt-3">

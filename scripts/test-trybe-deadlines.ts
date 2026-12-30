@@ -24,10 +24,10 @@ const saved = [
   row('1', 'Groove', 'Alpha Ring', -2), row('2', 'Svaha', 'Twirl Dress', -2), row('3', 'Reflex', 'Sticks', 0, { due_estimated: false, filmed_at: at(-1) }),
   row('4', 'TAO', 'Toothbrush', 2), row('5', 'Cheeky', 'Night Guard', 5), row('6', 'Groove', 'Life Belt', 11),
   row('7', 'Ekster', 'Cardholder', 3, { submitted_at: at(-1) }), row('8', 'Oros', 'Lamp', 1, { trybe_fulfilled: true }),
-  row('9', 'Old', 'Gone', -20), row('10', 'NoDate', 'Thing', null),
+  row('9', 'Old', 'Gone', -31), row('10', 'NoDate', 'Thing', null),
 ]
 const items = deadlineItems(saved, null, NOW)
-check('from what MVP kept: one ticked Submitted, one TRYBE says was fulfilled, one closed (over 14 days late) and one with no date are left out', items.map((x) => x.product).join() === 'Alpha Ring,Twirl Dress,Sticks,Toothbrush,Night Guard,Life Belt', items.map((x) => x.product))
+check('from what MVP kept: one ticked Submitted, one TRYBE says was fulfilled, one over 30 days late and one with no date are left out', items.map((x) => x.product).join() === 'Alpha Ring,Twirl Dress,Sticks,Toothbrush,Night Guard,Life Belt', items.map((x) => x.product))
 check('soonest first, each in its bucket with its days', items.map((x) => `${x.bucket}:${x.days}`).join() === 'late:-2,late:-2,today:0,soon:2,week:5,later:11')
 check('the saved sample is carried, to tick Submitted; filmed is said', items[2].rowId === '3' && items[2].filmed && items[2].fromTrybe && !items[0].fromTrybe)
 const live: Array<SampleDeadline & { cancelled?: boolean }> = [

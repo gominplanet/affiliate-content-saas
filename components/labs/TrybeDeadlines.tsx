@@ -19,7 +19,8 @@
 // and the phone), else as MVP kept it last time, and said which.
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Loader2, RotateCcw, AlertTriangle, Check, CalendarClock, Clapperboard, UploadCloud, MessageCircle, CircleCheck, Undo2, PenLine, ChevronRight } from 'lucide-react'
+import { Loader2, RotateCcw, AlertTriangle, Check, CalendarClock, Clapperboard, UploadCloud, MessageCircle, CircleCheck, Undo2, PenLine, ChevronRight, PackageX } from 'lucide-react'
+import { neverKeys, isForgotten, neverCameNote, forgottenWords, FORGET_WORDS } from '@/lib/trybe-sample-never'
 import { requestTrybeApi } from '@/lib/extension-frame'
 import { sampleStage } from '@/lib/trybe-brand-page'
 import { readSampleDeadlines, moreTimeNote, sampleScoreOf, type SampleDeadline, type SampleScore } from '@/lib/trybe-sample-deadlines'
@@ -63,7 +64,11 @@ export default function TrybeDeadlines({ canRead, onMake, onScripts, onUpload, o
   const [view, setView] = useState<'date' | 'brand'>('date')
   const [filter, setFilter] = useState<Filter>(null)
   const [busy, setBusy] = useState<string | null>(null)
-  const [said, setSaid] = useState<{ text: string; undo?: { id: string } } | null>(null)
+  const [said, setSaid] = useState<{ text: string; undo?: { id: string }; back?: string } | null>(null)
+  // NEVER CAME (lib/trybe-sample-never): the samples forgotten on MVP, and the row whose two choices are open.
+  const [never, setNever] = useState<SavedSample[]>([])
+  const [askNever, setAskNever] = useState<string | null>(null)
+  const gone = useMemo(() => neverKeys(never), [never])
   // The sample score, TRYBE's own when its answer carries one (lib/trybe-sample-deadlines).
   const [score, setScore] = useState<SampleScore | null>(null)
   const [allSamples, setAllSamples] = useState(false)
@@ -71,7 +76,10 @@ export default function TrybeDeadlines({ canRead, onMake, onScripts, onUpload, o
   // each sample that needs attention with TRYBE's date, and its rules.
   const [trybeScore, setTrybeScore] = useState<TrybeScoreResult | null>(null)
   const [showRules, setShowRules] = useState(false)
-  const tread = trybeScore?.why === 'ok' ? trybeScore.read : null
+  const treadAll = trybeScore?.why === 'ok' ? trybeScore.read : null
+  // TRYBE's own list, without the samples the member said never came and forgot.
+  const tread = useMemo(() => (treadAll && gone.size ? { ...treadAll, attention: treadAll.attention.filter((a) => !isForgotten(gone, a.brand, a.product)) } : treadAll), [treadAll, gone])
+  const liveKept = useMemo(() => (live && gone.size ? live.filter((d) => !isForgotten(gone, d.brand, d.product)) : live), [live, gone])
 
   const loadSaved = useCallback(async () => {
     setSavedErr(null)
@@ -80,6 +88,7 @@ export default function TrybeDeadlines({ canRead, onMake, onScripts, onUpload, o
       const d = await r.json().catch(() => ({}))
       if (!r.ok || !Array.isArray(d.samples)) throw new Error(d.error || `MVP answered ${r.status}`)
       setSaved(d.samples as SavedSample[])
+      setNever(Array.isArray(d.never) ? d.never as SavedSample[] : [])
     } catch (e) { setSavedErr(e instanceof Error ? e.message : 'MVP could not read your samples.') }
   }, [])
   useEffect(() => { void loadSaved() }, [loadSaved])
@@ -119,7 +128,7 @@ export default function TrybeDeadlines({ canRead, onMake, onScripts, onUpload, o
   }, [canRead, reading, saved])
   useEffect(() => { if (saved && canRead && !live && !readNote) void readTrybe() }, [saved, canRead, live, readNote, readTrybe])
 
-  const items = useMemo(() => (saved ? deadlineItems(saved, live) : []), [saved, live])
+  const items = useMemo(() => (saved ? deadlineItems(saved, liveKept) : []), [saved, liveKept])
   useEffect(() => { if (saved) onDue?.(items.filter((x) => x.days <= 3).length) }, [items, saved, onDue])
   const counts = useMemo(() => bucketCounts(items), [items])
   const strip = useMemo(() => deadlineStrip(items), [items])
@@ -142,13 +151,13 @@ export default function TrybeDeadlines({ canRead, onMake, onScripts, onUpload, o
   const whyNot = scoreReadNote(trybeScore)
   const yours = useMemo(() => {
     const rank: Record<PillTone, number> = { approved: 0, pending: 1, done: 2, denied: 3, cancelled: 4 }
-    const rows = live
-      ? live.map((d) => ({ key: `${d.id ?? ''}${d.brand}${d.product}`, brand: d.brand || 'A brand', product: d.product, pill: samplePill(d) }))
+    const rows = liveKept
+      ? liveKept.map((d) => ({ key: `${d.id ?? ''}${d.brand}${d.product}`, brand: d.brand || 'A brand', product: d.product, pill: samplePill(d) }))
       : (saved ?? []).map((s) => ({ key: s.id, brand: s.brand_name, product: s.product, pill: samplePill({ status: s.trybe_status || '', deliveredAt: s.delivered_at, fulfilled: s.trybe_fulfilled === true || !!s.submitted_at }) }))
     // Owed first (delivered, then on its way, then waiting to ship), then pending, sent, denied, cancelled.
     const ship = (x: string | null) => (x?.startsWith('Delivered') ? 0 : x === 'On its way' ? 1 : 2)
     return rows.sort((a, b) => rank[a.pill.tone] - rank[b.pill.tone] || ship(a.pill.ship) - ship(b.pill.ship))
-  }, [live, saved])
+  }, [liveKept, saved])
   const toneColor = (t: string) => (t === 'late' ? '#DC2626' : t === 'today' || t === 'soon' ? '#B45309' : 'var(--text-2)')
 
   // I SENT IT: ticked Submitted on MVP (This week shows it too), with an undo.
@@ -172,6 +181,59 @@ export default function TrybeDeadlines({ canRead, onMake, onScripts, onUpload, o
     catch (e) { setSaid({ text: `Not undone: ${e instanceof Error ? e.message : 'no answer'}. Try again.` }) } finally { setBusy(null) }
   }
 
+  // NEVER CAME, FORGET IT: kept on the sample's row (made first when only
+  // TRYBE has it), so reading TRYBE again cannot bring it back.
+  async function forget(x: { key: string; brand: string; brandId: string | null; product: string; rowId: string | null }) {
+    if (busy) return
+    setBusy(`never:${x.key}`)
+    const post = async (body: Record<string, unknown>) => {
+      const r = await fetch('/api/labs/trybe/samples', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(20_000) })
+      const d = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(d.error || `MVP answered ${r.status}`)
+      return d as { sample?: SavedSample | null }
+    }
+    try {
+      let id = x.rowId ?? (saved ?? []).find((s) => isForgotten(neverKeys([s]), x.brand, x.product))?.id ?? null
+      if (!id) id = (await post({ action: 'add', brandName: x.brand, brandId: x.brandId ?? undefined, product: x.product })).sample?.id ?? null
+      if (!id) throw new Error('MVP could not list this sample to forget it')
+      const d = await post({ action: 'never', id, on: true })
+      const row = (d.sample ?? { id, brand_name: x.brand, product: x.product }) as SavedSample
+      setNever((xs) => [row, ...xs.filter((s) => s.id !== row.id)])
+      setSaved((xs) => (xs ?? []).filter((s) => s.id !== row.id))
+      setAskNever(null)
+      setSaid({ text: forgottenWords(x.brand, x.product), back: row.id })
+    } catch (e) { setSaid({ text: `Not forgotten: ${e instanceof Error ? e.message : 'no answer'}. Try again.` }) } finally { setBusy(null) }
+  }
+  async function bringBack(id: string) {
+    if (busy) return
+    setBusy(`back:${id}`)
+    try {
+      const r = await fetch('/api/labs/trybe/samples', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'never', id, on: false }), signal: AbortSignal.timeout(20_000) })
+      const d = await r.json().catch(() => ({}))
+      if (!r.ok || !d.sample) throw new Error(d.error || `MVP answered ${r.status}`)
+      const row = d.sample as SavedSample
+      setNever((xs) => xs.filter((s) => s.id !== id))
+      setSaved((xs) => [row, ...(xs ?? []).filter((s) => s.id !== id)])
+      setSaid({ text: `${row.product} from ${row.brand_name} is back on your lists.` })
+    } catch (e) { setSaid({ text: `Not brought back: ${e instanceof Error ? e.message : 'no answer'}. Try again.` }) } finally { setBusy(null) }
+  }
+  // The small "Never got it" button on a row, and its two choices once pressed.
+  const neverBtn = (key: string, cls: string) => (
+    <button onClick={() => setAskNever((k) => (k === key ? null : key))} aria-expanded={askNever === key} className={cls} style={{ border: '1px solid var(--border)', color: 'var(--text-2)' }}><PackageX size={13} /> Never got it</button>
+  )
+  const neverChoice = (x: { key: string; brand: string; brandId: string | null; product: string; rowId: string | null }) => askNever === x.key && (
+    <div className="basis-full rounded-xl border p-3 mt-1" style={{ borderColor: 'var(--border)', background: 'var(--surface-2)' }}>
+      <p className="text-[13px] font-semibold">The {x.product} sample never reached you?</p>
+      <p className="text-[12px] mt-0.5" style={soft}>{FORGET_WORDS}</p>
+      <div className="flex flex-wrap gap-1.5 mt-2">
+        {onAsk && <button onClick={() => onAsk({ brandId: x.brandId, brand: x.brand, note: neverCameNote(x.brand, x.product) })} className={btn} style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}><MessageCircle size={14} /> Remind {x.brand}</button>}
+        <button onClick={() => void forget(x)} disabled={!!busy} className={btn} style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>{busy === `never:${x.key}` ? <Loader2 size={14} className="animate-spin" /> : <PackageX size={14} />} Forget it</button>
+        <button onClick={() => setAskNever(null)} className="text-[13px] underline px-2" style={soft}>Close</button>
+      </div>
+      {onAsk && <p className="text-[12px] mt-1.5" style={soft}>Remind opens your chat with {x.brand} with a note written. You read it and press Send yourself.</p>}
+    </div>
+  )
+
   const pill = (x: DeadlineItem, big = true) => (
     <span className={`shrink-0 inline-flex items-center justify-center rounded-xl font-semibold tabular-nums text-center ${big ? 'px-3 py-2 text-[15px] min-w-[7.5rem]' : 'px-2 py-0.5 text-[12px]'}`} style={{ background: x.bucket === 'later' || x.bucket === 'week' ? tint(BUCKET_COLOR[x.bucket], 0.14) : BUCKET_COLOR[x.bucket], color: x.bucket === 'later' || x.bucket === 'week' ? BUCKET_COLOR[x.bucket] : '#fff' }}>
       {countdownWords(x.days)}
@@ -183,6 +245,8 @@ export default function TrybeDeadlines({ canRead, onMake, onScripts, onUpload, o
       {onUpload && <button onClick={onUpload} className={btn} style={{ border: '1px solid var(--border)' }}><UploadCloud size={14} /> Upload to TRYBE</button>}
       {onAsk && x.days <= 3 && <button onClick={() => onAsk({ brandId: x.brandId, brand: x.brand, note: moreTimeNote(x.brand, x.product, x.dueAt) })} className={btn} style={{ border: '1px solid var(--border)' }}><MessageCircle size={14} /> Ask for more time</button>}
       {x.rowId && <button onClick={() => void markSent(x)} disabled={busy === x.key} className={btn} style={{ border: '1px solid var(--border)', color: GREEN }}>{busy === x.key ? <Loader2 size={14} className="animate-spin" /> : <CircleCheck size={14} />} I sent it</button>}
+      {neverBtn(x.key, btn)}
+      {neverChoice(x)}
     </div>
   )
 
@@ -283,7 +347,9 @@ export default function TrybeDeadlines({ canRead, onMake, onScripts, onUpload, o
                         : onScripts ? <button onClick={() => onScripts({ brandId: x.brandId, brand: x.brand, product: x.product })} className="inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-1.5 text-[13px] font-semibold border" style={{ borderColor: 'var(--border)' }}><PenLine size={13} /> Write the scripts</button> : null}
                       {/* Close to the date: a note to the brand asking for a few more days. */}
                       {onAsk && x.tone !== 'later' && <button onClick={() => onAsk({ brandId: x.brandId, brand: x.brand, note: moreTimeNote(x.brand, x.product, null) })} className="inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-1.5 text-[13px] font-semibold border" style={{ borderColor: 'var(--border)' }}><MessageCircle size={13} /> Ask for more time</button>}
+                      {neverBtn(`att:${x.key}`, 'inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-1.5 text-[13px] font-semibold')}
                     </div>
+                    {neverChoice({ ...x, key: `att:${x.key}` })}
                   </li>
                 ))}
               </ul>
@@ -315,6 +381,21 @@ export default function TrybeDeadlines({ canRead, onMake, onScripts, onUpload, o
           )}
           {yours.length > 8 && <button onClick={() => setAllSamples((v) => !v)} className="mt-1 text-[13px] font-semibold underline" style={soft}>{allSamples ? 'Show fewer' : `Show all ${yours.length}`}</button>}
           {!live && saved && saved.length > 0 && <p className="text-[12px] mt-1" style={soft}>As MVP kept them last time; read again from TRYBE for where each one is now.</p>}
+          {never.length > 0 && (
+            <details className="mt-3 rounded-xl border px-3 py-2" style={{ borderColor: 'var(--border)' }}>
+              <summary className="text-[13px] font-semibold cursor-pointer">Never came ({never.length})</summary>
+              <p className="text-[12px] mt-1" style={soft}>You told MVP these never reached you, so they are off your lists here. TRYBE still counts each one until the brand cancels it.</p>
+              <ul className="mt-1 divide-y" style={{ borderColor: 'var(--border)' }}>
+                {never.map((s) => (
+                  <li key={s.id} className="py-2 flex flex-wrap items-center gap-2 text-[13px]" style={{ borderColor: 'var(--border)' }}>
+                    <span className="min-w-0 flex-1"><span className="font-semibold">{s.brand_name}</span> <span style={soft}>{s.product}</span></span>
+                    {onAsk && <button onClick={() => onAsk({ brandId: s.brand_id ?? null, brand: s.brand_name, note: neverCameNote(s.brand_name, s.product) })} className="underline" style={soft}>Remind {s.brand_name}</button>}
+                    <button onClick={() => void bringBack(s.id)} disabled={!!busy} className="underline font-semibold">{busy === `back:${s.id}` ? 'Saving...' : 'Bring it back'}</button>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
         </section>
       </div>
 
@@ -363,6 +444,7 @@ export default function TrybeDeadlines({ canRead, onMake, onScripts, onUpload, o
             <p className="text-[13px] mt-3 flex flex-wrap items-center gap-2 rounded-xl px-3 py-2" style={{ background: 'rgb(var(--brand-rgb) / 0.07)' }}>
               <Check size={15} style={{ color: GREEN }} /> <span className="flex-1 min-w-[12rem]">{said.text}</span>
               {said.undo && <button onClick={() => void unmark(said.undo!.id)} disabled={!!busy} className="inline-flex items-center gap-1 font-semibold underline"><Undo2 size={13} /> Undo</button>}
+              {said.back && <button onClick={() => void bringBack(said.back!)} disabled={!!busy} className="inline-flex items-center gap-1 font-semibold underline"><Undo2 size={13} /> Bring it back</button>}
             </p>
           )}
 

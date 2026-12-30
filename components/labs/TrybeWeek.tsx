@@ -31,6 +31,7 @@ import type { VideoPlan } from '@/lib/trybe-playbook'
 import type { Pooled } from '@/lib/trybe-changes'
 import { ProductAmazon } from '@/components/labs/TrybeFinderControls'
 import { useTrybeAmazon } from '@/components/labs/useTrybeAmazon'
+import { neverKeys, isForgotten } from '@/lib/trybe-sample-never'
 
 const PURPLE = 'var(--accent)'
 const GREEN = '#16A34A'
@@ -113,7 +114,7 @@ export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free 
 
   const load = useCallback(async () => {
     setLoadError(null)
-    try { const d = await call(); setRows((d.samples || []) as Row[]) }
+    try { const d = await call(); setRows((d.samples || []) as Row[]); setGone(neverKeys(Array.isArray(d.never) ? d.never : [])) }
     catch (e) { setLoadError(e instanceof Error ? e.message : 'MVP could not read your samples.') }
   }, [])
   useEffect(() => { void load() }, [load])
@@ -187,6 +188,8 @@ export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free 
   // 2026-12-01): read from the same answer, kept on each sample and as the
   // score, so the menu, Today and the phone can say what is due.
   const [deadlines, setDeadlines] = useState<SampleDeadline[] | null>(null)
+  // Samples the member said never came and forgot (lib/trybe-sample-never): left out of what TRYBE sends.
+  const [gone, setGone] = useState<Set<string>>(() => new Set())
   const [score, setScore] = useState<SampleScore | null>(null)
   const [dueNote, setDueNote] = useState<string | null>(null)
   const [fieldNames, setFieldNames] = useState<string[]>([])
@@ -241,6 +244,8 @@ export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free 
             // not always in the creator's hands (Seb, 2026-12-27), so they tick it.
             const res = await fetch('/api/labs/trybe/samples', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'add', brandName, brandId: q.brandId, product: q.product, requestedAt: q.at }), signal: AbortSignal.timeout(30_000) })
             const d = await res.json().catch(() => ({}))
+            // Forgotten as never came: TRYBE's list does not bring it back.
+            if (res.ok && d.never) continue
             // `existing`: the server matched a row already listed under another
             // spelling; it is shown once, not twice.
             if (res.ok && d.sample) { setRows((xs) => [d.sample as Row, ...(xs || []).filter((x) => x.id !== (d.sample as Row).id)]); have.set(key(brandName, q.product), d.sample as Row); if (!d.existing) added++ }
@@ -628,7 +633,7 @@ export default function TrybeWeek({ knownBrands, canRead, isAdmin = false, free 
   // ticked Submitted on MVP is done.
   const submittedKeys = new Set(rows.filter((r) => r.submitted_at).map((r) => sampleKeyOf(r.brand_name, r.product)))
   const dueList = (deadlines
-    ? deadlines.filter((d) => d.brand && d.dueAt && d.fulfilled !== true && sampleStage(d.status) !== 'no').map((d) => ({ brand: d.brand as string, brandId: d.brandId, product: d.product, dueAt: d.dueAt as string, fromTrybe: d.dueFromTrybe }))
+    ? deadlines.filter((d) => d.brand && d.dueAt && d.fulfilled !== true && sampleStage(d.status) !== 'no' && !isForgotten(gone, d.brand, d.product)).map((d) => ({ brand: d.brand as string, brandId: d.brandId, product: d.product, dueAt: d.dueAt as string, fromTrybe: d.dueFromTrybe }))
     : rows.filter((r) => r.due_at && r.trybe_fulfilled !== true).map((r) => ({ brand: r.brand_name, brandId: r.brand_id ?? null, product: r.product, dueAt: r.due_at as string, fromTrybe: r.due_estimated !== true })))
     .filter((x) => !submittedKeys.has(sampleKeyOf(x.brand, x.product)) && (dueState(x.dueAt)?.days ?? -999) >= -OVERDUE_KEEP_DAYS)
     .sort((a, b) => Date.parse(a.dueAt) - Date.parse(b.dueAt))

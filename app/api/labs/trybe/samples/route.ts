@@ -9,6 +9,7 @@
 //      { action: 'tick', id, field: 'received' | 'filmed' | 'submitted', on }
 //      { action: 'remove', id }
 //      { action: 'not_here', id }  the member says a sample TRYBE calls delivered has not come
+//      { action: 'never', id, on } the member says it never came: forgotten (on), or brought back
 //      { action: 'word', items }   TRYBE's delivered date, status and video-sent flag, ticking nothing
 // Without migration 427 every answer says so, never an empty list.
 //
@@ -24,6 +25,7 @@ import { createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getAuthAndOwner } from '@/lib/agency-auth'
 import { canUsePreview, trybeAccess } from '@/lib/labs-preview'
+import { NEVER, splitNever } from '@/lib/trybe-sample-never'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any
@@ -85,7 +87,10 @@ export async function GET() {
     return NextResponse.json({ ok: true, samples: data || [], dueNeedsSql: true })
   }
   if (first.error) return fail(first.error.message, g.tier)
-  return NextResponse.json({ ok: true, samples: first.data || [] })
+  // Samples the member said never came and asked MVP to forget are kept apart,
+  // so no page that reads this list shows or counts them (lib/trybe-sample-never).
+  const split = splitNever((first.data || []) as unknown as Array<{ received_by?: string | null }>)
+  return NextResponse.json({ ok: true, samples: split.samples, never: split.never })
 }
 
 export async function POST(request: Request) {
@@ -178,6 +183,17 @@ export async function POST(request: Request) {
       const had = [...(byName.data || []), ...(byId.data || [])]
       const hit = ((had || []) as Array<Record<string, any>>).find((r) => same(String(r.product || '')) === same(product)) // eslint-disable-line @typescript-eslint/no-explicit-any
       if (hit) {
+        // FORGOTTEN (lib/trybe-sample-never): TRYBE's list, read again, does
+        // not bring it back. Added by hand, it is listed again.
+        const was = await admin.from('trybe_samples').select('received_by').eq('user_id', ownerId).eq('id', hit.id).maybeSingle()
+        if (!was.error && was.data?.received_by === NEVER) {
+          if (typeof body.requestedAt === 'string' && body.received !== true) return NextResponse.json({ ok: true, sample: null, existing: true, never: true })
+          if (body.received !== true) {
+            const back = await writeRow(admin, ownerId, hit.id, { received_by: null, updated_at: now })
+            if (back.error) return fail(back.error.message, g.tier)
+            return NextResponse.json({ ok: true, sample: back.data, existing: true })
+          }
+        }
         // "It came" from the member: their own word, also over a tick MVP once made from TRYBE's.
         if (body.received === true) {
           const { data, error } = await writeRow(admin, ownerId, hit.id, { received_at: hit.received_at || now, received_by: 'member', updated_at: now })
@@ -231,6 +247,22 @@ export async function POST(request: Request) {
     if (error) return fail(error.message, g.tier)
     // Without migration 509 the tick still comes off, but the answer is not kept.
     return NextResponse.json({ ok: true, sample: data, ...(kept ? {} : { notKept: g.tier === 'admin' ? BY_SQL : 'MVP could not keep this answer yet. Try again in a few minutes.' }) })
+  }
+
+  // NEVER CAME: forgotten on MVP (off every list and alert), or brought back.
+  // One filmed or sent is never forgotten: it plainly came.
+  if (action === 'never') {
+    if (!id) return NextResponse.json({ error: 'Bad request' }, { status: 400 })
+    const on = body.on !== false
+    const { data: cur, error: readErr } = await admin.from('trybe_samples').select(COLS).eq('user_id', ownerId).eq('id', id).maybeSingle()
+    if (readErr) return fail(readErr.message, g.tier)
+    if (!cur) return NextResponse.json({ error: 'That sample is not on your list.' }, { status: 404 })
+    if (on && (cur.filmed_at || cur.submitted_at)) return NextResponse.json({ error: 'This one is ticked as filmed or sent, so it came. Untick that first.' }, { status: 409 })
+    const { data, error, kept } = await writeRow(admin, ownerId, id, on ? { received_at: null, received_by: NEVER, updated_at: now } : { received_by: null, updated_at: now })
+    if (error) return fail(error.message, g.tier)
+    // Without migration 509 there is nowhere to keep it, so nothing is forgotten, and that is said.
+    if (!kept) return NextResponse.json({ error: g.tier === 'admin' ? BY_SQL : 'MVP could not save this yet. Try again in a few minutes.' }, { status: 503 })
+    return NextResponse.json({ ok: true, sample: data })
   }
 
   if (action === 'remove') {

@@ -18,6 +18,7 @@ import { REFRESH_AFTER_DAYS } from '@/lib/post-refresh'
 import { listDealPosts } from '@/lib/deal-aftercare-server'
 import { freshUnread, whoWrote, checkedAgo } from '@/lib/trybe-alerts'
 import { ccUploadDue, uploadDayName, uploadAgo, CC_LAST_UPLOAD_FLAG } from '@/lib/cc-upload-due'
+import { NOT_NEVER } from '@/lib/trybe-sample-never'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Sb = any
@@ -249,7 +250,10 @@ export async function gatherToday(sb: Sb, ownerId: string, tier: unknown, now: D
     // with TRYBE's due date (or "about" when worked out from the delivery).
     // Before migration 481 there is simply no item.
     (canUsePreview('trybe_outreach', tier) || trybeAccess(tier) === 'free') && read('TRYBE samples due', async () => {
-      const r = await sb.from('trybe_samples').select('brand_name, product, due_at, due_estimated, trybe_fulfilled').eq('user_id', ownerId).not('due_at', 'is', null).is('submitted_at', null).limit(300)
+      // A sample the member said never came and forgot is not listed (lib/trybe-sample-never).
+      const dueRead = () => sb.from('trybe_samples').select('brand_name, product, due_at, due_estimated, trybe_fulfilled').eq('user_id', ownerId).not('due_at', 'is', null).is('submitted_at', null)
+      let r = await dueRead().or(NOT_NEVER).limit(300)
+      if (r.error && /received_by/.test(r.error.message)) r = await dueRead().limit(300)
       if (r.error) { if (/does not exist|schema cache/i.test(r.error.message)) return; throw new Error(r.error.message) }
       const list = ((r.data || []) as Array<{ brand_name: string; product: string; due_at: string; due_estimated: boolean | null; trybe_fulfilled: boolean | null }>)
         .filter((x) => needsAlert(x.due_at, x.trybe_fulfilled === true, now.getTime())).sort((a, b) => Date.parse(a.due_at) - Date.parse(b.due_at))

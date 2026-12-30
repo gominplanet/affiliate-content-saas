@@ -21,6 +21,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { getAuthAndOwner } from '@/lib/agency-auth'
 import { canUsePreview, trybeAccess } from '@/lib/labs-preview'
 import { freshUnread } from '@/lib/trybe-alerts'
+import { NOT_NEVER } from '@/lib/trybe-sample-never'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -58,7 +59,10 @@ export async function GET() {
   // the latest sample score. Before migration 481 there are none to say.
   let due: { samplesDue: number | null; dueNames: string[]; nextDueAt: string | null; nextDueEstimated: boolean; dueError?: string } = { samplesDue: null, dueNames: [], nextDueAt: null, nextDueEstimated: false }
   {
-    const r = await g.admin.from('trybe_samples').select('brand_name, product, due_at, due_estimated, submitted_at, trybe_fulfilled').eq('user_id', g.ownerId).not('due_at', 'is', null).is('submitted_at', null).limit(300)
+    // A sample the member said never came and forgot is not alerted (lib/trybe-sample-never).
+    const dueRead = () => g.admin.from('trybe_samples').select('brand_name, product, due_at, due_estimated, submitted_at, trybe_fulfilled').eq('user_id', g.ownerId).not('due_at', 'is', null).is('submitted_at', null)
+    let r = await dueRead().or(NOT_NEVER).limit(300)
+    if (r.error && /received_by/.test(r.error.message)) r = await dueRead().limit(300)
     if (r.error) due = { ...due, dueError: /due_at|schema cache|does not exist/i.test(r.error.message) ? 'Sample deadlines need migration 481 in Supabase first.' : r.error.message }
     else {
       const list = ((r.data || []) as Array<{ brand_name: string; product: string; due_at: string; due_estimated: boolean | null; trybe_fulfilled: boolean | null }>)

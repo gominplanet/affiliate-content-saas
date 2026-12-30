@@ -9,8 +9,8 @@
 // Every sample video still owed to a brand, from the same reads as This week
 // (lib/trybe-sample-deadlines): TRYBE's sample requests read through SCOUT
 // this visit, else as MVP kept them last time. A sample ticked Submitted on
-// MVP, or that TRYBE says was fulfilled, is done; one more than 14 days late
-// is left out (TRYBE has closed it). Sorted into buckets by how close it is,
+// MVP, or that TRYBE says was fulfilled, is done; one more than 30 days late
+// is left out. Sorted into buckets by how close it is,
 // laid on a 14 day strip, and grouped by brand.
 //
 // Pure, so it is tested (scripts/test-trybe-deadlines.ts).

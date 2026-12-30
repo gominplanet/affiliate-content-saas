@@ -27,8 +27,9 @@ const DAY = 86_400_000
 export const SAMPLE_SUBMIT_DAYS = 14
 /** Due within this many days is "soon": alerted in the menu and Today. */
 export const DUE_SOON_DAYS = 3
-/** Overdue longer than this is left out of the alerts (TRYBE has closed it). */
-export const OVERDUE_KEEP_DAYS = 14
+/** Overdue longer than this is left out (Seb: "30 days after the submission
+ *  deadline"). Until then a late sample stays listed and alerted. */
+export const OVERDUE_KEEP_DAYS = 30
 
 export interface SampleDeadline {
   id: string | null
