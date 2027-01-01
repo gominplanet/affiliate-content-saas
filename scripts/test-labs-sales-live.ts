@@ -148,11 +148,13 @@ for (const m of [30, 45, 60, 90, 120]) {
     { asin: 'B0AAAAAAAA', title: 'First Thing', image: null, bullets: ['Point one', 'Point two'], transcript: '', videoTitle: null, saleLabel: null },
     { asin: 'B0BBBBBBBB', title: 'Second Thing', image: null, bullets: ['Only point'], transcript: '', videoTitle: 'My review', saleLabel: '20% off' },
   ]
-  const plan = assemblePlan({ title: 'Kitchen - 2026 picks', minutes: 30, products, model: { products: [{ asin: 'B0BBBBBBBB', hook: 'Look at this — really', talkingPoints: ['It is honestly great'] }], chatPrompts: ['What do you cook?'] } })
+  // The cleaner removes this year and next only, so the title carries the year the check runs in.
+  const thisYear = String(new Date().getUTCFullYear())
+  const plan = assemblePlan({ title: `Kitchen - ${thisYear} picks`, minutes: 30, products, model: { products: [{ asin: 'B0BBBBBBBB', hook: 'Look at this — really', talkingPoints: ['It is honestly great'] }], chatPrompts: ['What do you cook?'] } })
   check('a product the writer skipped keeps its slot, with the listing\'s points',
     plan.segments.length === 2 && plan.segments[0].asin === 'B0AAAAAAAA' && plan.segments[0].talkingPoints[0] === 'Point one')
   check('the writer\'s words are cleaned: no dashes, no year, no "honest"',
-    !/[—–]| - /.test(plan.segments[1].hook) && !/2026/.test(plan.title) && !/honest/i.test(plan.segments[1].talkingPoints.join(' ')),
+    !/[—–]| - /.test(plan.segments[1].hook) && !plan.title.includes(thisYear) && !/honest/i.test(plan.segments[1].talkingPoints.join(' ')),
     JSON.stringify({ hook: plan.segments[1].hook, title: plan.title, tp: plan.segments[1].talkingPoints }))
   check('chat prompts sit inside the show, not in the opening or the close',
     plan.chatPrompts.every((p) => p.atMin >= plan.opening.minutes && p.atMin < plan.closing.startMin))
